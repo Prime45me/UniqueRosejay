@@ -14,8 +14,23 @@ Pexels states that photographs can be downloaded and used free of charge and mod
 | `hotel-pool-corfu.jpg` | https://www.pexels.com/photo/swimming-pools-near-palm-trees-10923534/ | Erik Karits | https://www.pexels.com/license/ |
 | `apartment-living-room.jpg` | https://www.pexels.com/photo/bright-living-room-interior-with-a-tv-set-19239905/ | Moussa Idrissi | https://www.pexels.com/license/ |
 | `apartment-modern-kitchen.jpg` | https://www.pexels.com/photo/stylish-kitchen-with-wooden-table-7195739/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+| `hotel-room-suite-ornate.jpg` | https://www.pexels.com/photo/luxury-hotel-room-interior-in-dubai-34496715/ | Chrislyn Dsouza | https://www.pexels.com/license/ |
+| `hotel-room-suite-city.jpg` | https://www.pexels.com/photo/elegant-hotel-room-interior-with-modern-decor-36916378/ | Misbaa eri | https://www.pexels.com/license/ |
+| `hotel-dining-room.jpg` | https://www.pexels.com/photo/luxurious-hotel-dining-room-interior-design-29000046/ | Quang Nguyen Vinh | https://www.pexels.com/license/ |
+| `hotel-courtyard-dining.jpg` | https://www.pexels.com/photo/a-restaurant-with-tables-and-chairs-in-the-middle-of-a-courtyard-27333233/ | M-Art Studio | https://www.pexels.com/license/ |
+| `hotel-breakfast-table.jpg` | https://www.pexels.com/photo/tray-with-ham-and-cheese-next-to-the-bread-13871291/ | Matheus Bertelli | https://www.pexels.com/license/ |
+| `hotel-spa-bath.jpg` | https://www.pexels.com/photo/woman-lying-on-white-bathtub-6634828/ | Vlada Karpovich | https://www.pexels.com/license/ |
+| `hotel-spa-massage.jpg` | https://www.pexels.com/photo/person-getting-a-massage-9146381/ | Ron Lach | https://www.pexels.com/license/ |
+| `hotel-conference-zanzibar.jpg` | https://www.pexels.com/photo/elegant-conference-room-in-zanzibar-hotel-40591475/ | Maru Maru Hotel Zanzibar | https://www.pexels.com/license/ |
+| `hotel-banquet-hall.jpg` | https://www.pexels.com/photo/luxury-restaurant-hall-19569865/ | Clément Proust | https://www.pexels.com/license/ |
+| `hotel-reception-service.jpg` | https://www.pexels.com/photo/photo-of-a-person-s-hand-pressing-a-bell-7820689/ | Mikhail Nilov | https://www.pexels.com/license/ |
+| `hotel-housekeeping.jpg` | https://www.pexels.com/photo/woman-in-brown-and-white-uniform-fixing-brown-bed-blanket-9462319/ | Liliana Drew | https://www.pexels.com/license/ |
+| `hotel-guest-service-towels.jpg` | https://www.pexels.com/photo/woman-holding-a-stack-of-towels-on-bed-6466234/ | cottonbro studio | https://www.pexels.com/license/ |
+| `ghana-tema-cityscape.jpg` | https://www.pexels.com/photo/aerial-view-of-tema-cityscape-in-greater-accra-32803403/ | Kweku Pozybhle Directs | https://www.pexels.com/license/ |
+| `ghana-accra-coast.jpg` | https://www.pexels.com/photo/top-view-of-umbrellas-and-beach-furniture-12044802/ | Perry Tintin | https://www.pexels.com/license/ |
+| `ghana-takoradi-market.jpg` | https://www.pexels.com/photo/vibrant-market-scene-in-takoradi-ghana-30804583/ | Oswald Yaw El-Saboath | https://www.pexels.com/license/ |
 
-Assets are stored in `apps/web/public/images/urj` and delivered through Next.js `next/image`.
+Pexels image pages and license details were checked on 2026-12-01. The hotel-specific files are resized to 2,000 pixels wide and stored in `apps/web/public/images/hotels-demo`; other assets remain in `apps/web/public/images/urj`. Images are delivered through Next.js `next/image`.
 
 ## Original supplied assets
 
@@ -23,4 +38,4 @@ The 14 original `urj/*.jpg` files supplied in the Google AI Studio archive remai
 
 ## Authenticity and use
 
-External and supplied photographs are illustrative design material only. They must not be presented as photographs of verified URJ hotels, apartments or inventory. Listings, specifications, prices and availability remain demonstration content until connected to verified business data.
+External and supplied photographs are illustrative design material only. They must not be presented as photographs of verified URJ hotels, apartments or inventory. In particular, destination photographs show places in Ghana but do not establish proximity to a sample hotel. Listings, specifications, prices and availability remain demonstration content until connected to verified business data.

@@ -69,23 +69,94 @@ export interface DemoProduct {
 
 export interface DemoRoomTier {
   name: string;
+  category?: string;
+  description?: string;
   bedConfiguration: string;
   sizeSqm: number;
   maxGuests: number;
+  view?: string;
+  images?: SiteImage[];
   amenities: string[];
+  includedServices?: string[];
+  accessibilityFeatures?: string[];
+}
+
+export interface DemoDiningVenue {
+  name: string;
+  kind: string;
+  cuisine: string;
+  style: string;
+  description: string;
+  hours: string;
+  roomService: string;
+  dietaryNotes: string;
+  images: SiteImage[];
+}
+
+export interface DemoWellnessFacility {
+  name: string;
+  kind: string;
+  description: string;
+  access: string;
+  images: SiteImage[];
+}
+
+export interface DemoEventVenue {
+  name: string;
+  kind: string;
+  description: string;
+  areaSqm?: number;
+  capacities: { layout: string; guests?: number }[];
+  features: string[];
+  images: SiteImage[];
+}
+
+export interface DemoGuestService {
+  name: string;
+  description: string;
+  availability: string;
+  images?: SiteImage[];
+}
+
+export interface DemoHotelOffer {
+  name: string;
+  description: string;
+  inclusions: string[];
+  eligibility: string;
+  validity: string;
+  conditions: string;
+  images: SiteImage[];
+}
+
+export interface DemoDestinationExperience {
+  name: string;
+  kind: string;
+  description: string;
+  distance: string;
+  images: SiteImage[];
 }
 
 export interface DemoHotel {
   slug: string;
   name: string;
+  isDemo: true;
   locationLabel: string;
   summary: string;
   description: string;
+  propertyCharacter: string;
+  locationDescription: string;
+  architectureDescription: string;
   images: SiteImage[];
   highlights: string[];
   checkInTime: string;
   checkOutTime: string;
   rooms: DemoRoomTier[];
+  dining?: DemoDiningVenue[];
+  wellness?: DemoWellnessFacility[];
+  eventVenues?: DemoEventVenue[];
+  services?: DemoGuestService[];
+  offers?: DemoHotelOffer[];
+  destination?: DemoDestinationExperience[];
 }
 
 export type ApartmentArrangement = 'short-term' | 'monthly-serviced' | 'long-term' | 'flexible';

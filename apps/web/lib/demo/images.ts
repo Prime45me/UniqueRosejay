@@ -9,6 +9,7 @@ import type { SiteImage } from '@/lib/types';
  */
 
 const base = '/images/urj';
+const hotelDemoBase = '/images/hotels-demo';
 
 export const IMAGES = {
   heroLifestyle: {
@@ -98,7 +99,7 @@ export const IMAGES = {
   },
   hotelExteriorPalm: {
     src: `${base}/hotel-exterior-palm.jpg`,
-    alt: 'Contemporary hotel facade with palm trees beneath a clear sky',
+    alt: 'Contemporary hotel facade with repeating windows and palm trees in Ho Chi Minh City',
     width: 1600,
     height: 2400
   },
@@ -131,6 +132,96 @@ export const IMAGES = {
     alt: 'Modern apartment kitchen with wooden cabinets, a dining table and metal chairs',
     width: 1600,
     height: 1068
+  },
+  hotelRoomSuiteOrnate: {
+    src: `${hotelDemoBase}/hotel-room-suite-ornate.jpg`,
+    alt: 'Hotel bedroom with ornate carved wood details, warm lighting and white bedding',
+    width: 2000,
+    height: 2667
+  },
+  hotelRoomSuiteCity: {
+    src: `${hotelDemoBase}/hotel-room-suite-city.jpg`,
+    alt: 'Modern hotel bedroom with white bedding, a gray upholstered headboard and framed wall art',
+    width: 2000,
+    height: 3556
+  },
+  hotelDiningRoom: {
+    src: `${hotelDemoBase}/hotel-dining-room.jpg`,
+    alt: 'Formal hotel dining room with set tables, chandeliers and dark wood paneling',
+    width: 2000,
+    height: 1333
+  },
+  hotelCourtyardDining: {
+    src: `${hotelDemoBase}/hotel-courtyard-dining.jpg`,
+    alt: 'Outdoor restaurant tables and wicker chairs beneath a bright courtyard arcade',
+    width: 2000,
+    height: 2667
+  },
+  hotelBreakfastTable: {
+    src: `${hotelDemoBase}/hotel-breakfast-table.jpg`,
+    alt: 'Continental breakfast buffet with sliced bread, rolls, ham and cheese',
+    width: 2000,
+    height: 1333
+  },
+  hotelSpaBath: {
+    src: `${hotelDemoBase}/hotel-spa-bath.jpg`,
+    alt: 'Guest relaxing in a freestanding bathtub beside a large bright window',
+    width: 2000,
+    height: 1333
+  },
+  hotelSpaMassage: {
+    src: `${hotelDemoBase}/hotel-spa-massage.jpg`,
+    alt: 'Therapist giving a guest a foot massage in a softly lit treatment room',
+    width: 2000,
+    height: 1333
+  },
+  hotelConferenceZanzibar: {
+    src: `${hotelDemoBase}/hotel-conference-zanzibar.jpg`,
+    alt: 'Conference room set with rows of green chairs and tables',
+    width: 2000,
+    height: 1125
+  },
+  hotelBanquetHall: {
+    src: `${hotelDemoBase}/hotel-banquet-hall.jpg`,
+    alt: 'Large banquet hall with chandeliers and round dining tables',
+    width: 2000,
+    height: 1333
+  },
+  hotelReceptionService: {
+    src: `${hotelDemoBase}/hotel-reception-service.jpg`,
+    alt: 'Hand pressing a service bell on a hotel reception counter',
+    width: 2000,
+    height: 1333
+  },
+  hotelHousekeeping: {
+    src: `${hotelDemoBase}/hotel-housekeeping.jpg`,
+    alt: 'Two housekeepers making a bed in a sunlit guest room',
+    width: 2000,
+    height: 1333
+  },
+  hotelGuestServiceTowels: {
+    src: `${hotelDemoBase}/hotel-guest-service-towels.jpg`,
+    alt: 'Housekeeper arranging a stack of fresh towels on a bed',
+    width: 2000,
+    height: 1333
+  },
+  ghanaTemaCityscape: {
+    src: `${hotelDemoBase}/ghana-tema-cityscape.jpg`,
+    alt: 'Aerial view of buildings and greenery in Tema, Greater Accra',
+    width: 2000,
+    height: 1333
+  },
+  ghanaAccraCoast: {
+    src: `${hotelDemoBase}/ghana-accra-coast.jpg`,
+    alt: 'Aerial view of colorful beach umbrellas and seating in Accra, Ghana',
+    width: 2000,
+    height: 1125
+  },
+  ghanaTakoradiMarket: {
+    src: `${hotelDemoBase}/ghana-takoradi-market.jpg`,
+    alt: 'Street market in Takoradi, Ghana, with vendors and colorful produce',
+    width: 2000,
+    height: 3000
   }
 } satisfies Record<string, SiteImage>;
 

@@ -14,58 +14,224 @@ export const DEMO_HOTELS: DemoHotel[] = [
   {
     slug: 'courtyard-hotel',
     name: 'The Courtyard Hotel',
-    locationLabel: 'Sample coastal district',
+    isDemo: true,
+    locationLabel: 'Sample Ghana coastal district',
     summary:
       'Limestone architecture around a reflecting pool, with terrace lounges and calm, tailored rooms.',
     description:
-      'Illustrates how a boutique hotel will be presented: architectural photography, clear room tiers and request-based stays.',
-    // First image is the listing lead: it must be landscape and match the summary copy.
-    images: [IMAGES.hotelExteriorEvening, IMAGES.hotelBedroomSoftLight, IMAGES.hotelPoolCorfu, IMAGES.hotelExteriorPalm],
+      'Demonstrates a boutique-hotel profile with an illustrative property story, sample room tiers and optional hospitality sections.',
+    propertyCharacter:
+      'A quiet, design-led city retreat is used here to demonstrate how a property can express its own character. The name, architecture and guest experience are illustrative, not a real URJ hotel.',
+    locationDescription:
+      'An invented regional label. No specific address, nearby attractions, transport routes or journey times are verified.',
+    architectureDescription:
+      'The sample narrative pairs pale stone, planted courtyards and shaded outdoor seating to show how architectural details can shape a stay.',
+    images: [IMAGES.hotelExteriorPalm, IMAGES.hotelRoomSuiteCity, IMAGES.hotelCourtyardDining],
     highlights: ['Courtyard terrace & lounge', 'Reflecting-pool garden', 'Dedicated workspace', 'Arrival requests by note'],
     checkInTime: '15:00',
     checkOutTime: '11:00',
     rooms: [
       {
         name: 'Oak King Room',
+        category: 'Guest room',
+        description: 'A sample room description showing how a property can explain its layout and intended stay style.',
         bedConfiguration: '1 king bed',
         sizeSqm: 32,
         maxGuests: 2,
+        view: 'Courtyard view (sample)',
+        images: [IMAGES.hotelRoomSuiteCity],
         amenities: ['Rain shower', 'Work desk', 'Courtyard view']
       },
       {
         name: 'Terrace Corner Suite',
+        category: 'Suite',
+        description: 'A sample suite description with space for a lounge area and a private outdoor setting.',
         bedConfiguration: '1 king bed + lounge sofa',
         sizeSqm: 54,
         maxGuests: 3,
-        amenities: ['Private balcony', 'Soaking tub', 'Lounge seating']
+        view: 'Terrace view (sample)',
+        images: [IMAGES.hotelRoomSuiteOrnate],
+        amenities: ['Private balcony', 'Soaking tub', 'Lounge seating'],
+        includedServices: ['Service details to be confirmed'],
+        accessibilityFeatures: ['Accessibility details to be confirmed']
+      }
+    ],
+    dining: [
+      {
+        name: 'Courtyard Dining Room',
+        kind: 'Restaurant',
+        cuisine: 'Cuisine details to be confirmed',
+        style: 'All-day dining · Sample format',
+        description: 'A demonstration venue showing where a property-specific dining story, menu link and reservation enquiry can appear.',
+        hours: 'Opening hours to be confirmed',
+        roomService: 'Room service availability to be confirmed',
+        dietaryNotes: 'Dietary accommodation details to be confirmed',
+        images: [IMAGES.hotelDiningRoom, IMAGES.hotelBreakfastTable]
+      },
+      {
+        name: 'The Terrace Lounge',
+        kind: 'Bar & lounge',
+        cuisine: 'Food and beverage offering to be confirmed',
+        style: 'Lounge · Sample format',
+        description: 'A separate sample venue illustrates that restaurants and lounges can have distinct descriptions and details.',
+        hours: 'Opening hours to be confirmed',
+        roomService: 'Room service availability to be confirmed',
+        dietaryNotes: 'Dietary accommodation details to be confirmed',
+        images: [IMAGES.hotelCourtyardDining]
+      }
+    ],
+    wellness: [
+      {
+        name: 'Pool & Movement Studio',
+        kind: 'Leisure',
+        description: 'Illustrative section only. The facility, access rules and operating information are not verified.',
+        access: 'Availability and guest access to be confirmed',
+        images: [IMAGES.hotelPoolCorfu]
+      },
+      {
+        name: 'Wellness Treatment Rooms',
+        kind: 'Wellness',
+        description: 'A sample content slot for treatments, service descriptions and appointment enquiries.',
+        access: 'Treatments, providers and opening hours to be confirmed',
+        images: [IMAGES.hotelSpaMassage, IMAGES.hotelSpaBath]
+      }
+    ],
+    eventVenues: [
+      {
+        name: 'Garden Meeting Salon',
+        kind: 'Meeting room · Sample venue',
+        description: 'An example event listing with configurable capacities and layouts. This is not a verified URJ venue.',
+        areaSqm: 84,
+        capacities: [
+          { layout: 'Boardroom' },
+          { layout: 'Theatre' },
+          { layout: 'Banquet' }
+        ],
+        features: ['Audio-visual details to be confirmed', 'Catering options to be confirmed'],
+        images: [IMAGES.hotelConferenceZanzibar, IMAGES.hotelBanquetHall]
+      }
+    ],
+    services: [
+      {
+        name: 'Guest assistance',
+        description: 'A property-specific service summary can describe how guests request help during a stay.',
+        availability: 'Service hours and contact method to be confirmed',
+        images: [IMAGES.hotelReceptionBell, IMAGES.hotelReceptionService]
+      },
+      {
+        name: 'Airport transfers',
+        description: 'A configurable service entry for transfer options where a property actually provides them.',
+        availability: 'Availability, provider and charges to be confirmed'
+      },
+      {
+        name: 'Room care',
+        description: 'An illustrative service entry for housekeeping requests and room-care preferences.',
+        availability: 'Frequency, operating hours and charges to be confirmed',
+        images: [IMAGES.hotelHousekeeping, IMAGES.hotelGuestServiceTowels]
+      }
+    ],
+    offers: [
+      {
+        name: 'Stay experience · Sample offer format',
+        description: 'Illustrates how an accommodation offer can be presented without implying a current promotion.',
+        inclusions: ['Inclusions to be confirmed'],
+        eligibility: 'Eligibility to be confirmed',
+        validity: 'Validity period to be confirmed',
+        conditions: 'Terms and conditions to be confirmed',
+        images: [IMAGES.hotelRoomSuiteCity]
+      },
+      {
+        name: 'Dining experience · Sample offer format',
+        description: 'A separate offer slot for a dining experience, shown without invented prices or discounts.',
+        inclusions: ['Inclusions to be confirmed'],
+        eligibility: 'Eligibility to be confirmed',
+        validity: 'Validity period to be confirmed',
+        conditions: 'Terms and conditions to be confirmed',
+        images: [IMAGES.hotelCourtyardDining]
+      }
+    ],
+    destination: [
+      {
+        name: 'Tema cityscape',
+        kind: 'Regional reference · sample photography',
+        description: 'An illustrative city view identified as Tema, Greater Accra. The fictional hotel’s address and proximity to this location are not established.',
+        distance: 'Travel time from the sample property: not established',
+        images: [IMAGES.ghanaTemaCityscape]
+      },
+      {
+        name: 'Accra shoreline',
+        kind: 'Regional reference · sample photography',
+        description: 'An illustrative beach view identified as Accra, Ghana. It is not represented as a nearby attraction or hotel-arranged activity.',
+        distance: 'Travel time from the sample property: not established',
+        images: [IMAGES.ghanaAccraCoast]
+      },
+      {
+        name: 'Takoradi market',
+        kind: 'Regional reference · sample photography',
+        description: 'An illustrative market view identified as Takoradi, Ghana. The fictional property’s connection to this location is not established.',
+        distance: 'Travel time from the sample property: not established',
+        images: [IMAGES.ghanaTakoradiMarket]
       }
     ]
   },
   {
     slug: 'harborview-hotel',
     name: 'Harborview Sanctuary',
+    isDemo: true,
     locationLabel: 'Sample business quarter',
     summary: 'Quiet, sound-insulated rooms and private meeting salons for business and leisure travellers.',
     description:
       'Illustrates an executive-stay listing with clear room sizes, bed configurations and guest limits.',
-    images: [IMAGES.hotelRoom, IMAGES.hotelReceptionBell, IMAGES.hotelPoolCorfu],
+    propertyCharacter:
+      'A second sample property demonstrates that each hotel can have a different character and a different set of enabled content sections.',
+    locationDescription:
+      'Sample business quarter. The location, nearby destinations and transport information are illustrative and unverified.',
+    architectureDescription:
+      'This sample concept uses calm interiors and adaptable work areas to illustrate a business-oriented property story.',
+    images: [IMAGES.hotelRoomSuiteCity, IMAGES.hotelRoomSuiteOrnate],
     highlights: ['Sound-insulated rooms', 'Private meeting rooms', 'Garment care on request', 'Quiet evening lounge'],
     checkInTime: '14:00',
     checkOutTime: '12:00',
     rooms: [
       {
         name: 'Studio Queen',
+        category: 'Guest room',
+        description: 'A compact sample room profile with core layout information and a clear amenity list.',
         bedConfiguration: '1 queen bed',
         sizeSqm: 28,
         maxGuests: 2,
+        images: [IMAGES.hotelRoomSuiteCity],
         amenities: ['Walk-in shower', 'Blackout drapes']
       },
       {
         name: 'Executive Suite',
+        category: 'Suite',
+        description: 'A sample suite profile illustrating additional living space and a separate work area.',
         bedConfiguration: '1 super king bed',
         sizeSqm: 68,
         maxGuests: 4,
+        images: [IMAGES.hotelRoomSuiteOrnate],
         amenities: ['Dining area', 'Guest powder room', 'Workspace']
+      }
+    ],
+    eventVenues: [
+      {
+        name: 'Private Meeting Salon',
+        kind: 'Meeting room · Sample venue',
+        description: 'A sample meeting-room entry. Venue dimensions, layouts, capacity and equipment require confirmation.',
+        capacities: [
+          { layout: 'Boardroom' },
+          { layout: 'Classroom' }
+        ],
+        features: ['Room configuration to be confirmed', 'Audio-visual equipment to be confirmed'],
+        images: []
+      }
+    ],
+    services: [
+      {
+        name: 'Garment care',
+        description: 'A sample service slot demonstrating how a property can explain its guest-service options.',
+        availability: 'Availability, turnaround and charges to be confirmed'
       }
     ]
   }

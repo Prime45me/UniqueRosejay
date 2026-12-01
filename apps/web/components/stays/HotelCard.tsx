@@ -1,6 +1,8 @@
 import { ArrowLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Media } from '@/components/ui/Media';
+import Link from 'next/link';
+import { DemoLabel } from '@/components/ui/Notice';
 import type { DemoHotel } from '@/lib/types';
 
 /** Room-tier table: size, beds and guest limit. Rates are deliberately omitted (not confirmed). */
@@ -13,8 +15,8 @@ export function RoomTierTable({ hotel }: { hotel: DemoHotel }) {
           <tr>
             <th scope="col" className="px-3.5 py-2 font-medium">Room tier</th>
             <th scope="col" className="hidden px-3.5 py-2 font-medium sm:table-cell">Beds</th>
-            <th scope="col" className="px-3.5 py-2 text-right font-medium">Size</th>
-            <th scope="col" className="px-3.5 py-2 text-right font-medium">Guests</th>
+            <th scope="col" className="px-3.5 py-2 text-right font-medium">Size · demo</th>
+            <th scope="col" className="px-3.5 py-2 text-right font-medium">Guests · demo</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
@@ -32,7 +34,7 @@ export function RoomTierTable({ hotel }: { hotel: DemoHotel }) {
   );
 }
 
-/** Hotel listing card: wide architectural image, room tiers, highlights and check-in times. */
+/** Hotel listing card: lead image, room tiers, highlights and check-in times. */
 export function HotelCard({ hotel, priority = false }: { hotel: DemoHotel; priority?: boolean }) {
   return (
     <article className="grid grid-cols-1 overflow-hidden rounded-sm border border-hairline bg-surface-elevated lg:grid-cols-12">
@@ -45,13 +47,16 @@ export function HotelCard({ hotel, priority = false }: { hotel: DemoHotel; prior
 
       <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
         <div>
+          <DemoLabel>Sample property · not verified</DemoLabel>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1">
               <Icon name="map-pin" className="h-3.5 w-3.5" />
               {hotel.locationLabel}
             </span>
           </div>
-          <h2 className="mt-2 text-3xl font-semibold text-ink">{hotel.name}</h2>
+          <h2 className="mt-2 text-3xl font-semibold text-ink">
+            <Link href={`/hotels/${hotel.slug}`} className="transition-colors hover:text-accent">{hotel.name}</Link>
+          </h2>
           <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">{hotel.summary}</p>
 
           <div className="mt-5">
@@ -71,14 +76,17 @@ export function HotelCard({ hotel, priority = false }: { hotel: DemoHotel; prior
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-muted">
             <span>
-              Check-in <strong className="font-mono font-medium text-ink">{hotel.checkInTime}</strong>
+              Check-in · demo <strong className="font-mono font-medium text-ink">{hotel.checkInTime}</strong>
             </span>
             <span>
-              Check-out <strong className="font-mono font-medium text-ink">{hotel.checkOutTime}</strong>
+              Check-out · demo <strong className="font-mono font-medium text-ink">{hotel.checkOutTime}</strong>
             </span>
-            <span className="font-mono">Rates on request</span>
+            <span>Rates to be confirmed</span>
           </p>
-          <ArrowLink href="/contact">Ask about stays</ArrowLink>
+          <div className="flex flex-wrap gap-4">
+            <ArrowLink href={`/hotels/${hotel.slug}`}>Explore property</ArrowLink>
+            <ArrowLink href={`/hotels/${hotel.slug}/enquire?type=stay`}>Enquire</ArrowLink>
+          </div>
         </div>
       </div>
     </article>
