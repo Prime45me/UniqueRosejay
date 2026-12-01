@@ -301,14 +301,16 @@ export default async function HomePage() {
                   <div className="mt-5">
                     <SpatialMetrics apartment={apartment} />
                   </div>
-                  <ul className="mt-4 space-y-1.5 text-xs text-ink-muted">
-                    {apartment.amenities.slice(0, 2).map((amenity) => (
-                      <li key={amenity} className="flex items-center gap-2">
-                        <Icon name="check" className="h-3.5 w-3.5 text-accent" />
-                        <span>{amenity}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  {apartment.amenities?.length ? (
+                    <ul className="mt-4 space-y-1.5 text-xs text-ink-muted">
+                      {apartment.amenities.slice(0, 2).map((amenity) => (
+                        <li key={amenity} className="flex items-center gap-2">
+                          <Icon name="check" className="h-3.5 w-3.5 text-accent" />
+                          <span>{amenity}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
                   <span className="text-xs text-ink-muted">Arrangements and rates to be confirmed</span>

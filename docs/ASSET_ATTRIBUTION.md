@@ -32,6 +32,22 @@ Pexels states that photographs can be downloaded and used free of charge and mod
 
 Pexels image pages and license details were checked on 2026-12-01. The hotel-specific files are resized to 2,000 pixels wide and stored in `apps/web/public/images/hotels-demo`; other assets remain in `apps/web/public/images/urj`. Images are delivered through Next.js `next/image`.
 
+## Apartments demonstration photographs
+
+These locally stored Pexels images were resized to 1,800 pixels wide, visually reviewed, and checked against their photo pages and the Pexels license on 2026-12-01. They illustrate the apartment gallery and do not depict verified URJ properties.
+
+| Local file | Pexels page | Photographer | License |
+|---|---|---|---|
+| `skyline-living-room.jpg` | https://www.pexels.com/photo/modern-living-room-design-with-corner-sofa-6920439/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+| `skyline-kitchen.jpg` | https://www.pexels.com/photo/interior-design-of-new-kirchen-17301027/ | Elizabeth Tamara | https://www.pexels.com/license/ |
+| `skyline-bedroom.jpg` | https://www.pexels.com/photo/apartment-interior-with-bed-near-table-with-chair-6782479/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+| `skyline-building-exterior.jpg` | https://www.pexels.com/photo/building-with-balconies-11631278/ | Brett Sayles | https://www.pexels.com/license/ |
+| `oak-loft-living-room.jpg` | https://www.pexels.com/photo/modern-apartment-interior-7587828/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+| `oak-loft-kitchen.jpg` | https://www.pexels.com/photo/white-mini-bar-counter-1454805/ | Jean van der Meulen | https://www.pexels.com/license/ |
+| `oak-loft-bathroom.jpg` | https://www.pexels.com/photo/toilet-and-sink-in-modern-light-bathroom-6890406/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+| `garden-residence-living-room.jpg` | https://www.pexels.com/photo/couch-and-table-in-room-19814202/ | Alexander F Ungerer | https://www.pexels.com/license/ |
+| `garden-residence-patio.jpg` | https://www.pexels.com/photo/interior-of-spacious-patio-with-chair-and-potted-plant-placed-near-brick-wall-7534284/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+
 ## Original supplied assets
 
 The 14 original `urj/*.jpg` files supplied in the Google AI Studio archive remain demonstration assets. Their original source and individual photographer/license records were not included in the handoff, so this repository cannot independently verify the rights for those 14 files. Replace or obtain written reuse confirmation for them before commercial launch.

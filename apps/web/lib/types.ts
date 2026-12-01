@@ -161,17 +161,42 @@ export interface DemoHotel {
 
 export type ApartmentArrangement = 'short-term' | 'monthly-serviced' | 'long-term' | 'flexible';
 
+export interface DemoApartmentSpace {
+  name: string;
+  description: string;
+  image: SiteImage;
+}
+
+export interface DemoApartmentFeature {
+  name: string;
+  description: string;
+}
+
+export interface DemoApartmentPolicy {
+  label: string;
+  value: string;
+}
+
 export interface DemoApartment {
   slug: string;
   name: string;
+  isDemo: true;
   locationLabel: string;
+  locationDescription: string;
   arrangement: ApartmentArrangement;
+  arrangementDescription: string;
   furnishing: string;
   bedrooms: number;
   bathrooms: number;
   areaSqm: number;
   utilitiesIncluded: boolean;
   summary: string;
+  propertyCharacter: string;
+  layoutDescription: string;
   images: SiteImage[];
-  amenities: string[];
+  spaces?: DemoApartmentSpace[];
+  amenities?: string[];
+  facilities?: DemoApartmentFeature[];
+  services?: DemoApartmentFeature[];
+  policyNotes?: DemoApartmentPolicy[];
 }

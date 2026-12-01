@@ -41,7 +41,7 @@ This list separates what the client has confirmed from matters still awaiting a 
 
 Raised by `docs/PHASE_2A_ASSESSMENT.md` §9. Not answered, so not implemented as policy.
 
-**Reopened for a display-only preview:** the sample hotel showcase may include property-specific pages and illustrative hospitality content. Real hotel reservations, enquiry submission or routing, apartment requests and the other open decisions below remain deferred; this preview does not depend on them.
+**Reopened for a display-only preview:** the Hotels and Apartments showcases may include property-specific pages and illustrative content. Apartment profiles can demonstrate layouts, interiors, facility and service fields, location context, arrangement categories, and policy questions. These are sample content only; real inventory, verified property facts, rates, terms, and policies remain unresolved. Hotel reservations, apartment requests, enquiry submission or routing, and the other open decisions below remain deferred.
 
 - Store: delivery, collection or both; shipping regions and charges; payment provider, methods and timing (at checkout or after approval); tax display; pricing currency or currencies; guest checkout.
 - Hotels: verified property information; automatic confirmation or staff approval; whether a submitted request holds the room; payment, deposit, cancellation and refund policy; source of real inventory; enquiry routing and consent.
@@ -51,6 +51,7 @@ Raised by `docs/PHASE_2A_ASSESSMENT.md` §9. Not answered, so not implemented as
 Interim technical defaults (reversible; not business policy):
 - Checkout submits an **order request** (`PENDING_REVIEW`); no payment is taken or simulated.
 - If hotel or apartment submissions are implemented later, treat them as **requests**, never shown as confirmed until the backend records a confirmation.
+- Current hotel and apartment enquiry pages are non-submitting previews. Their inputs are disabled; no personal information is sent, stored, or routed.
 
 ## Store interim technical defaults (Phase 2B, 2026-11-26) — reversible, not business policy
 

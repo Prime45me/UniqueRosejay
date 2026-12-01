@@ -40,6 +40,38 @@ export function isApartmentArrangement(value: string | undefined): value is Apar
   return ARRANGEMENTS.some((arrangement) => arrangement.id === value);
 }
 
-export async function getDemoApartments(arrangement?: ApartmentArrangement) {
-  return arrangement ? DEMO_APARTMENTS.filter((apartment) => apartment.arrangement === arrangement) : DEMO_APARTMENTS;
+export async function getDemoApartments(arrangement?: ApartmentArrangement, query?: string) {
+  const normalizedQuery = query?.trim().toLowerCase();
+  return DEMO_APARTMENTS.filter((apartment) => {
+    if (arrangement && apartment.arrangement !== arrangement) return false;
+    if (!normalizedQuery) return true;
+
+    const searchable = [
+      apartment.name,
+      apartment.locationLabel,
+      apartment.locationDescription,
+      apartment.furnishing,
+      apartment.summary,
+      apartment.propertyCharacter,
+      apartment.layoutDescription,
+      apartment.arrangement,
+      apartment.arrangementDescription,
+      apartment.bedrooms,
+      apartment.bathrooms,
+      apartment.areaSqm,
+      apartment.utilitiesIncluded ? 'utilities included' : 'utilities separate',
+      apartment.images.map((image) => image.alt).join(' '),
+      apartment.amenities?.join(' '),
+      apartment.spaces?.map((space) => `${space.name} ${space.description} ${space.image.alt}`).join(' '),
+      apartment.facilities?.map((facility) => `${facility.name} ${facility.description}`).join(' '),
+      apartment.services?.map((service) => `${service.name} ${service.description}`).join(' '),
+      apartment.policyNotes?.map((policy) => `${policy.label} ${policy.value}`).join(' ')
+    ].join(' ').toLowerCase();
+
+    return searchable.includes(normalizedQuery);
+  });
+}
+
+export async function getDemoApartment(slug: string) {
+  return DEMO_APARTMENTS.find((apartment) => apartment.slug === slug);
 }

@@ -248,43 +248,167 @@ export const DEMO_APARTMENTS: DemoApartment[] = [
   {
     slug: 'skyline-residence',
     name: 'Skyline Residence',
+    isDemo: true,
     locationLabel: 'Sample central district',
+    locationDescription: 'This is a sample district label. No verified address, nearby destinations, or travel times are available.',
     arrangement: 'flexible',
+    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
     furnishing: 'Fully furnished',
     bedrooms: 2,
     bathrooms: 2,
     areaSqm: 138,
     utilitiesIncluded: true,
-    summary: 'High-floor two-bedroom residence with full-height glazing, a stone kitchen island and dining for six.',
-    images: [IMAGES.apartmentLivingSkyline, IMAGES.editorialApplianceShowroom],
-    amenities: ['Full kitchen', 'In-unit washing machine', 'Dining for six', 'Private balcony']
+    summary: 'Two-bedroom city-residence concept with generous glazing, a stone-toned kitchen island and an open dining zone.',
+    propertyCharacter: 'A sample city-residence direction built around daylight, a generous living area, and a distinct dining space.',
+    layoutDescription: 'Illustrative two-bedroom layout concept. No verified floor plan, room measurements, or bed configuration has been supplied.',
+    images: [
+      IMAGES.apartmentDemoSkylineLiving,
+      IMAGES.apartmentDemoSkylineKitchen,
+      IMAGES.apartmentDemoSkylineBedroom,
+      IMAGES.apartmentDemoSkylineBuilding
+    ],
+    spaces: [
+      {
+        name: 'Living area',
+        description: 'A contemporary lounge reference; actual room dimensions, furnishing, and outlook are not verified.',
+        image: IMAGES.apartmentDemoSkylineLiving
+      },
+      {
+        name: 'Kitchen',
+        description: 'An example of how kitchen finishes could be presented. Appliances and fittings are not confirmed.',
+        image: IMAGES.apartmentDemoSkylineKitchen
+      },
+      {
+        name: 'Bedroom',
+        description: 'A bedroom styling reference only. Bed size, storage, and room configuration require confirmation.',
+        image: IMAGES.apartmentDemoSkylineBedroom
+      },
+      {
+        name: 'Building exterior',
+        description: 'Illustrative architecture photography, not a verified image of this residence or its building.',
+        image: IMAGES.apartmentDemoSkylineBuilding
+      }
+    ],
+    amenities: ['Full kitchen', 'In-unit washing machine', 'Dining area', 'Private balcony'],
+    facilities: [
+      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' },
+      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
+      { name: 'Shared spaces', description: 'Whether any resident facilities are available: to be confirmed.' }
+    ],
+    services: [
+      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' },
+      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' }
+    ],
+    policyNotes: [
+      { label: 'Availability and rate', value: 'To be confirmed' },
+      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
+      { label: 'Utility charges', value: 'To be confirmed' },
+      { label: 'Occupancy and visitors', value: 'To be confirmed' },
+      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
+    ]
   },
   {
     slug: 'oak-loft',
     name: 'Atelier Oak Loft',
+    isDemo: true,
     locationLabel: 'Sample cultural quarter',
+    locationDescription: 'This is a sample district label. No verified address, nearby destinations, or travel times are available.',
     arrangement: 'monthly-serviced',
+    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
     furnishing: 'Fully furnished',
     bedrooms: 1,
     bathrooms: 1.5,
     areaSqm: 86,
     utilitiesIncluded: true,
-    summary: 'Walnut cabinetry, a honed stone island and tall steel windows around a calm study corner.',
-    images: [IMAGES.apartmentLoft, IMAGES.apartmentLivingSkyline],
-    amenities: ['Stone island kitchen', 'Study desk', 'Housekeeping option', 'Steel-framed glazing']
+    summary: 'One-bedroom loft concept pairing warm cabinetry, a stone-toned island and a quiet study corner.',
+    propertyCharacter: 'A compact, studio-led residence concept with an expressive living space and a quiet place to work.',
+    layoutDescription: 'Illustrative one-bedroom loft concept. The actual floor plan, room dimensions, and bathroom configuration have not been supplied.',
+    images: [IMAGES.apartmentDemoLoftLiving, IMAGES.apartmentDemoLoftKitchen, IMAGES.apartmentDemoLoftBathroom],
+    spaces: [
+      {
+        name: 'Living and dining',
+        description: 'A loft-style interior reference with an open-plan feel; the actual floor plan is not verified.',
+        image: IMAGES.apartmentDemoLoftLiving
+      },
+      {
+        name: 'Kitchen',
+        description: 'A compact kitchen reference. Equipment, storage, and included appliances require confirmation.',
+        image: IMAGES.apartmentDemoLoftKitchen
+      },
+      {
+        name: 'Bathroom',
+        description: 'An example bathroom image only. Fixtures, access, and configuration are not confirmed.',
+        image: IMAGES.apartmentDemoLoftBathroom
+      }
+    ],
+    amenities: ['Kitchen area', 'Study space', 'Housekeeping option', 'Steel-framed glazing'],
+    facilities: [
+      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' },
+      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
+      { name: 'Shared spaces', description: 'Whether any resident facilities are available: to be confirmed.' }
+    ],
+    services: [
+      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' },
+      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' }
+    ],
+    policyNotes: [
+      { label: 'Availability and rate', value: 'To be confirmed' },
+      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
+      { label: 'Utility charges', value: 'To be confirmed' },
+      { label: 'Occupancy and visitors', value: 'To be confirmed' },
+      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
+    ]
   },
   {
     slug: 'garden-residence',
     name: 'Garden Courtyard Residence',
+    isDemo: true,
     locationLabel: 'Sample residential avenue',
+    locationDescription: 'This is a sample street description. No verified address, nearby destinations, or travel times are available.',
     arrangement: 'long-term',
+    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
     furnishing: 'Semi-furnished',
     bedrooms: 3,
     bathrooms: 3,
     areaSqm: 185,
     utilitiesIncluded: false,
-    summary: 'Family-scale three-bedroom residence with courtyard access and a dedicated utility room.',
-    images: [IMAGES.apartmentModernKitchen, IMAGES.apartmentLivingRoom],
-    amenities: ['Courtyard access', 'Utility & laundry room', 'Covered parking', 'Furnishing options']
+    summary: 'Three-bedroom family-scale concept with connected living space, a utility room and an outdoor-space idea.',
+    propertyCharacter: 'A roomier family-scale residence concept shaped around a shared living area and a calmer outdoor edge.',
+    layoutDescription: 'Illustrative three-bedroom layout concept. No verified floor plan, room measurements, or bed configuration has been supplied.',
+    images: [IMAGES.apartmentDemoGardenLiving, IMAGES.apartmentModernKitchen, IMAGES.apartmentDemoGardenPatio],
+    spaces: [
+      {
+        name: 'Living and dining',
+        description: 'A warm living and dining reference. The photograph is illustrative and does not depict a verified URJ residence.',
+        image: IMAGES.apartmentDemoGardenLiving
+      },
+      {
+        name: 'Kitchen',
+        description: 'A contemporary kitchen reference. The room, appliances, and fittings have not been verified.',
+        image: IMAGES.apartmentModernKitchen
+      },
+      {
+        name: 'Outdoor space',
+        description: 'A patio reference only. Whether this residence has private or shared outdoor space is to be confirmed.',
+        image: IMAGES.apartmentDemoGardenPatio
+      }
+    ],
+    amenities: ['Courtyard access', 'Utility room', 'Covered parking', 'Furnishing options'],
+    facilities: [
+      { name: 'Outdoor space', description: 'Private or shared access, availability, and maintenance: to be confirmed.' },
+      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
+      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' }
+    ],
+    services: [
+      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' },
+      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' }
+    ],
+    policyNotes: [
+      { label: 'Availability and rate', value: 'To be confirmed' },
+      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
+      { label: 'Utility charges', value: 'To be confirmed' },
+      { label: 'Occupancy and visitors', value: 'To be confirmed' },
+      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
+    ]
   }
 ];

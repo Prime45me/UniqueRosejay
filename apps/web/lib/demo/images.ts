@@ -133,6 +133,60 @@ export const IMAGES = {
     width: 1600,
     height: 1068
   },
+  apartmentDemoSkylineLiving: {
+    src: '/images/apartments-demo/skyline-living-room.jpg',
+    alt: 'Modern living room with a corner sofa, low table and marble-effect television wall',
+    width: 1800,
+    height: 1195
+  },
+  apartmentDemoSkylineKitchen: {
+    src: '/images/apartments-demo/skyline-kitchen.jpg',
+    alt: 'Bright contemporary kitchen with white cabinetry, dark counters and a breakfast bar',
+    width: 1800,
+    height: 2700
+  },
+  apartmentDemoSkylineBedroom: {
+    src: '/images/apartments-demo/skyline-bedroom.jpg',
+    alt: 'Light bedroom with a neatly made bed and a desk beside it',
+    width: 1800,
+    height: 1280
+  },
+  apartmentDemoSkylineBuilding: {
+    src: '/images/apartments-demo/skyline-building-exterior.jpg',
+    alt: 'Concrete apartment building facade with glass-fronted balconies',
+    width: 1800,
+    height: 1198
+  },
+  apartmentDemoLoftLiving: {
+    src: '/images/apartments-demo/oak-loft-living-room.jpg',
+    alt: 'Open-plan living room with exposed brick, a teal sofa and an adjoining kitchen',
+    width: 1800,
+    height: 1201
+  },
+  apartmentDemoLoftKitchen: {
+    src: '/images/apartments-demo/oak-loft-kitchen.jpg',
+    alt: 'Contemporary white kitchen with a compact island and bar stools',
+    width: 1800,
+    height: 2682
+  },
+  apartmentDemoLoftBathroom: {
+    src: '/images/apartments-demo/oak-loft-bathroom.jpg',
+    alt: 'Compact modern bathroom with a white sink, mirror and shower',
+    width: 1800,
+    height: 1362
+  },
+  apartmentDemoGardenLiving: {
+    src: '/images/apartments-demo/garden-residence-living-room.jpg',
+    alt: 'Warm living and dining room with wooden furniture, plants and colorful curtains',
+    width: 1800,
+    height: 1200
+  },
+  apartmentDemoGardenPatio: {
+    src: '/images/apartments-demo/garden-residence-patio.jpg',
+    alt: 'Apartment patio with a chair, potted plant and large windows',
+    width: 1800,
+    height: 1201
+  },
   hotelRoomSuiteOrnate: {
     src: `${hotelDemoBase}/hotel-room-suite-ornate.jpg`,
     alt: 'Hotel bedroom with ornate carved wood details, warm lighting and white bedding',
