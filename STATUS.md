@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 1 — closeout review  
-**Next phase:** Phase 2 — shared website shell and homepage, pending approval
+**Current phase:** Phase 2 — Hotels and Apartments presentation refinement review
+**Next action:** Review the refined showcases and confirm business details before enabling operational property workflows.
 
 ## Client-confirmed direction
 
@@ -30,15 +30,15 @@
 - Frontend production build: passed on Next.js `15.5.29`
 - Dependency audit: 0 vulnerabilities (full tree and `--omit=dev`) after the scoped PostCSS override; Next.js 15.5.29 now resolves PostCSS `8.5.33`. `npm ls postcss` still reports a known override-validity error. See `docs/SECURITY_AUDIT.md`.
 - API and homepage HTTP smoke tests were not rerun at the user's direction; earlier smoke checks had returned HTTP 200 before the recent changes.
-- Static navigation review: links point to Store, Hotels, Apartments, Administration, Account and Cart, but only the homepage route exists; section/account/cart routes are not implemented.
-- Responsive source review: homepage uses responsive grid breakpoints, but the header hides its desktop nav below `md` without a mobile menu. No visual viewport/browser check was run.
+- Initial Phase 1 navigation review found that only the homepage route existed; Phase 2 later implemented the Store, Hotels and Apartments routes. Accounts and administration remain outstanding.
+- Initial responsive review flagged the lack of a mobile menu; the menu was added and verified during Phase 2 design integration.
 
 ## Not started
 
-- Store, Hotel or Apartment business workflows
+- Hotel reservations and apartment rental workflows
 - Customer accounts or authentication
 - Admin dashboard or final staff permission model
-- Database migrations
+- Applying database migrations to the URJ database
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2
@@ -53,6 +53,31 @@ Phase 2A (architecture assessment) is complete: see `docs/PHASE_2A_ASSESSMENT.md
 
 Implemented and tested against a disposable database: catalogue, product pages, cart, checkout (order requests, no payment) and confirmation. See `docs/INTEGRATION_PROGRESS.md`. Blocked for real use: the local URJ database credentials in `.env`.
 
+## Phase 2C — Hotels
+
+- Hotels showcase implemented and verified.
+
+## Phase 2D — Apartments
+
+- Apartments discovery listing with search, arrangement filters and sample-content disclosures
+- Three illustrative residence profiles, detailed property pages and interactive photo galleries
+- Enquiry preview is disabled and does not submit or store information
+- Ten locally stored demonstration photos; sources and license details are recorded in `docs/ASSET_ATTRIBUTION.md`
+- Property information, locations, features, terms and arrangement categories are explicitly illustrative or unverified. No live inventory, rates, availability, bookings or enquiries are enabled.
+- Frontend TypeScript check and isolated production build passed. Browser checks covered search/filter behavior, gallery selection, image loading, disabled enquiry controls, unknown-slug 404 and small-screen overflow.
+- Lint was not run: the repository has no ESLint configuration, and `next lint` prompts to create one. No lint configuration was added.
+
+## Phase 2 — Hotels and Apartments presentation refinement
+
+- Updated the Hotels and Apartments landing pages and homepage previews to lead with large photography, concise editorial introductions and property identity rather than dense specification tables.
+- Reworked hotel and apartment property pages around gallery-led introductions, clearer section navigation, shorter content blocks and expandable secondary details.
+- Preserved property-specific optional sections, apartment search and arrangement filters, gallery interactions, sample disclosures and disabled enquiry previews.
+- Added one locally stored, license-checked Pexels kitchen photograph for the Garden Courtyard Residence example; attribution is recorded in `docs/ASSET_ATTRIBUTION.md`.
+- No backend, database, reservation, rental or enquiry-submission functionality was added.
+- Frontend TypeScript check and production build passed. Browser checks covered property navigation, gallery selection, apartment search/filter state, disabled enquiry forms, unknown-property 404s, image loading and no horizontal overflow at 375, 768, 1024 and 1440 px.
+- The Store page returned HTTP 200 in the preview; its cart API returned HTTP 500 because the API server was not running. The Store code was not otherwise changed.
+- Reference review: Kempinski and Blueground pages were accessible. Marriott returned HTTP 403 and The Signature site could not be retrieved, so those references could not be fully inspected.
+
 ## Approval gate
 
-Phase 2B awaits review. Hotels, Apartments and Accounts are not started.
+Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await review; Accounts and operational property workflows are not implemented.

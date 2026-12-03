@@ -375,7 +375,7 @@ export const DEMO_APARTMENTS: DemoApartment[] = [
     summary: 'Three-bedroom family-scale concept with connected living space, a utility room and an outdoor-space idea.',
     propertyCharacter: 'A roomier family-scale residence concept shaped around a shared living area and a calmer outdoor edge.',
     layoutDescription: 'Illustrative three-bedroom layout concept. No verified floor plan, room measurements, or bed configuration has been supplied.',
-    images: [IMAGES.apartmentDemoGardenLiving, IMAGES.apartmentModernKitchen, IMAGES.apartmentDemoGardenPatio],
+    images: [IMAGES.apartmentDemoGardenLiving, IMAGES.apartmentDemoGardenKitchen, IMAGES.apartmentDemoGardenPatio],
     spaces: [
       {
         name: 'Living and dining',
@@ -385,7 +385,7 @@ export const DEMO_APARTMENTS: DemoApartment[] = [
       {
         name: 'Kitchen',
         description: 'A contemporary kitchen reference. The room, appliances, and fittings have not been verified.',
-        image: IMAGES.apartmentModernKitchen
+        image: IMAGES.apartmentDemoGardenKitchen
       },
       {
         name: 'Outdoor space',

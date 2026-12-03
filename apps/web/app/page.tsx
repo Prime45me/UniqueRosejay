@@ -1,6 +1,4 @@
 import Link from 'next/link';
-import { SpatialMetrics } from '@/components/stays/ApartmentCard';
-import { RoomTierTable } from '@/components/stays/HotelCard';
 import { Swatches } from '@/components/store/ProductCard';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -26,7 +24,7 @@ const VERTICALS: { index: string; icon: IconName; title: string; copy: string; h
     index: '02',
     icon: 'bed',
     title: 'Hotels',
-    copy: 'Hotel listings presented through their architecture, with clear room tiers and request-based stays.',
+    copy: 'Illustrative hotel profiles led by property character, rooms and optional guest experiences.',
     href: '/hotels',
     cta: 'Discover Hotels'
   },
@@ -34,7 +32,7 @@ const VERTICALS: { index: string; icon: IconName; title: string; copy: string; h
     index: '03',
     icon: 'building',
     title: 'Apartments',
-    copy: 'Residences described by layout, floor area, furnishing and utilities, for a range of stay arrangements.',
+    copy: 'Illustrative residences explored through interiors, layouts and everyday living details.',
     href: '/apartments',
     cta: 'Explore Apartments'
   }
@@ -266,21 +264,18 @@ export default async function HomePage() {
             <article className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
               <Media image={hotel.images[0]} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw">
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-5 pt-20 text-canvas">
-                  <Kicker tone="light">Hotels · Sample listing</Kicker>
+                  <Kicker tone="light">Hotels · Illustrative profile</Kicker>
                   <h3 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{hotel.name}</h3>
                 </div>
               </Media>
               <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
                 <div>
                   <p className="text-sm leading-relaxed text-ink-muted">{hotel.summary}</p>
-                  <div className="mt-5">
-                    <RoomTierTable hotel={hotel} />
-                  </div>
                 </div>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
-                  <span className="text-xs text-ink-muted">Request-based stays · Rates on request</span>
-                  <ButtonLink href="/hotels" arrow className="min-h-[40px] px-4">
-                    Explore Hotels
+                  <span className="text-xs text-ink-muted">Sample property · not verified</span>
+                  <ButtonLink href={`/hotels/${hotel.slug}`} arrow className="min-h-[40px] px-4">
+                    Explore the profile
                   </ButtonLink>
                 </div>
               </div>
@@ -291,31 +286,18 @@ export default async function HomePage() {
             <article className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
               <Media image={apartment.images[0]} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw">
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-5 pt-20 text-canvas">
-                  <Kicker tone="light">Apartments · Sample listing</Kicker>
+                  <Kicker tone="light">Apartments · Illustrative profile</Kicker>
                   <h3 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{apartment.name}</h3>
                 </div>
               </Media>
               <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
                 <div>
                   <p className="text-sm leading-relaxed text-ink-muted">{apartment.summary}</p>
-                  <div className="mt-5">
-                    <SpatialMetrics apartment={apartment} />
-                  </div>
-                  {apartment.amenities?.length ? (
-                    <ul className="mt-4 space-y-1.5 text-xs text-ink-muted">
-                      {apartment.amenities.slice(0, 2).map((amenity) => (
-                        <li key={amenity} className="flex items-center gap-2">
-                          <Icon name="check" className="h-3.5 w-3.5 text-accent" />
-                          <span>{amenity}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
                 </div>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
-                  <span className="text-xs text-ink-muted">Arrangements and rates to be confirmed</span>
-                  <ButtonLink href="/apartments" variant="outline" arrow className="min-h-[40px] px-4">
-                    Explore Apartments
+                  <span className="text-xs text-ink-muted">Sample residence · not verified</span>
+                  <ButtonLink href={`/apartments/${apartment.slug}`} variant="outline" arrow className="min-h-[40px] px-4">
+                    Explore the residence
                   </ButtonLink>
                 </div>
               </div>

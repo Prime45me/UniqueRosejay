@@ -181,6 +181,12 @@ export const IMAGES = {
     width: 1800,
     height: 1200
   },
+  apartmentDemoGardenKitchen: {
+    src: '/images/apartments-demo/garden-residence-kitchen.jpg',
+    alt: 'Contemporary home kitchen with dark wood cabinetry, pale counters and a central island',
+    width: 1800,
+    height: 1200
+  },
   apartmentDemoGardenPatio: {
     src: '/images/apartments-demo/garden-residence-patio.jpg',
     alt: 'Apartment patio with a chair, potted plant and large windows',

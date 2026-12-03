@@ -6,7 +6,6 @@ import { ApartmentGallery } from '@/components/stays/ApartmentGallery';
 import { SpatialMetrics } from '@/components/stays/ApartmentCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { DemoLabel, NoticePanel } from '@/components/ui/Notice';
 import { Kicker } from '@/components/ui/Typography';
 import { getApartmentArrangements, getDemoApartment } from '@/lib/content';
 
@@ -32,7 +31,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
   const arrangementLabel = arrangements.find((item) => item.id === apartment.arrangement)?.label ?? apartment.arrangement;
   const hasInteriors = Boolean(apartment.spaces?.length || apartment.amenities?.length);
   const sections = [
-    { id: 'overview', label: 'Overview' },
+    { id: 'overview', label: 'The residence' },
     { id: 'layout', label: 'Layout' },
     ...(hasInteriors ? [{ id: 'interiors', label: 'Interiors' }] : []),
     ...(apartment.facilities?.length ? [{ id: 'facilities', label: 'Facilities' }] : []),
@@ -44,8 +43,8 @@ export default async function ApartmentDetailPage({ params }: Props) {
 
   return (
     <>
-      <Container className="pb-8 pt-6 lg:pb-12 lg:pt-8">
-        <nav aria-label="Breadcrumb" className="mb-5 text-xs text-ink-muted">
+      <Container className="pb-8 pt-5 lg:pb-10 lg:pt-7">
+        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-ink-muted">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li><Link href="/apartments" className="hover:text-ink">Apartments</Link></li>
             <li aria-hidden>/</li>
@@ -53,40 +52,47 @@ export default async function ApartmentDetailPage({ params }: Props) {
           </ol>
         </nav>
 
-        <NoticePanel title="Illustrative profile · not an available property">
-          Names, locations, photographs, dimensions, features, arrangements, services, and policies are sample or
-          unverified. No rates or live availability are provided.
-        </NoticePanel>
+        <section id="overview" aria-labelledby="apartment-title">
+          <div className="relative overflow-hidden rounded-sm bg-ink">
+            <ApartmentGallery images={apartment.images} label={apartment.name}>
+              <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/20 to-transparent p-6 text-white sm:p-10 lg:p-14">
+                <div className="max-w-3xl">
+                  <p className="inline-flex border border-white/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
+                    Illustrative residence · not verified
+                  </p>
+                  <p className="mt-4 text-xs text-white/80">{apartment.locationLabel} · sample location</p>
+                  <h1 id="apartment-title" className="mt-2 font-display text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
+                    {apartment.name}
+                  </h1>
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/85 sm:text-base">
+                    {apartment.propertyCharacter}
+                  </p>
+                </div>
+              </div>
+            </ApartmentGallery>
+          </div>
 
-        <div className="mt-7 grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-7">
-            <ApartmentGallery images={apartment.images} label={apartment.name} />
-          </div>
-          <div className="rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8 lg:sticky lg:top-24 lg:col-span-5">
-            <DemoLabel>Sample listing · not a verified URJ residence</DemoLabel>
-            <Kicker className="mt-4">URJ Apartments · Sample residence</Kicker>
-            <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-ink sm:text-5xl">
-              {apartment.name}
-            </h1>
-            <p className="mt-3 text-xs font-medium text-accent">{apartment.locationLabel} · sample location</p>
-            <p className="mt-4 text-sm leading-relaxed text-ink-muted">{apartment.propertyCharacter}</p>
-            <p className="mt-4 border-t border-hairline pt-4 text-sm leading-relaxed text-ink-muted">{apartment.summary}</p>
-            <div className="mt-5">
+          <div className="grid grid-cols-1 gap-6 border-b border-hairline py-7 sm:py-9 lg:grid-cols-12 lg:items-end lg:gap-10">
+            <div className="lg:col-span-7">
+              <Kicker>Residential concept · illustrative</Kicker>
+              <p className="mt-3 max-w-2xl font-display text-2xl leading-snug text-ink sm:text-3xl">
+                {apartment.summary}
+              </p>
+            </div>
+            <div className="lg:col-span-5">
               <SpatialMetrics apartment={apartment} />
+              <div className="mt-5 flex flex-wrap gap-3 lg:justify-end">
+                <ButtonLink href="#layout" variant="secondary">Explore the layout</ButtonLink>
+                <ButtonLink href={`/apartments/${apartment.slug}/enquire?type=stay`} arrow>
+                  Preview an enquiry
+                </ButtonLink>
+              </div>
             </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <ButtonLink href={`/apartments/${apartment.slug}/enquire?type=stay`} arrow>
-                Preview an enquiry
-              </ButtonLink>
-              <ButtonLink href="#layout" variant="secondary">
-                Explore the layout
-              </ButtonLink>
-            </div>
-            <p className="mt-4 text-xs text-ink-subtle">
-              Enquiry inputs are disabled. Nothing is submitted, stored, booked, or checked.
-            </p>
           </div>
-        </div>
+          <p className="pt-3 text-xs leading-relaxed text-ink-subtle">
+            Sample profile and licensed demonstration photographs only. Specifications, features, location, arrangement and policies are unverified; no rates or availability are provided.
+          </p>
+        </section>
       </Container>
 
       <nav aria-label="Residence sections" className="sticky top-[4.25rem] z-30 border-y border-hairline bg-canvas/95 backdrop-blur-sm">
@@ -98,7 +104,7 @@ export default async function ApartmentDetailPage({ params }: Props) {
               </li>
             ))}
             <li className="shrink-0">
-              <a href="#enquire" className="font-semibold text-accent">Enquire</a>
+              <a href="#enquire" className="font-semibold text-accent">Enquiry preview</a>
             </li>
           </ul>
         </Container>

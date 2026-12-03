@@ -1,16 +1,17 @@
 'use client';
 
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { SiteImage } from '@/lib/types';
 
-export function ApartmentGallery({ images, label }: { images: SiteImage[]; label: string }) {
+export function ApartmentGallery({ images, label, children }: { images: SiteImage[]; label: string; children?: ReactNode }) {
   const [active, setActive] = useState(0);
   const image = images[active];
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[16/10] overflow-hidden rounded-sm border border-hairline bg-surface">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-surface sm:aspect-[16/8] lg:aspect-[16/7]">
         {image ? (
           <Image
             key={image.src}
@@ -18,11 +19,12 @@ export function ApartmentGallery({ images, label }: { images: SiteImage[]; label
             alt={image.alt}
             fill
             priority={active === 0}
-            sizes="(min-width: 1024px) 1180px, 100vw"
+            sizes="(min-width: 1280px) 1216px, 100vw"
             className="object-cover animate-[fadeIn_250ms_ease-out]"
             style={image.focalPoint ? { objectPosition: image.focalPoint } : undefined}
           />
         ) : null}
+        {children}
       </div>
 
       {images.length > 1 ? (

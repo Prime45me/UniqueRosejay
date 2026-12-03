@@ -46,7 +46,10 @@ These locally stored Pexels images were resized to 1,800 pixels wide, visually r
 | `oak-loft-kitchen.jpg` | https://www.pexels.com/photo/white-mini-bar-counter-1454805/ | Jean van der Meulen | https://www.pexels.com/license/ |
 | `oak-loft-bathroom.jpg` | https://www.pexels.com/photo/toilet-and-sink-in-modern-light-bathroom-6890406/ | Max Vakhtbovych | https://www.pexels.com/license/ |
 | `garden-residence-living-room.jpg` | https://www.pexels.com/photo/couch-and-table-in-room-19814202/ | Alexander F Ungerer | https://www.pexels.com/license/ |
+| `garden-residence-kitchen.jpg` | https://www.pexels.com/photo/luxury-kitchen-in-a-house-18285887/ | edithub pro | https://www.pexels.com/license/ |
 | `garden-residence-patio.jpg` | https://www.pexels.com/photo/interior-of-spacious-patio-with-chair-and-potted-plant-placed-near-brick-wall-7534284/ | Max Vakhtbovych | https://www.pexels.com/license/ |
+
+The garden-residence kitchen photograph was checked against its Pexels page and the Pexels license on 2026-12-03, then locally resized/cropped to 1,800 × 1,200 pixels. Pexels identifies the original as 5,979 × 3,986 pixels and offers it under its free license.
 
 ## Original supplied assets
 

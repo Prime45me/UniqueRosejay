@@ -5,14 +5,13 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { FilterTabs } from '@/components/ui/FilterTabs';
 import { Media } from '@/components/ui/Media';
-import { DemoLabel, NoticePanel } from '@/components/ui/Notice';
 import { Kicker } from '@/components/ui/Typography';
 import { getApartmentArrangements, getDemoApartments, isApartmentArrangement } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
 
 export const metadata: Metadata = {
   title: 'Apartments',
-  description: 'Explore illustrative apartment profiles with sample layouts, interiors, facilities, and services.'
+  description: 'Explore illustrative apartment profiles with sample interiors, layouts and residential details.'
 };
 
 interface ApartmentsPageProps {
@@ -53,43 +52,44 @@ export default async function ApartmentsPage({ searchParams }: ApartmentsPagePro
   ];
 
   return (
-    <Container className="py-8 lg:py-12">
-      <section className="grid grid-cols-1 items-stretch overflow-hidden rounded-sm border border-hairline bg-surface-elevated lg:grid-cols-12">
-        <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-5">
-          <DemoLabel>Illustrative collection · no live listings</DemoLabel>
-          <Kicker className="mt-4">URJ Apartments</Kicker>
-          <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-ink sm:text-5xl">
-            Space to settle in.
-          </h1>
-          <p className="mt-4 text-sm leading-relaxed text-ink-muted">
-            Explore sample residence profiles, room details, and the practical questions that need answers before a
-            home can be offered.
-          </p>
-          <ButtonLink href="#residences" variant="secondary" className="mt-6 w-fit">
-            Explore the examples
-          </ButtonLink>
-        </div>
+    <Container className="py-6 lg:py-10">
+      <section aria-labelledby="apartments-title" className="relative overflow-hidden rounded-sm bg-ink">
         <Media
           image={IMAGES.apartmentDemoSkylineLiving}
-          frameClassName="h-64 sm:h-80 lg:col-span-7 lg:h-auto lg:min-h-[25rem]"
-          sizes="(min-width: 1024px) 720px, 100vw"
+          frameClassName="aspect-[4/3] sm:aspect-[16/8] lg:aspect-[16/7]"
+          sizes="(min-width: 1280px) 1216px, 100vw"
           priority
-        />
+        >
+          <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/20 to-transparent p-6 text-white sm:p-10 lg:p-14">
+            <div className="max-w-3xl">
+              <Kicker tone="light">URJ Apartments · Illustrative collection</Kicker>
+              <h1 id="apartments-title" className="mt-3 font-display text-4xl font-semibold leading-tight sm:text-5xl lg:text-6xl">
+                A place to feel at home.
+              </h1>
+              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
+                Explore distinct sample residences, from considered interiors to the everyday rhythms of a home.
+              </p>
+              <ButtonLink href="#residences" variant="inverse" className="mt-6">
+                Discover the residences
+              </ButtonLink>
+            </div>
+          </div>
+        </Media>
       </section>
 
-      <NoticePanel title="These are demonstrations, not available URJ homes" className="mt-6">
-        Property names, locations, photographs, layouts, measurements, features, rental categories, services, and
-        policies are illustrative or unverified. No rates or availability are provided, and enquiry previews do not
-        send or store information.
-      </NoticePanel>
+      <p className="mt-4 max-w-3xl text-xs leading-relaxed text-ink-subtle">
+        Preview collection only. Homes, photographs, locations, layouts, features and arrangement categories are illustrative or unverified. No rates, live availability or working enquiries are provided.
+      </p>
 
-      <section id="residences" className="scroll-mt-24 pt-10">
-        <div className="flex flex-col gap-5 border-b border-hairline pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <section id="residences" aria-labelledby="residences-title" className="scroll-mt-24 pt-14 lg:pt-20">
+        <div className="flex flex-col gap-6 border-b border-hairline pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <Kicker>Browse examples</Kicker>
-            <h2 className="mt-2 text-3xl font-semibold text-ink sm:text-4xl">Find a starting point</h2>
+            <Kicker>Residential collection</Kicker>
+            <h2 id="residences-title" className="mt-2 font-display text-3xl font-semibold text-ink sm:text-4xl">
+              Find a place to begin
+            </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-muted">
-              Search the sample profiles or use a category to preview the discovery flow.
+              Browse the illustrative profiles by name, area, layout or feature.
             </p>
           </div>
           <form action="/apartments" method="get" role="search" className="flex w-full max-w-xl flex-col gap-2 sm:flex-row">
@@ -121,17 +121,17 @@ export default async function ApartmentsPage({ searchParams }: ApartmentsPagePro
         </div>
 
         <div className="pt-5">
-          <FilterTabs label="Sample arrangement filters" tabs={tabs} />
+          <FilterTabs label="Illustrative arrangement filters" tabs={tabs} />
           <p className="mt-3 text-xs text-ink-subtle">
             Arrangement categories are filter examples only; URJ offerings and terms have not been confirmed.
           </p>
         </div>
 
         {apartments.length === 0 ? (
-          <div className="mt-8 rounded-sm border border-hairline bg-surface-elevated p-8 text-center sm:p-12">
-            <p className="text-base font-semibold text-ink">No sample residences match that search</p>
-            <p className="mt-1 text-sm text-ink-muted">Try another term or clear the current filters.</p>
-            <ButtonLink href={apartmentsHref()} className="mt-5">
+          <div className="mt-8 border-y border-hairline py-10 text-center sm:py-14">
+            <p className="font-display text-2xl font-semibold text-ink">No sample residences match that search</p>
+            <p className="mt-2 text-sm text-ink-muted">Try another term or clear the current filters.</p>
+            <ButtonLink href={apartmentsHref()} variant="secondary" className="mt-5">
               Show all examples
             </ButtonLink>
           </div>
@@ -140,7 +140,7 @@ export default async function ApartmentsPage({ searchParams }: ApartmentsPagePro
             <p className="mt-6 text-xs text-ink-subtle">
               {apartments.length} sample {apartments.length === 1 ? 'residence' : 'residences'}
             </p>
-            <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-7">
+            <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-8">
               {apartments.map((apartment) => (
                 <ApartmentCard
                   key={apartment.slug}
