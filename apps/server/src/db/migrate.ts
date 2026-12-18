@@ -47,19 +47,36 @@ async function main() {
 
   try {
     await client.query('SELECT pg_advisory_lock($1)', [LOCK_ID]);
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        name        text PRIMARY KEY,
-        checksum    text NOT NULL,
-        applied_at  timestamptz NOT NULL DEFAULT now()
-      )`);
+    const migrations = await loadMigrations();
+    const { rows } = await client.query<{ exists: boolean }>(
+      'SELECT to_regclass($1) IS NOT NULL AS exists',
+      ['schema_migrations']
+    );
+
+    if (!rows[0].exists) {
+      if (statusOnly) {
+        console.log(`Applied: 0. Pending: ${migrations.length}.`);
+        migrations.forEach((migration) => console.log(`  pending  ${migration.name}`));
+        return;
+      }
+
+      await client.query(`
+        CREATE TABLE schema_migrations (
+          name        text PRIMARY KEY,
+          checksum    text NOT NULL,
+          applied_at  timestamptz NOT NULL DEFAULT now()
+        )`);
+    }
 
     const applied = new Map(
-      (await client.query<{ name: string; checksum: string }>('SELECT name, checksum FROM schema_migrations')).rows.map(
-        (row) => [row.name, row.checksum]
-      )
+      rows[0].exists
+        ? (
+            await client.query<{ name: string; checksum: string }>(
+              'SELECT name, checksum FROM schema_migrations'
+            )
+          ).rows.map((row) => [row.name, row.checksum])
+        : []
     );
-    const migrations = await loadMigrations();
 
     for (const migration of migrations) {
       const recorded = applied.get(migration.name);

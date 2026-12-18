@@ -53,3 +53,24 @@ Verification against a disposable PostgreSQL 18 instance (the local URJ database
 - Type checks and production builds pass for both apps.
 
 Not verified: real payment (none exists), email notifications (none exist), the migration on the URJ database.
+
+## Validation — 2026-12-08
+
+- Backend and frontend TypeScript checks passed.
+- Backend and frontend production builds passed.
+- A Next.js core-web-vitals ESLint configuration was added under `apps/web`; it replaces the prior interactive lint setup prompt.
+- The health route returned HTTP 200 and `/store` returned HTTP 200 while the local apps were running.
+- The live browser Store view reached the Store error boundary because PostgreSQL was unreachable on `localhost:5432`. This matches the existing database blocker, not a frontend compilation failure.
+- The Store integration suite was not rerun because `TEST_DATABASE_URL` was not configured.
+
+## Phase 3A — PostgreSQL connectivity and Store integration (2026-12-18)
+
+- PostgreSQL 18 service status is Running. `pg_isready` reports no response on port `5432` and accepts connections on port `5001`; PostgreSQL configuration confirms `port = 5001`.
+- The root `.env` initially pointed to port `5432`. Phase 3A.1 changed only that port to `5001`; other bytes, including credentials, were preserved.
+- The configured target names database `uniquerosejay` and login role `postgres`; neither was verified as an existing database/role. The URL parses successfully and the password has no URL-reserved characters requiring encoding.
+- Backend precedence is process environment first, then root `.env`, then optional `apps/server/.env` values not already set. No process/user/machine `DATABASE_URL` override, root `.env.local`, or workspace `.env` was found.
+- Retesting through the project's existing database pool on port `5001` returned SQLSTATE `28P01`. Server logs confirm password authentication failure but do not establish whether the role is absent or its password is incorrect. No authenticated read query succeeded.
+- Existing database roles, databases, tables, and migration history could not be queried. No backup, migration, or seed was performed.
+- `TEST_DATABASE_URL` is absent. Running the existing integration command stopped at its explicit disposable-database guard; all 26 checks remain unrun.
+- Runtime smoke before the port correction: `/api/health` returned HTTP 200 and `/api/store/categories` returned HTTP 500 due to connection refusal. After correcting the port, health remained HTTP 200 and the Store API returned HTTP 500 due to SQLSTATE `28P01`. The earlier browser check showed the Store unavailable state; product discovery, cart and checkout interactions remain blocked.
+- Updated the migration runner so `db:status` does not create the migration-history table when it is absent. Backend TypeScript check and production build pass.

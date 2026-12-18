@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 2 — Hotels and Apartments presentation refinement review
-**Next action:** Review the refined showcases and confirm business details before enabling operational property workflows.
+**Current phase:** Phase 3A — PostgreSQL connectivity and Store integration (blocked on local database authentication and disposable test database setup)
+**Next action:** Configure verified local PostgreSQL connection details and a disposable test database, then inspect migration history and run Store verification.
 
 ## Client-confirmed direction
 
@@ -78,6 +78,27 @@ Implemented and tested against a disposable database: catalogue, product pages, 
 - The Store page returned HTTP 200 in the preview; its cart API returned HTTP 500 because the API server was not running. The Store code was not otherwise changed.
 - Reference review: Kempinski and Blueground pages were accessible. Marriott returned HTTP 403 and The Signature site could not be retrieved, so those references could not be fully inspected.
 
+## Validation — 2026-12-08
+
+- Server and frontend TypeScript checks passed.
+- Server and frontend production builds passed.
+- Added the existing Next.js core-web-vitals ESLint configuration; the repository previously had no ESLint configuration.
+- Lint is expected to run now with `npm run lint --workspace apps/web`.
+- Browser smoke check confirmed `/store` is reachable, but the catalogue service returned an error because PostgreSQL refused connections on `localhost:5432`.
+- The disposable `TEST_DATABASE_URL` integration suite was not rerun because no test database URL is configured in this session.
+
 ## Approval gate
 
 Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await review; Accounts and operational property workflows are not implemented.
+
+## Phase 3A — PostgreSQL connectivity and Store integration (2026-12-18)
+
+- PostgreSQL 18 Windows service is running and accepting connections on port `5001`; port `5432` refuses connections.
+- Initial diagnosis found the root `.env` pointed to port `5432`. Phase 3A.1 corrected only that port to `5001`; database name, username, password and all other `.env` bytes were preserved.
+- The configured target is database `uniquerosejay` and login `postgres`; these are project configuration values, not verified existing database/role identities. The project database client still fails with SQLSTATE `28P01` on port `5001`. PostgreSQL logs report password authentication failure but do not distinguish a wrong password from an absent role, so the exact authentication cause remains unresolved.
+- Backend precedence: process environment variables override dotenv values; the root `.env` loads before the optional `apps/server/.env`, and dotenv does not overwrite already-set values. No process, user or machine `DATABASE_URL` override, `.env.local`, or workspace `.env` was found. The configured URL parses successfully and its password contains no URL-reserved characters requiring encoding.
+- Because database authentication is unavailable, existing database contents, roles, schema, and migration history could not be inspected or backed up. No migration or seed was run. The local `0001_store` migration state remains unverified.
+- `TEST_DATABASE_URL` is not set. The integration test's safety guard refused to run; none of its 26 checks ran.
+- Runtime: after the port correction, backend health returned HTTP 200 and `/api/store/categories` returned HTTP 500 due to SQLSTATE `28P01`. The earlier browser check showed the Store unavailable error state; product discovery, cart and checkout interactions remain unverified.
+- Fixed `db:status` so it does not create `schema_migrations` when the table is absent; the migration-status command is now read-only. Backend TypeScript check and production build both pass after this change.
+- Next: verify/create the intended login securely and provide valid local authentication without sharing secrets in chat; then verify database identity and existing data, make a backup, apply only reviewed pending migrations, and run the suite against a disposable database.

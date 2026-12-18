@@ -37,9 +37,19 @@ The project is configured around PostgreSQL and a modular schema that supports t
 
 ## Future work
 
-The schema is intentionally designed for expansion into international catalog and order workflows, real inventory, reservation status workflows and payment processing without forcing a rebuild. No business tables exist yet. A forward-only migration runner is in place (`npm run db:migrate -w apps/server`, files in `apps/server/migrations`). The proposed schema for the expansion is in `docs/PHASE_2A_ASSESSMENT.md` §7, pending review. Local PostgreSQL 18 listens on port 5001; the current `.env` credentials do not connect.
+The schema is intentionally designed for expansion into international catalog and order workflows, real inventory, reservation status workflows and payment processing without forcing a rebuild. Store tables are defined by migration `0001_store`; accommodation, accounts and administration schemas are not implemented. A forward-only migration runner is in place (`npm run db:migrate -w apps/server`, files in `apps/server/migrations`). The proposed schema for the expansion is in `docs/PHASE_2A_ASSESSMENT.md` §7, pending review.
 
-## Migration 0001_store (applied in test; not yet applied to the local URJ database)
+### Local PostgreSQL verification — 2026-12-18
+
+- The PostgreSQL 18 Windows service is running and accepts connections on port `5001`; port `5432` refuses connections. The server configuration confirms port `5001`.
+- The root `.env` initially used port `5432`. Phase 3A.1 changed only the port to `5001`, preserving the rest of the file. The configured database and login are `uniquerosejay` and `postgres`; those names have not been verified against the server.
+- Backend environment precedence is process variables, then root `.env`, then optional `apps/server/.env` values not already set. No process/user/machine `DATABASE_URL` override, `.env.local`, or workspace `.env` was found. The configured connection string parses successfully; its password does not contain URL-reserved characters requiring encoding.
+- The existing application pool was tested on port `5001` with a read-only query and received SQLSTATE `28P01`. Server logs report password authentication failure but cannot distinguish an incorrect password from a missing role. The app has not authenticated successfully.
+- Database inventory, roles and migration history were not accessible, and no backup, migration or seed was performed. Do not treat the local migration status as verified.
+- The Store integration tests require `TEST_DATABASE_URL`; it is not configured. No Store API integration checks ran.
+- The migration status command is intended to be read-only. When `schema_migrations` is absent, it now reports pending migrations without creating the history table.
+
+## Migration 0001_store (applied in test; local status unverified)
 
 Tables: `product_categories` (tree; groups are parents), `products` (`specifications` and `options` JSONB, `currency`, `base_price`, `is_published`, `is_demo`), `product_variants` (`option_values` JSONB, unique per product, `price_override`, `stock_quantity ≥ 0`), `product_images`, `carts` (token hash only), `cart_items` (unique per cart and variant, quantity 1–99), `fulfilment_methods` (configuration; no charges modelled), `orders` (reference, access-token hash, unique idempotency key, `PENDING_REVIEW` / `NOT_REQUESTED` defaults, nullable charges and tax, structured international address), `order_items` (name, SKU, option and price snapshots; `CHECK line_total = unit_price × quantity`), `order_status_history` (audit).
 
