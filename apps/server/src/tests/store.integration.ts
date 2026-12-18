@@ -19,14 +19,50 @@ if (!TEST_DB) {
   process.exit(1);
 }
 
+let testDatabase: URL;
+try {
+  testDatabase = new URL(TEST_DB);
+} catch {
+  console.error('TEST_DATABASE_URL must be a PostgreSQL connection URL. Refusing to run.');
+  process.exit(1);
+}
+if (!['postgres:', 'postgresql:'].includes(testDatabase.protocol)) {
+  console.error('TEST_DATABASE_URL must use PostgreSQL. Refusing to run.');
+  process.exit(1);
+}
+
+const testDatabaseName = testDatabase.pathname.replace(/^\/+/, '').toLowerCase();
+const protectedDatabases = new Set(['postgres', 'template0', 'template1', 'uniquerosejay']);
+if (!testDatabaseName.endsWith('_test') || protectedDatabases.has(testDatabaseName)) {
+  console.error('TEST_DATABASE_URL must target a dedicated *_test database, never a protected database.');
+  process.exit(1);
+}
+
+if (process.env.DATABASE_URL) {
+  try {
+    const appDatabase = new URL(process.env.DATABASE_URL);
+    const sameDatabase =
+      appDatabase.hostname.toLowerCase() === testDatabase.hostname.toLowerCase() &&
+      (appDatabase.port || '5432') === (testDatabase.port || '5432') &&
+      appDatabase.pathname.replace(/^\/+/, '').toLowerCase() === testDatabaseName;
+    if (sameDatabase) {
+      console.error('TEST_DATABASE_URL must not target the application database. Refusing to run.');
+      process.exit(1);
+    }
+  } catch {
+    console.error('DATABASE_URL is invalid. Refusing to run integration tests.');
+    process.exit(1);
+  }
+}
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = 4700 + Math.floor(Math.random() * 200);
 const BASE = `http://127.0.0.1:${PORT}/api/store`;
 const env = { ...process.env, DATABASE_URL: TEST_DB, PORT: String(PORT), NODE_ENV: 'test', CORS_ORIGINS: 'http://localhost:3000' };
-const tsx = resolve(root, '../../node_modules/.bin/tsx' + (process.platform === 'win32' ? '.cmd' : ''));
+const tsxCli = resolve(root, '../../node_modules/tsx/dist/cli.mjs');
 
 function run(script: string) {
-  const result = spawnSync(tsx, [script], { cwd: root, env, encoding: 'utf8', shell: process.platform === 'win32' });
+  const result = spawnSync(process.execPath, [tsxCli, script], { cwd: root, env, encoding: 'utf8' });
   if (result.status !== 0) throw new Error(`${script} failed: ${result.stderr || result.stdout}`);
 }
 
@@ -73,7 +109,7 @@ async function main() {
   // Clean transactional data so assertions are deterministic.
   await db.query('DELETE FROM order_status_history; DELETE FROM order_items; DELETE FROM orders; DELETE FROM cart_items; DELETE FROM carts;');
 
-  const server = spawn(tsx, ['src/index.ts'], { cwd: root, env, shell: process.platform === 'win32', stdio: 'pipe' });
+  const server = spawn(process.execPath, [tsxCli, 'src/index.ts'], { cwd: root, env, stdio: 'pipe' });
   let serverLog = '';
   server.stdout.on('data', (chunk) => (serverLog += chunk));
   server.stderr.on('data', (chunk) => (serverLog += chunk));
@@ -301,8 +337,12 @@ async function main() {
       assert.equal(await stock(last), 0);
     });
   } finally {
-    server.kill();
-    if (process.platform === 'win32' && server.pid) spawnSync('taskkill', ['/pid', String(server.pid), '/t', '/f']);
+    if (server.exitCode === null && server.signalCode === null) {
+      await new Promise<void>((resolve) => {
+        server.once('close', () => resolve());
+        if (!server.kill()) resolve();
+      });
+    }
     await db.end();
     if (process.exitCode) console.error(serverLog.slice(-2000));
   }

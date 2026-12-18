@@ -2,7 +2,7 @@
 
 **Project:** Unique RoseJay Enterprises (URJ)  
 **Current phase:** Phase 3A — PostgreSQL connectivity and Store integration (blocked on local database authentication and disposable test database setup)
-**Next action:** Configure verified local PostgreSQL connection details and a disposable test database, then inspect migration history and run Store verification.
+**Next action:** Update the local root `.env` password to the value that authenticated through `psql` (do not share it), verify the app's read-only connection, then create/inspect the URJ and disposable test databases safely.
 
 ## Client-confirmed direction
 
@@ -95,10 +95,15 @@ Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await
 
 - PostgreSQL 18 Windows service is running and accepting connections on port `5001`; port `5432` refuses connections.
 - Initial diagnosis found the root `.env` pointed to port `5432`. Phase 3A.1 corrected only that port to `5001`; database name, username, password and all other `.env` bytes were preserved.
-- The configured target is database `uniquerosejay` and login `postgres`; these are project configuration values, not verified existing database/role identities. The project database client still fails with SQLSTATE `28P01` on port `5001`. PostgreSQL logs report password authentication failure but do not distinguish a wrong password from an absent role, so the exact authentication cause remains unresolved.
+- The configured target is database `uniquerosejay` and login `postgres`; these are project configuration values, not independently queried identities. The project database client still fails with SQLSTATE `28P01` on port `5001`. Server logs alone do not distinguish a wrong password from an absent role; the user's independent `psql` login report below identifies the application password mismatch.
+- User reports a successful `psql` login as `postgres` to the same local PostgreSQL service and confirms `uniquerosejay` is absent. Combined with the app's `28P01` for the same role/server, this identifies the app's configured password as mismatched; the password itself was neither read nor changed. The `psql` credential is not available in this tool session (`psql -w` reports no password supplied), so database creation and independent inventory verification are blocked.
+- After the reported local update, the root `.env` still contains the same password value as the checked-in sample, and the app's read-only identity query still returns `28P01`. The working `psql` password is not yet reflected in the file the backend loads.
+- Updated the tracked `.env.example` and backend fallback URL to use the verified local port `5001`; no credentials were changed.
+- Verified PostgreSQL binary version `18.6`. The application still cannot authenticate because its configured password does not match the user's independently verified `psql` password. No usable `PGPASSWORD`, `DATABASE_URL` override, or PostgreSQL password file is available in this tool session.
 - Backend precedence: process environment variables override dotenv values; the root `.env` loads before the optional `apps/server/.env`, and dotenv does not overwrite already-set values. No process, user or machine `DATABASE_URL` override, `.env.local`, or workspace `.env` was found. The configured URL parses successfully and its password contains no URL-reserved characters requiring encoding.
 - Because database authentication is unavailable, existing database contents, roles, schema, and migration history could not be inspected or backed up. No migration or seed was run. The local `0001_store` migration state remains unverified.
 - `TEST_DATABASE_URL` is not set. The integration test's safety guard refused to run; none of its 26 checks ran.
 - Runtime: after the port correction, backend health returned HTTP 200 and `/api/store/categories` returned HTTP 500 due to SQLSTATE `28P01`. The earlier browser check showed the Store unavailable error state; product discovery, cart and checkout interactions remain unverified.
-- Fixed `db:status` so it does not create `schema_migrations` when the table is absent; the migration-status command is now read-only. Backend TypeScript check and production build both pass after this change.
+- The Store page again rendered its unavailable state in the browser with the corrected port; no product/cart/checkout flow could run.
+- Fixed `db:status` so it does not create `schema_migrations` when the table is absent; the migration-status command is now read-only. Backend and frontend type checks, backend and frontend production builds, and frontend lint pass.
 - Next: verify/create the intended login securely and provide valid local authentication without sharing secrets in chat; then verify database identity and existing data, make a backup, apply only reviewed pending migrations, and run the suite against a disposable database.
