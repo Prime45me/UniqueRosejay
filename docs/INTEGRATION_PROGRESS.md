@@ -65,17 +65,53 @@ Not verified: real payment (none exists), email notifications (none exist), the 
 
 ## Phase 3A — PostgreSQL connectivity and Store integration (2026-12-18)
 
-- PostgreSQL 18 service status is Running. `pg_isready` reports no response on port `5432` and accepts connections on port `5001`; PostgreSQL configuration confirms `port = 5001`.
-- The root `.env` initially pointed to port `5432`. Phase 3A.1 changed only that port to `5001`; other bytes, including credentials, were preserved.
-- The configured target names database `uniquerosejay` and login role `postgres`; neither was verified as an existing database/role. The URL parses successfully and the password has no URL-reserved characters requiring encoding.
-- Backend precedence is process environment first, then root `.env`, then optional `apps/server/.env` values not already set. No process/user/machine `DATABASE_URL` override, root `.env.local`, or workspace `.env` was found.
-- Retesting through the project's existing database pool on port `5001` returned SQLSTATE `28P01`. Server logs alone do not establish whether the role is absent or its password is incorrect. No authenticated read query succeeded.
-- The user reports that `psql` successfully authenticated as `postgres` on this service and confirmed `uniquerosejay` is absent. Therefore the application `.env` password does not match the working `psql` password. The password was not read or changed. `psql -w` from this session has no saved password, so database creation and independent inventory verification cannot proceed.
-- After the reported local update, the root `.env` password still matches the checked-in sample, and the project's read-only identity query still returns `28P01`; the verified `psql` password has not been applied to the loaded file.
-- Updated `.env.example` and the backend fallback URL to use port `5001`; no credentials changed.
-- Verified the installed PostgreSQL binary is version `18.6`. The application has no process/user/machine `DATABASE_URL`, `PGPASSWORD`, or `PGPASSFILE` override, and no standard Windows `pgpass.conf` was found.
-- Existing database roles, databases, tables, and migration history could not be queried. No backup, migration, or seed was performed.
-- `TEST_DATABASE_URL` is absent. Running the existing integration command stopped at its explicit disposable-database guard; all 26 checks remain unrun.
-- Runtime smoke before the port correction: `/api/health` returned HTTP 200 and `/api/store/categories` returned HTTP 500 due to connection refusal. After correcting the port, health remained HTTP 200 and the Store API returned HTTP 500 due to SQLSTATE `28P01`. The earlier browser check showed the Store unavailable state; product discovery, cart and checkout interactions remain blocked.
-- Updated the migration runner so `db:status` does not create the migration-history table when it is absent. Backend TypeScript check and production build pass.
-- After configuration-default updates, backend/frontend type checks, backend/frontend production builds, and frontend lint passed. The browser Store page again rendered its unavailable error state while the API failed authentication.
+### Environment and database isolation
+
+- PostgreSQL `18.6` is running on port `5001` (`postgres`). The earlier `5432` port mismatch and `28P01` password mismatch are resolved.
+- App database `uniquerosejay`: migration `0001_store.sql` applied (`Applied: 1. Pending: 0.`, `2026-12-18T04:03:41.138Z`), demo catalogue seeded (`8` categories, `9` products incl. `1` unpublished draft, `47` variants, `12` images, `2` fulfilment methods, `1` cart / `1` item, `0` orders, total stock `199`). Left completely untouched during live verification.
+- Test database `uniquerosejay_test`: isolated disposable DB on the same server (`0001_store.sql` + demo seed applied). Prior baseline before live verification: `6` carts, `4` cart items, `2` orders, `3` order items, `2` history rows, total stock `192`.
+- Isolated verification servers started on `http://localhost:4010` (backend → `uniquerosejay_test`, `CORS_ORIGINS=http://localhost:3010,http://127.0.0.1:3010`) and `http://localhost:3010` (frontend, `API_ORIGIN=http://localhost:4010`); pre-existing dev servers on `4000`/`3000` were untouched. Test servers `4010`/`3010` were stopped after browser verification.
+
+### Store integration test suite
+
+- Prior corrected run of `npm run test:store --workspace apps/server` against `uniquerosejay_test`: **26/26 checks passed**, exit code `0`, no lingering backend listener.
+- Not re-run in this verification pass because no source code was modified.
+
+### Live backend API verification (`http://localhost:4010` → `uniquerosejay_test`)
+
+| Endpoint | HTTP | Result |
+|---|---|---|
+| `GET /api/health` | `200` | `status: "ok"`, `service: "uniquerosejay-server"` |
+| `GET /api/store/categories` | `200` | `2` groups (`fashion-beauty`, `home-appliances`), `6` leaf categories, `8` total nodes |
+| `GET /api/store/products` | `200` | `8` published demo products (`meta.total: 8`, `page: 1`, `totalPages: 1`, `currencies: ["USD"]`, `0` unpublished leaked) |
+| `GET /api/store/products/chestnut-body-wave-lace-wig` | `200` | `Chestnut Body-Wave Lace Wig`, `USD 380.0000–440.0000`, `9` variants, `2` images, `3` related, `isDemo: true` |
+| `GET /api/store/cart` | `200` | Empty cart (`itemCount: 0`, `currency: null`, `subtotal: null`, `canCheckout: false`, `issues: []`) |
+| `GET /api/store/products/unpublished-draft-product` | `404` | Unpublished draft is not exposed publicly |
+| `GET /api/store/products/nonexistent-product-check` | `404` | Unknown slug returns 404 |
+| `POST /api/store/cart/items` → `DELETE` probe | `201` / `200` | Wrote to `uniquerosejay_test` only (`carts` 6→7, `cart_items` 4→5); `uniquerosejay` stayed `1`/`1` |
+
+All `7` distinct product image URLs served HTTP `200` (`image/jpeg`) from `http://localhost:3010`.
+
+### Live browser verification (`http://localhost:3010` → `uniquerosejay_test`)
+
+- **Store landing (`/store`):** HTTP `200`, no errors, preview banner and branding present, `8` published demo products rendered. Category filtering verified (`Fashion & Beauty` → `4`, `Wigs` → `1`, `All` → `8`). `Compact Ice Chest` (`image: null`) rendered placeholder fallback (`role="img"`, `"Photograph to be supplied"`, `"Out of stock"`). No horizontal overflow at `1280×800` or `375×812`.
+- **Product detail (`/store/chestnut-body-wave-lace-wig`):** HTTP `200`, demo disclosure and images rendered, variant switching verified (`Rich Chestnut` / `18 in` `$380.00` → `22 in` `$410.00` → `Natural Black` / `26 in` `$440.00`), return breadcrumb navigated back to `/store`.
+- **Cart drawer:** Added `Rich Chestnut · 22 in` (`Bag (1)`, `$410.00`), updated quantity to `2` (`Bag (2)`, `$820.00`), removed item (`Bag (0)`, empty state rendered).
+- **Checkout (`/store/checkout`):** Required-field errors on empty submit; invalid email (`not-an-email`) rejected; valid demo submission created order `URJ-4QP9ACLQ` (`POST /api/store/orders` → `201`) and navigated to `/store/orders/URJ-4QP9ACLQ` (`PENDING_REVIEW`, `NOT_REQUESTED`, `USD 410.0000`, `contains_demo_items = true`, `country_code = GB`, demo no-payment notice). Verified directly in PostgreSQL: persisted in `uniquerosejay_test` (`orders: 2→3`, `totalStock: 192→191`, `1` order item, `1` history row); `uniquerosejay` unchanged (`orders: 0`, `carts: 1`, `cart_items: 1`, `totalStock: 199`).
+- **Diagnostics:** `0` console errors, `0` HTTP `>= 400` responses (only `net::ERR_ABORTED` on cancelled Next.js `?_rsc=` prefetches during route transitions), `0` visually broken images. Because the browser sandbox disables `page.evaluate`, `naturalWidth` could not be read via JS; `ProductGallery.tsx` intentionally sets `alt=""` on decorative thumbnail `<Image>` elements.
+
+### Quality checks (2026-12-18)
+
+| Command | Exit code | Notes |
+|---|---|---|
+| `npm run check --workspace apps/server` | `0` | Passed |
+| `npm run check --workspace apps/web` | `0` | Passed |
+| `npm run lint --workspace apps/web` | `0` | No ESLint warnings or errors (`next lint` deprecation notice for Next.js 16) |
+| `npm run build --workspace apps/server` | `0` | Passed |
+| `npm run build --workspace apps/web` | `0` | Compiled & generated `11/11` pages |
+
+### Outstanding issues / notes
+
+- No Store Phase 3A blockers remain.
+- `.env.example` contains placeholders only, with minor formatting quirks (`POSTGRES_PASSWORD = <placeholder>` spacing and trailing `#Postgres Setup` / bare `PORT` line).
+- Real payments, email notifications, shipping/tax calculations, accounts/auth, admin dashboard, hotel/apartment booking workflows, and production photo/brand replacement remain future scope.

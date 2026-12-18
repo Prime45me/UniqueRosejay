@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 3A — PostgreSQL connectivity and Store integration (blocked on local database authentication and disposable test database setup)
-**Next action:** Update the local root `.env` password to the value that authenticated through `psql` (do not share it), verify the app's read-only connection, then create/inspect the URJ and disposable test databases safely.
+**Current phase:** Phase 3A — PostgreSQL connectivity and Store integration (verified against `uniquerosejay_test`; ready for Phase 2B/3A review and next domain planning)
+**Next action:** Review the verified Store implementation and decide the next feature milestone (customer accounts/authentication, centralized admin dashboard, hotel reservations, or apartment rental workflows).
 
 ## Client-confirmed direction
 
@@ -38,7 +38,7 @@
 - Hotel reservations and apartment rental workflows
 - Customer accounts or authentication
 - Admin dashboard or final staff permission model
-- Applying database migrations to the URJ database
+- Applying database migrations to the URJ database (`0001_store.sql` is now applied; future domain schemas are not started)
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2
@@ -47,11 +47,11 @@ Design integration is implemented; see `docs/INTEGRATION_PROGRESS.md`. The navig
 
 ## Phase 2 expansion
 
-Phase 2A (architecture assessment) is complete: see `docs/PHASE_2A_ASSESSMENT.md`. Backend foundation fixes are in place (env loading, CORS allowlist, production secret guard, error envelope, migration runner). Blocked: the local database does not accept the `.env` credentials (PostgreSQL runs on port 5001).
+Phase 2A (architecture assessment) is complete: see `docs/PHASE_2A_ASSESSMENT.md`. Backend foundation fixes are in place (env loading, CORS allowlist, production secret guard, error envelope, migration runner). The earlier local database credential blocker is resolved; PostgreSQL 18.6 runs on port `5001`.
 
 ## Phase 2B — Store
 
-Implemented and tested against a disposable database: catalogue, product pages, cart, checkout (order requests, no payment) and confirmation. See `docs/INTEGRATION_PROGRESS.md`. Blocked for real use: the local URJ database credentials in `.env`.
+Implemented and verified against the disposable `uniquerosejay_test` database: catalogue, product pages, cart, checkout (order requests, no payment) and confirmation. See `docs/INTEGRATION_PROGRESS.md`. Local PostgreSQL connectivity and migration `0001_store.sql` are now in place for both `uniquerosejay` and `uniquerosejay_test`.
 
 ## Phase 2C — Hotels
 
@@ -93,17 +93,20 @@ Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await
 
 ## Phase 3A — PostgreSQL connectivity and Store integration (2026-12-18)
 
-- PostgreSQL 18 Windows service is running and accepting connections on port `5001`; port `5432` refuses connections.
-- Initial diagnosis found the root `.env` pointed to port `5432`. Phase 3A.1 corrected only that port to `5001`; database name, username, password and all other `.env` bytes were preserved.
-- The configured target is database `uniquerosejay` and login `postgres`; these are project configuration values, not independently queried identities. The project database client still fails with SQLSTATE `28P01` on port `5001`. Server logs alone do not distinguish a wrong password from an absent role; the user's independent `psql` login report below identifies the application password mismatch.
-- User reports a successful `psql` login as `postgres` to the same local PostgreSQL service and confirms `uniquerosejay` is absent. Combined with the app's `28P01` for the same role/server, this identifies the app's configured password as mismatched; the password itself was neither read nor changed. The `psql` credential is not available in this tool session (`psql -w` reports no password supplied), so database creation and independent inventory verification are blocked.
-- After the reported local update, the root `.env` still contains the same password value as the checked-in sample, and the app's read-only identity query still returns `28P01`. The working `psql` password is not yet reflected in the file the backend loads.
-- Updated the tracked `.env.example` and backend fallback URL to use the verified local port `5001`; no credentials were changed.
-- Verified PostgreSQL binary version `18.6`. The application still cannot authenticate because its configured password does not match the user's independently verified `psql` password. No usable `PGPASSWORD`, `DATABASE_URL` override, or PostgreSQL password file is available in this tool session.
-- Backend precedence: process environment variables override dotenv values; the root `.env` loads before the optional `apps/server/.env`, and dotenv does not overwrite already-set values. No process, user or machine `DATABASE_URL` override, `.env.local`, or workspace `.env` was found. The configured URL parses successfully and its password contains no URL-reserved characters requiring encoding.
-- Because database authentication is unavailable, existing database contents, roles, schema, and migration history could not be inspected or backed up. No migration or seed was run. The local `0001_store` migration state remains unverified.
-- `TEST_DATABASE_URL` is not set. The integration test's safety guard refused to run; none of its 26 checks ran.
-- Runtime: after the port correction, backend health returned HTTP 200 and `/api/store/categories` returned HTTP 500 due to SQLSTATE `28P01`. The earlier browser check showed the Store unavailable error state; product discovery, cart and checkout interactions remain unverified.
-- The Store page again rendered its unavailable state in the browser with the corrected port; no product/cart/checkout flow could run.
-- Fixed `db:status` so it does not create `schema_migrations` when the table is absent; the migration-status command is now read-only. Backend and frontend type checks, backend and frontend production builds, and frontend lint pass.
-- Next: verify/create the intended login securely and provide valid local authentication without sharing secrets in chat; then verify database identity and existing data, make a backup, apply only reviewed pending migrations, and run the suite against a disposable database.
+### Resolution and verified state
+
+- **PostgreSQL service:** PostgreSQL `18.6` Windows service is running and accepting connections on port `5001` (`postgres` login). The earlier `28P01` authentication mismatch is resolved.
+- **App database (`uniquerosejay`):** Exists and is reachable through the backend's `.env` configuration (`DATABASE_URL` + `POSTGRES_PASSWORD`). `npm run db:status --workspace apps/server` reports `Applied: 1. Pending: 0.` (`0001_store.sql`, applied `2026-12-18T04:03:41.138Z`). Demo catalogue data is seeded (`8` categories, `9` products including `1` unpublished draft, `47` variants, `12` images, `2` fulfilment methods, `1` cart with `1` item, `0` orders, total stock `199`).
+- **Pre-migration backup:** Reported as created and verified prior to migration; no backup archive is stored inside the repository root or `Desktop` folder.
+- **Disposable test database (`uniquerosejay_test`):** Exists on the same PostgreSQL instance with `0001_store.sql` and demo data applied. All live verification and browser checkout tests targeted `uniquerosejay_test` exclusively; `uniquerosejay` remained untouched (`0` orders, `1` cart, `1` cart item, total stock `199`).
+- **Integration test suite:** Prior corrected run of `npm run test:store --workspace apps/server` against `uniquerosejay_test` exited with code `0` (`26/26` checks passed) and left no lingering backend listener. It was not re-run during the live verification pass because no application source code changed.
+- **Live backend verification (`http://localhost:4010` → `uniquerosejay_test`):** `/api/health` (`200`), `/api/store/categories` (`200`, `2` groups / `6` leaf categories / `8` nodes), `/api/store/products` (`200`, `8` published demo products, `0` unpublished leaked), `/api/store/products/chestnut-body-wave-lace-wig` (`200`, `USD 380.0000–440.0000`, `9` variants, `2` images, `3` related), `/api/store/cart` (`200`, empty structure), unpublished slug (`404`), unknown slug (`404`), isolation cart probe (`POST` `201` / `DELETE` `200`, reflected only in `uniquerosejay_test`), and all `7` distinct product image URLs (`200`, `image/jpeg` via `http://localhost:3010`).
+- **Live browser verification (`http://localhost:3010` → `http://localhost:4010` → `uniquerosejay_test`):** Passed across `/store` (8 products, category filters, null-image fallback on `Compact Ice Chest`, no overflow at `1280×800` and `375×812`), `/store/chestnut-body-wave-lace-wig` (variant switching `$380/$410/$440`, return breadcrumb), cart drawer (add qty `1`, update qty `2` → `$820.00`, remove → empty state), and checkout (`/store/checkout` required-field and invalid-email validation, demo order submission `URJ-4QP9ACLQ` → `/store/orders/URJ-4QP9ACLQ` with `PENDING_REVIEW`, `NOT_REQUESTED`, `USD 410.0000`, `contains_demo_items = true`, persisted only in `uniquerosejay_test`). `0` console errors, `0` HTTP `>= 400` responses, `0` visually broken images.
+- **Quality checks (all exit `0`):** `npm run check --workspace apps/server`, `npm run check --workspace apps/web`, `npm run lint --workspace apps/web` (with Next.js 16 `next lint` deprecation notice), `npm run build --workspace apps/server`, `npm run build --workspace apps/web`.
+- **Minor cleanup / notes:** `.env.example` contains placeholders only (no secrets), though it has spaces around `POSTGRES_PASSWORD = <placeholder>` and a trailing `#Postgres Setup` / bare `PORT` line.
+- **Temporary test servers:** `4010` and `3010` were stopped after verification; pre-existing dev servers on `4000` and `3000` (and PostgreSQL on `5001`) were left untouched.
+- **Remaining blockers:** None for Phase 3A Store verification. Future milestones (accounts/auth, admin dashboard, hotel reservations, apartment rentals, real payments/shipping/taxes, production asset replacement) are not started.
+
+### Earlier diagnosis history (resolved)
+
+- Initial diagnosis found PostgreSQL 18 on port `5001` while `.env` pointed to `5432` and had a mismatched password (`28P01`). The port, `.env.example`, backend fallback URL, read-only `db:status` behavior, and `TEST_DATABASE_URL` safety guard were corrected prior to resolving local authentication.

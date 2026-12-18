@@ -39,22 +39,27 @@ The project is configured around PostgreSQL and a modular schema that supports t
 
 The schema is intentionally designed for expansion into international catalog and order workflows, real inventory, reservation status workflows and payment processing without forcing a rebuild. Store tables are defined by migration `0001_store`; accommodation, accounts and administration schemas are not implemented. A forward-only migration runner is in place (`npm run db:migrate -w apps/server`, files in `apps/server/migrations`). The proposed schema for the expansion is in `docs/PHASE_2A_ASSESSMENT.md` §7, pending review.
 
-### Local PostgreSQL verification — 2026-12-18
+### Local PostgreSQL configuration and verification — 2026-12-18
 
-- The PostgreSQL 18 Windows service is running and accepts connections on port `5001`; port `5432` refuses connections. The server configuration confirms port `5001`.
-- The root `.env` initially used port `5432`. Phase 3A.1 changed only the port to `5001`, preserving the rest of the file. The configured database and login are `uniquerosejay` and `postgres`; those names have not been verified against the server.
-- Backend environment precedence is process variables, then root `.env`, then optional `apps/server/.env` values not already set. No process/user/machine `DATABASE_URL` override, `.env.local`, or workspace `.env` was found. The configured connection string parses successfully; its password does not contain URL-reserved characters requiring encoding.
-- The existing application pool was tested on port `5001` with a read-only query and received SQLSTATE `28P01`. Server logs alone cannot distinguish an incorrect password from a missing role; the user's successful `psql` login report below resolves this as an application password mismatch. The app has not authenticated successfully.
-- The user reports successful `psql` authentication as `postgres` on this service and confirms `uniquerosejay` does not exist. Given that successful same-role login, the app's configured password is mismatched. It was not read or changed. No locally saved `psql` password is available in this session (`psql -w` reports no password supplied).
-- After the reported local update, the root `.env` password still matches the checked-in sample, and the app's read-only identity query still returns `28P01`; the working `psql` password is not yet in the file loaded by the backend.
-- The tracked `.env.example` and backend fallback connection target now use the verified local port `5001`; no credential defaults were changed.
-- The installed PostgreSQL binary reports version `18.6`. No `DATABASE_URL`, `PGPASSWORD`, or `PGPASSFILE` process/user/machine override and no standard Windows `pgpass.conf` were found.
-- No database was created: the verified `psql` password is not available in this tool session. The user must update the root `.env` locally with that password; do not send it through chat. Then re-run the app client's read-only `current_database()`, `current_user`, and `inet_server_port()` query before any database operations.
-- Database inventory, roles and migration history were not accessible, and no backup, migration or seed was performed. Do not treat the local migration status as verified.
-- The Store integration tests require `TEST_DATABASE_URL`; it is not configured. No Store API integration checks ran.
-- The migration status command is intended to be read-only. When `schema_migrations` is absent, it now reports pending migrations without creating the history table.
+- **Server:** PostgreSQL `18.6` Windows service (`x86_64-windows`), listening on port `5001` (not `5432`).
+- **Databases:**
+  - App database: `uniquerosejay` (login role `postgres`, verified via read-only `current_database()`, `current_user`, `inet_server_port()`).
+  - Disposable test database: `uniquerosejay_test` (same PostgreSQL instance and login role; isolated from `uniquerosejay`).
+- **Environment variable handling (`apps/server/src/config/env.ts`):**
+  - Precedence: process environment variables first, then root `.env`, then optional `apps/server/.env` (dotenv does not overwrite already-set values).
+  - `DATABASE_URL` defaults to `postgresql://postgres@localhost:5001/uniquerosejay` when unset.
+  - `POSTGRES_PASSWORD`, when provided, is assigned via `URL.password` (automatically URL-encoding special characters) onto the parsed `DATABASE_URL`. An explicit process-level `DATABASE_URL` takes precedence over a `POSTGRES_PASSWORD` loaded from dotenv unless `POSTGRES_PASSWORD` is also provided at the process level.
+  - Never commit `.env` or print credentials/complete connection strings. `.env.example` holds placeholders only (note: minor formatting quirk — spaces around `POSTGRES_PASSWORD = <placeholder>` and trailing `#Postgres Setup` / bare `PORT` line).
+- **Migration status:** `npm run db:status --workspace apps/server` is read-only (does not create `schema_migrations` when absent) and reports `Applied: 1. Pending: 0.` on `uniquerosejay` (`0001_store.sql`, applied `2026-12-18T04:03:41.138Z`, checksum `307956ce9dc1f3274d92fb8492e82dce6d10a392cc58891d7506afe34a871d4e`). `uniquerosejay_test` also has `0001_store.sql` applied.
+- **Seeded demo data:** `uniquerosejay` holds `8` categories, `9` products (`8` published, `1` unpublished draft `unpublished-draft-product`), `47` variants, `12` images, `2` fulfilment methods, `1` cart / `1` item, `0` orders, total stock `199`. All live verification and browser checkout flows used `uniquerosejay_test` only; `uniquerosejay` remained untouched.
+- **Backup status:** A pre-migration backup was reported as created and verified prior to migration execution. No backup file is stored inside the repository root or `Desktop` folder; keep backup archives outside Git and free of public exposure.
+- **Safe integration testing:** `apps/server/src/tests/store.integration.ts` refuses to run unless `TEST_DATABASE_URL` is explicitly set to a dedicated `*_test` PostgreSQL database (never `postgres`, `template0`, `template1`, `uniquerosejay`, or the same host/port/database as `DATABASE_URL`). Set `TEST_DATABASE_URL` in your shell pointing to `uniquerosejay_test` (using your local password without printing or committing it) and run:
+  ```powershell
+  npm run test:store --workspace apps/server
+  ```
+  The test suite is destructive for `uniquerosejay_test`'s store data (migrates, reseeds demo data, creates test orders) and shuts down its spawned server listener on exit. Prior corrected run reported `26/26` checks passed with exit code `0`.
 
-## Migration 0001_store (applied in test; local status unverified)
+## Migration 0001_store (applied to `uniquerosejay` and `uniquerosejay_test`)
 
 Tables: `product_categories` (tree; groups are parents), `products` (`specifications` and `options` JSONB, `currency`, `base_price`, `is_published`, `is_demo`), `product_variants` (`option_values` JSONB, unique per product, `price_override`, `stock_quantity ≥ 0`), `product_images`, `carts` (token hash only), `cart_items` (unique per cart and variant, quantity 1–99), `fulfilment_methods` (configuration; no charges modelled), `orders` (reference, access-token hash, unique idempotency key, `PENDING_REVIEW` / `NOT_REQUESTED` defaults, nullable charges and tax, structured international address), `order_items` (name, SKU, option and price snapshots; `CHECK line_total = unit_price × quantity`), `order_status_history` (audit).
 
