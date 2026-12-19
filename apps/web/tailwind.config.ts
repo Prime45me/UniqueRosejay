@@ -35,6 +35,20 @@ const config: Config = {
           positive: '#15803D',
           pending: '#92400E',
           negative: '#B91C1C'
+        },
+        admin: {
+          linen: '#F2EEE7',
+          obsidian: '#20201F',
+          'obsidian-soft': '#2A2927',
+          'obsidian-line': '#353330',
+          wine: '#70263D',
+          'wine-deep': '#4A202D',
+          beige: '#E8D9C9',
+          charcoal: '#403832',
+          muted: '#6B635B',
+          subtle: '#8A8177',
+          line: '#E3DCD2',
+          white: '#FFFFFF'
         }
       },
       fontFamily: {

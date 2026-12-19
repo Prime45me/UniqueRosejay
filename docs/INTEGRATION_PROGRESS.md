@@ -115,3 +115,20 @@ All `7` distinct product image URLs served HTTP `200` (`image/jpeg`) from `http:
 - No Store Phase 3A blockers remain.
 - `.env.example` contains placeholders only, with minor formatting quirks (`POSTGRES_PASSWORD = <placeholder>` spacing and trailing `#Postgres Setup` / bare `PORT` line).
 - Real payments, email notifications, shipping/tax calculations, accounts/auth, admin dashboard, hotel/apartment booking workflows, and production photo/brand replacement remain future scope.
+
+## Phase 3B — Centralized Administration Foundation & Premium Dashboard (2026-12-19)
+
+- Implemented `0002_admin.sql`, `apps/server/src/admin/*` (`passwords`, `permissions`, `audit`, `schemas`, `auth`, `service`, `routes`, `provision` CLI), `apps/server/src/tests/admin.integration.ts`, `RootShell` layout isolation, Architectural Linen & Obsidian Tailwind tokens, and `/admin/{login,,store,hotels,apartments,users,settings}`.
+- Automated tests against `uniquerosejay_test`:
+  - `npm run test:admin --workspace apps/server`: **16/16 checks passed**, exit code `0`.
+  - `npm run test:store --workspace apps/server` (regression): **26/26 checks passed**, exit code `0`.
+- Live browser verification (`http://localhost:3010` → `http://localhost:4010` → `uniquerosejay_test`):
+  - Signed-out `/admin` redirect to `/admin/login`, split Obsidian/Linen login UI, empty-form and wrong-password rejection (`401`).
+  - Valid `super_admin` login, real PostgreSQL Store KPIs (`8` published products, `1` draft, `2` order requests, `192` stock units, `US$1,240.00` unpaid requested subtotal), honest Hotels/Apartments showcase-only status, refresh persistence, and audit trail entries.
+  - All 7 routes (`/admin/login`, `/admin`, `/admin/store`, `/admin/hotels`, `/admin/apartments`, `/admin/users`, `/admin/settings`) verified.
+  - Initial browser pass caught 3 UI issues (mobile horizontal table overflow at `375×812`, collapsed desktop sidebar staying `252px`, duplicated `<title>` suffix) plus cramped table wrapping; all fixed and re-verified (`67.99px` collapsed / `252px` expanded, `360.36px` body/main within `375px` with internal `overflow-x-auto` table scroll, clean `"Administration — Unique RoseJay Enterprises"` title).
+  - Sign-out revoked the session server-side and subsequent `/admin` access redirected back to `/admin/login`.
+  - Public `/store` remained intact (`8` published demo products, header, preview banner, Bag).
+  - `0` console errors; mid-run `401` occurred after the system clock crossed the 12-hour session TTL (confirming session expiration).
+- Documentation added: `docs/ADMINISTRATION.md`.
+- Note: `0002_admin.sql` is applied and tested on `uniquerosejay_test`; `uniquerosejay` was not mutated in this pass.

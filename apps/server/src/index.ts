@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 
+import { adminRouter } from './admin/routes.js';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
 import { healthRouter } from './routes/health.js';
@@ -34,10 +35,13 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
-// The Store has its own per-route limits (browse / cart / order); everything else keeps the default.
-app.use('/api', (req, res, next) => (req.path.startsWith('/store/') ? next() : apiLimiter(req, res, next)));
+// The Store and Admin routers apply their own per-route limits; everything else keeps the default.
+app.use('/api', (req, res, next) =>
+  req.path.startsWith('/store/') || req.path.startsWith('/admin/') ? next() : apiLimiter(req, res, next)
+);
 app.use('/api', healthRouter);
 app.use('/api/store', storeRouter);
+app.use('/api/admin', adminRouter);
 
 app.get('/', (_req, res) => {
   res.json({

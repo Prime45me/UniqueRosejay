@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 3A — PostgreSQL connectivity and Store integration (verified against `uniquerosejay_test`; ready for Phase 2B/3A review and next domain planning)
-**Next action:** Review the verified Store implementation and decide the next feature milestone (customer accounts/authentication, centralized admin dashboard, hotel reservations, or apartment rental workflows).
+**Current phase:** Phase 3B — Centralized Administration Foundation & Premium Dashboard (implemented and verified against `uniquerosejay_test`; `0002_admin.sql` ready to apply to `uniquerosejay`)
+**Next action:** Apply `0002_admin.sql` to the local `uniquerosejay` database, provision the first `super_admin` via `npm run admin:provision --workspace apps/server`, and review Phase 3B before starting Store Admin CRUD / Order Operations.
 
 ## Client-confirmed direction
 
@@ -36,9 +36,9 @@
 ## Not started
 
 - Hotel reservations and apartment rental workflows
-- Customer accounts or authentication
-- Admin dashboard or final staff permission model
-- Applying database migrations to the URJ database (`0001_store.sql` is now applied; future domain schemas are not started)
+- Customer accounts or authentication (administrator authentication is now implemented in Phase 3B)
+- Store CRUD / order status management inside Admin, final staff permission matrix UI
+- Applying `0002_admin.sql` to the local `uniquerosejay` database (verified on `uniquerosejay_test`)
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2
@@ -110,3 +110,15 @@ Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await
 ### Earlier diagnosis history (resolved)
 
 - Initial diagnosis found PostgreSQL 18 on port `5001` while `.env` pointed to `5432` and had a mismatched password (`28P01`). The port, `.env.example`, backend fallback URL, read-only `db:status` behavior, and `TEST_DATABASE_URL` safety guard were corrected prior to resolving local authentication.
+
+## Phase 3B — Centralized Administration Foundation & Premium Dashboard (2026-12-19)
+
+- **Database migration (`apps/server/migrations/0002_admin.sql`):** Forward-only, additive schema adding `admin_users` (case-insensitive unique email, `scrypt` password hash, `admin`/`super_admin` roles, `active`/`inactive`/`suspended` status), `admin_sessions` (SHA-256 hashed opaque tokens, revocable), and `admin_audit_logs` (append-only, secret-sanitized metadata). Applied and verified on `uniquerosejay_test`; not yet applied to `uniquerosejay`.
+- **Security & authentication (`apps/server/src/admin/*`):** Memory-hard `scrypt` password hashing (`N=16384,r=8,p=1`), timing-equalized dummy verification on unknown emails, `HttpOnly` / `SameSite=Lax` / `Secure` (production) 12-hour session cookies (`urj_admin_session`), server-side revocation on logout and deactivation, Origin-allowlist CSRF checks, brute-force login rate limiting (`12/15m`), RBAC capability mapping, and no public signup.
+- **CLI provisioning:** `npm run admin:provision --workspace apps/server` (rejects `--password` CLI flag, enforces password strength and confirmation, prevents duplicates, forces the first admin to `super_admin`). See `docs/ADMINISTRATION.md`.
+- **Backend API (`/api/admin`):** `/auth/login`, `/auth/logout`, `/auth/me`, `/overview`, `/store/summary`, `/users` (`GET`/`POST`), `/users/:id` (`PATCH`), `/audit-logs`.
+- **Frontend (`/admin/*`):** Architectural Linen & Obsidian workspace isolated from public chrome via `RootShell`. Implemented `/admin/login`, `/admin` (real PostgreSQL Store metrics, recent order requests, division status, audit feed), `/admin/store` (read-only preview), `/admin/hotels` & `/admin/apartments` (honest showcase-only placeholders), `/admin/users` (`super_admin` provisioning, role/status management, audit log), and `/admin/settings` (read-only security posture & permissions).
+- **Automated tests (`uniquerosejay_test`):** `test:admin` (`16/16` passed, exit `0`) and `test:store` regression (`26/26` passed, exit `0`).
+- **Live browser verification (`http://localhost:3010` → `http://localhost:4010` → `uniquerosejay_test`):** Verified signed-out redirect, split login screen, empty/invalid login rejection (`401`), valid login, live metrics, refresh session persistence, sidebar collapse/expand (`252px` ↔ `68px`), all 7 admin routes, mobile drawer & zero horizontal page overflow at `375×812`, clean document `<title>`, logout session revocation, and public `/store` integrity. Zero console errors.
+- **Quality checks:** Server typecheck, server build, web typecheck, web lint, and web build passed (exit `0`).
+- **Remaining:** Apply `0002_admin.sql` to `uniquerosejay` and provision the first production/local `super_admin` account. Store CRUD/order mutations, Hotels/Apartments operations, and customer accounts remain future milestones.

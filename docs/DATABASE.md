@@ -66,3 +66,19 @@ Tables: `product_categories` (tree; groups are parents), `products` (`specificat
 Money is `NUMERIC(19,4)` with `char(3)` currency. Every table has `updated_at` triggers where relevant. Deletes of ordered products or variants are restricted.
 
 Demo data: `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; USD used only as a demonstration currency). Never run by `db:migrate`.
+
+## Migration 0002_admin (applied in `uniquerosejay_test`; pending on `uniquerosejay`)
+
+Purely additive and forward-only; does not alter any `0001_store` table. Reuses `set_updated_at()`.
+
+Tables:
+- `admin_users`: UUID PK, case-insensitive unique email index (`lower(email)`), `full_name`, `scrypt` `password_hash`, `role` (`admin` | `super_admin`), `status` (`active` | `inactive` | `suspended`), `last_login_at`, `password_changed_at`, timestamps.
+- `admin_sessions`: UUID PK, `admin_id` FK (`ON DELETE CASCADE`), unique SHA-256 `token_hash`, `ip_address`, `user_agent`, `expires_at`, `last_seen_at`, `revoked_at`, `created_at`.
+- `admin_audit_logs`: bigint identity PK, `actor_admin_id` FK (`ON DELETE SET NULL`), `actor_label`, `action`, `entity_type`, `entity_id`, `metadata` JSONB (secret keys stripped in application code), `ip_address`, `created_at`.
+
+To apply to the local `uniquerosejay` database (when ready) and provision the first `super_admin`, run:
+```powershell
+npm run db:migrate --workspace apps/server
+npm run admin:provision --workspace apps/server -- --email you@your-domain.com --name "Your Full Name"
+```
+See `docs/ADMINISTRATION.md` for full security, role, and testing details.
