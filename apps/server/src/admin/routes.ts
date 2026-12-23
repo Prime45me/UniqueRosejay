@@ -42,9 +42,11 @@ import {
   removeAdminProductImage,
   reorderAdminProductImages,
   replaceAdminProductImageFile,
+  recordAdminOrderHandover,
   updateAdminProductImage,
   uploadAdminProductImage,
   transitionAdminOrderStatus,
+  updateAdminOrderFulfilment,
   updateAdminProduct,
   updateAdminVariant
 } from './storeOps.js';
@@ -65,7 +67,9 @@ import {
   updateImageBody,
   uploadImageQuery,
   stockAdjustmentQuery,
+  recordOrderHandoverBody,
   updateOrderStatusBody,
+  updateOrderFulfilmentBody,
   updateProductBody,
   updateCategoryBody,
   updateVariantBody,
@@ -85,7 +89,9 @@ import {
   type UpdateImageBody,
   type UploadImageQuery,
   type StockAdjustmentQuery,
+  type RecordOrderHandoverBody,
   type UpdateOrderStatusBody,
+  type UpdateOrderFulfilmentBody,
   type UpdateProductBody,
   type UpdateCategoryBody,
   type UpdateVariantBody
@@ -563,6 +569,46 @@ adminRouter.post(
       req.ip ? String(req.ip) : null
     );
     sendData(res, result);
+  })
+);
+
+adminRouter.patch(
+  '/store/orders/:reference/fulfilment',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:manage'),
+  validate('params', adminOrderRefParams),
+  validate('body', updateOrderFulfilmentBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await updateAdminOrderFulfilment(
+      admin,
+      String(req.params.reference),
+      req.body as UpdateOrderFulfilmentBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, { order: updated });
+  })
+);
+
+adminRouter.post(
+  '/store/orders/:reference/handover',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:manage'),
+  validate('params', adminOrderRefParams),
+  validate('body', recordOrderHandoverBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await recordAdminOrderHandover(
+      admin,
+      String(req.params.reference),
+      req.body as RecordOrderHandoverBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, { order: updated }, { status: 201 });
   })
 );
 

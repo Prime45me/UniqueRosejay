@@ -191,6 +191,7 @@ async function main() {
 
   // Remove only this suite's earlier artefacts (scoped by product slug / customer email / admin email).
   await db.query(`DELETE FROM stock_adjustments WHERE product_id IN (SELECT id FROM products WHERE slug LIKE 'hard-test-%')`);
+  await db.query(`DELETE FROM order_fulfilment_history WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-hard.invalid')`);
   await db.query(`DELETE FROM order_status_history WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-hard.invalid')`);
   await db.query(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-hard.invalid')`);
   await db.query(`DELETE FROM orders WHERE contact_email LIKE '%@urj-hard.invalid'`);

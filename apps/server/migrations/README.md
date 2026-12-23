@@ -8,4 +8,10 @@ Forward-only SQL files, applied in order by `npm run db:migrate -w apps/server`.
 - Never edit a migration that has been applied anywhere. Add a new one.
 - Do not drop or recreate tables without explicit approval.
 
-No business-schema migrations exist yet. The proposed schema is in `docs/PHASE_2A_ASSESSMENT.md`, awaiting review.
+Applied business migrations:
+
+- `0001_store.sql` - Store catalogue, cart and order schema.
+- `0002_admin.sql` - Administration and RBAC foundation.
+- `0003_store_ops.sql` - Store operational management and inventory history.
+- `0004_store_hardening.sql` - Idempotency and cancellation restock safeguards.
+- `0005_order_fulfilment.sql` - Additive internal fulfilment preparation and handover history.

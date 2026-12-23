@@ -421,6 +421,14 @@ export const updateOrderStatusBody = z.object({
   }
 });
 
+export const updateOrderFulfilmentBody = z.object({
+  note: z.string().trim().max(2000, 'Fulfilment note must be 2000 characters or fewer.').nullable()
+});
+
+export const recordOrderHandoverBody = z.object({
+  note: z.string().trim().max(2000, 'Handover note must be 2000 characters or fewer.').optional()
+});
+
 export type CreateCategoryBody = z.infer<typeof createCategoryBody>;
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBody>;
 export type ReorderCategoriesBody = z.infer<typeof reorderCategoriesBody>;
@@ -435,6 +443,8 @@ export type AdjustStockBody = z.infer<typeof adjustStockBody>;
 export type StockAdjustmentQuery = z.infer<typeof stockAdjustmentQuery>;
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuery>;
 export type UpdateOrderStatusBody = z.infer<typeof updateOrderStatusBody>;
+export type UpdateOrderFulfilmentBody = z.infer<typeof updateOrderFulfilmentBody>;
+export type RecordOrderHandoverBody = z.infer<typeof recordOrderHandoverBody>;
 export type UploadImageQuery = z.infer<typeof uploadImageQuery>;
 export type UpdateImageBody = z.infer<typeof updateImageBody>;
 export type ReplaceImageQuery = z.infer<typeof replaceImageQuery>;

@@ -110,6 +110,7 @@ async function main() {
   // Order-linked restock history (migration 0004, applied just above) is protected by
   // ON DELETE RESTRICT, so clear it before wiping orders on this disposable test DB.
   await db.query('DELETE FROM stock_adjustments WHERE order_id IS NOT NULL');
+  await db.query('DELETE FROM order_fulfilment_history');
   await db.query('DELETE FROM order_status_history; DELETE FROM order_items; DELETE FROM orders; DELETE FROM cart_items; DELETE FROM carts;');
 
   const server = spawn(process.execPath, [tsxCli, 'src/index.ts'], { cwd: root, env, stdio: 'pipe' });

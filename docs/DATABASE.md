@@ -85,7 +85,7 @@ See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 
 ## Current migration status (verified 2026-12-20)
 
-`npm run db:status --workspace apps/server` reports `Applied: 4. Pending: 0.` on `uniquerosejay`:
+The main database `uniquerosejay` remains at migrations `0001`–`0004`. The test database `uniquerosejay_test` additionally has `0005_order_fulfilment.sql` applied for Phase 3E.5.
 
 | Migration | `uniquerosejay` | `uniquerosejay_test` |
 |---|---|---|
@@ -93,6 +93,7 @@ See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 | `0002_admin.sql` | applied | applied |
 | `0003_store_ops.sql` | applied 2026-12-19 | applied |
 | `0004_store_hardening.sql` | applied 2026-12-20 (Phase 3D) | applied |
+| `0005_order_fulfilment.sql` | not applied | applied on test database for Phase 3E.5 |
 
 Before `0004` was applied to `uniquerosejay`, a custom-format `pg_dump` backup was taken outside the repository and Desktop (`C:\Users\user\urj-db-backups\uniquerosejay-pre-0004-*.dump`) and verified with `pg_restore --list` (data for all 15 tables). Row counts were identical before and after the migration (9 products, 47 variants, total stock 199, 12 images, 0 orders, 1 administrator).
 
@@ -110,3 +111,12 @@ Additive only: new nullable columns and indexes. No existing row is changed.
 - Filter indexes: `stock_adjustments_reason_idx (reason, created_at DESC)`, `stock_adjustments_actor_idx (actor_admin_id, created_at DESC)`, `admin_audit_logs_action_idx (action, created_at DESC)`.
 
 Uploaded product images are files on the API server's disk (`MEDIA_STORAGE_DIR`), referenced from `product_images.src`. **Database backups do not include them.** See `docs/STORE_OPERATIONS.md`.
+
+## Migration 0005_order_fulfilment (Phase 3E.5)
+
+Additive fulfilment-preparation schema only. It was applied to `uniquerosejay_test` for validation and was not applied to `uniquerosejay`.
+- `orders.internal_fulfilment_note`: optional internal text, maximum 2000 characters.
+- `orders.handover_status`, `handover_at`, `handover_recorded_by_admin_id`, and `handover_recorded_by_label`: one-time handover preparation metadata.
+- `order_fulfilment_history`: append-only internal note and handover activity, with actor attribution.
+- A partial unique index prevents more than one handover activity row per order.
+- Existing orders default to `handover_status = 'NOT_RECORDED'`; no lifecycle status or stock behaviour changes.

@@ -1,4 +1,4 @@
-# Store Operations (Phase 3C + Phase 3D)
+# Store Operations (Phase 3C, 3D + 3E.5)
 
 How URJ administrators manage the Store catalogue, product media, inventory and order requests, and how the backend keeps those operations safe. This document describes only what is implemented.
 
@@ -134,6 +134,18 @@ An orphan is a stored file that no `product_images.src` references. Files newer 
 - The order detail page shows a "Stock restoration" panel for cancelled orders, listing what was restored, when and by whom. Restocks recorded before Phase 3D are matched by their note.
 - Order line items keep their name, SKU, option and price snapshots. Editing or renaming a product later does not change past orders.
 - Orders referenced by restock history cannot be hard-deleted (`ON DELETE RESTRICT`).
+
+### Fulfilment preparation
+
+Phase 3E.5 adds internal fulfilment preparation without changing order lifecycle status or assuming a delivery model.
+
+- `super_admin` users can save or clear an internal fulfilment note on an order.
+- Notes are internal operations data; they are not shown to customers and do not mark an order fulfilled.
+- A handover can be recorded once per order. It stores the recording administrator and timestamp, and writes an append-only fulfilment activity row.
+- Repeating a handover request returns `409`; an inconsistent or failed transaction is rolled back.
+- Fulfilment activity and handover data are shown in the order detail page and recorded in the audit log.
+- Recording a handover does not create a shipping, collection, tracking or fulfilment-status promise.
+- The existing demo fulfilment methods and customer-facing copy remain unchanged. Delivery rates, collection points, estimates and live fulfilment providers remain unconfigured pending client decisions.
 
 ## Audit log
 

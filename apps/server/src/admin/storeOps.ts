@@ -18,11 +18,13 @@ import type {
   ReorderCategoriesBody,
   ReorderImagesBody,
   ReplaceImageQuery,
+  RecordOrderHandoverBody,
   UpdateCategoryBody,
   UpdateImageBody,
   UploadImageQuery,
   StockAdjustmentQuery,
   UpdateOrderStatusBody,
+  UpdateOrderFulfilmentBody,
   UpdateProductBody,
   UpdateVariantBody
 } from './storeOpsSchemas.js';
@@ -2124,6 +2126,11 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
     postal_code: string | null;
     country_code: string | null;
     customer_notes: string | null;
+    internal_fulfilment_note: string | null;
+    handover_status: 'NOT_RECORDED' | 'RECORDED';
+    handover_at: Date | null;
+    handover_recorded_by_admin_id: string | null;
+    handover_recorded_by_label: string | null;
     contains_demo_items: boolean;
     created_at: Date;
     updated_at: Date;
@@ -2143,7 +2150,7 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
   const o = rows[0];
   if (!o) throw ApiError.notFound('Order not found.');
 
-  const [itemsRes, historyRes, restockRes] = await Promise.all([
+  const [itemsRes, historyRes, fulfilmentHistoryRes, restockRes] = await Promise.all([
     db.query<{
       id: string;
       product_id: string;
@@ -2171,6 +2178,20 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
     }>(
       `SELECT id::text, status, note, changed_by, created_at
        FROM order_status_history
+       WHERE order_id = $1
+       ORDER BY created_at DESC, id DESC`,
+      [o.id]
+    ),
+    db.query<{
+      id: string;
+      activity_type: 'INTERNAL_NOTE_UPDATED' | 'HANDOVER_RECORDED';
+      note: string | null;
+      actor_admin_id: string | null;
+      actor_label: string;
+      created_at: Date;
+    }>(
+      `SELECT id::text, activity_type, note, actor_admin_id, actor_label, created_at
+       FROM order_fulfilment_history
        WHERE order_id = $1
        ORDER BY created_at DESC, id DESC`,
       [o.id]
@@ -2215,6 +2236,17 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
           }
         : null
     },
+    internalFulfilment: {
+      note: o.internal_fulfilment_note,
+      handoverStatus: o.handover_status,
+      handoverAt: o.handover_at?.toISOString() ?? null,
+      handoverRecordedBy: o.handover_recorded_by_admin_id
+        ? {
+            id: o.handover_recorded_by_admin_id,
+            label: o.handover_recorded_by_label
+          }
+        : null
+    },
     notes: o.customer_notes,
     containsDemoItems: o.contains_demo_items,
     createdAt: o.created_at.toISOString(),
@@ -2238,11 +2270,140 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
       changedBy: h.changed_by,
       createdAt: h.created_at.toISOString()
     })),
+    fulfilmentHistory: fulfilmentHistoryRes.rows.map((h) => ({
+      id: h.id,
+      activityType: h.activity_type,
+      note: h.note,
+      actorAdminId: h.actor_admin_id,
+      actorLabel: h.actor_label,
+      createdAt: h.created_at.toISOString()
+    })),
     stockRestoration: {
       restored: restockRes.rows.length > 0,
       items: restockRes.rows.map((r) => ({ sku: r.sku, quantity: r.delta, restoredAt: r.created_at.toISOString(), restoredBy: r.actor_label }))
     }
   };
+}
+
+export async function updateAdminOrderFulfilment(
+  actor: AuthenticatedAdmin,
+  reference: string,
+  input: UpdateOrderFulfilmentBody,
+  ipAddress: string | null
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string; reference: string; internal_fulfilment_note: string | null }>(
+      'SELECT id, reference, internal_fulfilment_note FROM orders WHERE reference = $1 FOR UPDATE',
+      [reference]
+    );
+    const order = rows[0];
+    if (!order) throw ApiError.notFound('Order not found.');
+
+    const nextNote = input.note?.trim() || null;
+    if (order.internal_fulfilment_note !== nextNote) {
+      await client.query(
+        'UPDATE orders SET internal_fulfilment_note = $2 WHERE id = $1',
+        [order.id, nextNote]
+      );
+      await client.query(
+        `INSERT INTO order_fulfilment_history
+           (order_id, activity_type, note, actor_admin_id, actor_label)
+         VALUES ($1, 'INTERNAL_NOTE_UPDATED', $2, $3, $4)`,
+        [order.id, nextNote, actor.id, actor.email]
+      );
+      await recordAuditLog({
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action: 'order.fulfilment_note_updated',
+        entityType: 'order',
+        entityId: order.id,
+        metadata: {
+          reference: order.reference,
+          beforePresent: order.internal_fulfilment_note !== null,
+          afterPresent: nextNote !== null
+        },
+        ipAddress
+      }, client);
+    }
+
+    const updated = await getAdminOrder(order.reference, client);
+    await client.query('COMMIT');
+    return updated;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function recordAdminOrderHandover(
+  actor: AuthenticatedAdmin,
+  reference: string,
+  input: RecordOrderHandoverBody,
+  ipAddress: string | null
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{
+      id: string;
+      reference: string;
+      handover_status: 'NOT_RECORDED' | 'RECORDED';
+    }>(
+      'SELECT id, reference, handover_status FROM orders WHERE reference = $1 FOR UPDATE',
+      [reference]
+    );
+    const order = rows[0];
+    if (!order) throw ApiError.notFound('Order not found.');
+    if (order.handover_status === 'RECORDED') {
+      throw ApiError.conflict('A handover has already been recorded for this order.');
+    }
+
+    await client.query(
+      `UPDATE orders
+       SET handover_status = 'RECORDED',
+           handover_at = now(),
+           handover_recorded_by_admin_id = $2,
+           handover_recorded_by_label = $3
+       WHERE id = $1`,
+      [order.id, actor.id, actor.email]
+    );
+    await client.query(
+      `INSERT INTO order_fulfilment_history
+         (order_id, activity_type, note, actor_admin_id, actor_label)
+       VALUES ($1, 'HANDOVER_RECORDED', $2, $3, $4)`,
+      [order.id, input.note?.trim() || null, actor.id, actor.email]
+    );
+    await recordAuditLog({
+      actorAdminId: actor.id,
+      actorLabel: actor.email,
+      action: 'order.handover_recorded',
+      entityType: 'order',
+      entityId: order.id,
+      metadata: {
+        reference: order.reference,
+        handoverStatus: 'RECORDED',
+        lifecycleStatusUnchanged: true
+      },
+      ipAddress
+    }, client);
+
+    const updated = await getAdminOrder(order.reference, client);
+    await client.query('COMMIT');
+    return updated;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    const pgErr = err as { code?: string; constraint?: string };
+    if (pgErr.code === '23505' && String(pgErr.constraint ?? '').includes('handover')) {
+      throw ApiError.conflict('A handover has already been recorded for this order.');
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function transitionAdminOrderStatus(

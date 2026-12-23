@@ -122,6 +122,7 @@ async function main() {
 
   // Clean previous Phase 3C test artefacts while keeping demo seed intact.
   await db.query('TRUNCATE stock_adjustments, admin_audit_logs, admin_sessions, admin_users RESTART IDENTITY CASCADE');
+  await db.query(`DELETE FROM order_fulfilment_history WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-ops.invalid')`);
   await db.query(`DELETE FROM order_status_history WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-ops.invalid')`);
   await db.query(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE contact_email LIKE '%@urj-ops.invalid')`);
   await db.query(`DELETE FROM orders WHERE contact_email LIKE '%@urj-ops.invalid'`);
@@ -511,6 +512,53 @@ async function main() {
       assert.equal(det.data.status, 'PENDING_REVIEW');
       assert.deepEqual(det.data.allowedTransitions, ['CONFIRMED', 'CANCELLED']);
     });
+    await check('fulfilment note rejects ordinary-admin mutation and validates input', async () => {
+      assert.equal(
+        (await readOnlyAdmin.call('PATCH', `/admin/store/orders/${refFulfill}/fulfilment`, { note: 'Internal packing detail' })).status,
+        403
+      );
+      assert.equal(
+        (await superAdmin.call('PATCH', `/admin/store/orders/${refFulfill}/fulfilment`, { note: 'x'.repeat(2001) })).status,
+        400
+      );
+    });
+    await check('fulfilment note update is attributed and exposed without changing order status', async () => {
+      const saved = await superAdmin.call('PATCH', `/admin/store/orders/${refFulfill}/fulfilment`, {
+        note: 'Prepare internal handover pack.'
+      });
+      assert.equal(saved.status, 200);
+      assert.equal(saved.data.order.status, 'PENDING_REVIEW');
+      assert.equal(saved.data.order.internalFulfilment.note, 'Prepare internal handover pack.');
+      assert.equal(saved.data.order.fulfilmentHistory[0].activityType, 'INTERNAL_NOTE_UPDATED');
+      assert.equal(saved.data.order.fulfilmentHistory[0].actorLabel, superEmail);
+
+      const cleared = await superAdmin.call('PATCH', `/admin/store/orders/${refFulfill}/fulfilment`, { note: null });
+      assert.equal(cleared.status, 200);
+      assert.equal(cleared.data.order.internalFulfilment.note, null);
+      assert.equal(cleared.data.order.status, 'PENDING_REVIEW');
+    });
+    await check('handover is recorded once, attributed, and does not change lifecycle status', async () => {
+      const first = await superAdmin.call('POST', `/admin/store/orders/${refFulfill}/handover`, {
+        note: 'Internal test handover record'
+      });
+      assert.equal(first.status, 201);
+      assert.equal(first.data.order.status, 'PENDING_REVIEW');
+      assert.equal(first.data.order.internalFulfilment.handoverStatus, 'RECORDED');
+      assert.ok(first.data.order.internalFulfilment.handoverAt);
+      assert.equal(first.data.order.internalFulfilment.handoverRecordedBy.label, superEmail);
+      assert.equal(first.data.order.fulfilmentHistory[0].activityType, 'HANDOVER_RECORDED');
+      assert.equal(first.data.order.fulfilmentHistory[0].actorLabel, superEmail);
+
+      const audit = await db.query<{ action: string }>(
+        `SELECT action FROM admin_audit_logs WHERE action = 'order.handover_recorded' ORDER BY created_at DESC LIMIT 1`
+      );
+      assert.equal(audit.rows[0]?.action, 'order.handover_recorded');
+
+      const duplicate = await superAdmin.call('POST', `/admin/store/orders/${refFulfill}/handover`, {
+        note: 'Duplicate attempt'
+      });
+      assert.equal(duplicate.status, 409);
+    });
     await check('invalid skip transition (PENDING_REVIEW -> FULFILLED) rejected', async () => {
       const res = await superAdmin.call('POST', `/admin/store/orders/${refFulfill}/status`, { status: 'FULFILLED' });
       assert.equal(res.status, 400);
@@ -525,6 +573,7 @@ async function main() {
       const f1 = await superAdmin.call('POST', `/admin/store/orders/${refFulfill}/status`, { status: 'FULFILLED' });
       assert.equal(f1.status, 200);
       assert.equal(f1.data.order.status, 'FULFILLED');
+      assert.equal(f1.data.order.internalFulfilment.handoverStatus, 'RECORDED');
       assert.equal(f1.data.order.history.length, 3);
       assert.equal(f1.data.order.history[0].changedBy, superEmail);
       // Terminal cannot transition

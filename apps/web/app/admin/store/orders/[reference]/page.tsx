@@ -40,6 +40,10 @@ export default function AdminOrderDetailPage() {
   const [restockItems, setRestockItems] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [fulfilmentNote, setFulfilmentNote] = useState('');
+  const [handoverNote, setHandoverNote] = useState('');
+  const [fulfilmentSaving, setFulfilmentSaving] = useState(false);
+  const [handoverSaving, setHandoverSaving] = useState(false);
 
   const cancelling = targetStatus === 'CANCELLED';
   const noteRequired = cancelling && !restockItems;
@@ -67,6 +71,7 @@ export default function AdminOrderDetailPage() {
         return;
       }
       setOrder(body.data);
+      setFulfilmentNote(body.data.internalFulfilment.note ?? '');
     } catch {
       setError('Could not reach the administration API.');
     } finally {
@@ -126,6 +131,65 @@ export default function AdminOrderDetailPage() {
       setDialogError('Could not reach the administration API. Check the order history before retrying.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const saveFulfilmentNote = async () => {
+    if (!order) return;
+    setFulfilmentSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/store/orders/${encodeURIComponent(order.reference)}/fulfilment`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ note: fulfilmentNote.trim() || null })
+      });
+      const body = (await res.json().catch(() => null)) as {
+        data?: { order: AdminOrderDetail };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || !body?.data) {
+        setFeedback({ tone: 'negative', text: apiErrorMessage(body, 'Fulfilment note update failed.') });
+        return;
+      }
+      setOrder(body.data.order);
+      setFulfilmentNote(body.data.order.internalFulfilment.note ?? '');
+      setFeedback({ tone: 'positive', text: 'Internal fulfilment note saved.' });
+    } catch {
+      setFeedback({ tone: 'negative', text: 'Could not reach the administration API.' });
+    } finally {
+      setFulfilmentSaving(false);
+    }
+  };
+
+  const recordHandover = async () => {
+    if (!order) return;
+    setHandoverSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/store/orders/${encodeURIComponent(order.reference)}/handover`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ note: handoverNote.trim() || undefined })
+      });
+      const body = (await res.json().catch(() => null)) as {
+        data?: { order: AdminOrderDetail };
+        error?: { message?: string };
+      } | null;
+      if (!res.ok || !body?.data) {
+        setFeedback({ tone: 'negative', text: apiErrorMessage(body, 'Handover could not be recorded.') });
+        if (res.status === 409) await load();
+        return;
+      }
+      setOrder(body.data.order);
+      setHandoverNote('');
+      setFeedback({ tone: 'positive', text: 'Handover recorded. The order lifecycle status was not changed.' });
+    } catch {
+      setFeedback({ tone: 'negative', text: 'Could not reach the administration API.' });
+    } finally {
+      setHandoverSaving(false);
     }
   };
 
@@ -331,6 +395,88 @@ export default function AdminOrderDetailPage() {
               ) : null}
             </dl>
           </Panel>
+
+          <Panel kicker="Operations" title="Fulfilment preparation">
+            <div className="space-y-4 px-5 py-4">
+              <p className="text-xs leading-relaxed text-admin-muted">
+                Internal operational information only. Saving this note or recording a handover does not change the order lifecycle status.
+              </p>
+
+              {canManage ? (
+                <div>
+                  <label htmlFor="fulfilment-note" className="block text-xs font-medium text-admin-charcoal">
+                    Internal fulfilment note
+                  </label>
+                  <textarea
+                    id="fulfilment-note"
+                    rows={4}
+                    maxLength={2000}
+                    value={fulfilmentNote}
+                    onChange={(event) => setFulfilmentNote(event.target.value)}
+                    placeholder="Packing, handover or follow-up details visible only to administrators"
+                    className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={fulfilmentSaving}
+                    onClick={() => void saveFulfilmentNote()}
+                    className="mt-2 rounded-sm bg-admin-obsidian px-3.5 py-2 text-xs font-medium text-white hover:bg-admin-charcoal disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {fulfilmentSaving ? 'Saving...' : 'Save internal note'}
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Internal fulfilment note</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-admin-charcoal">
+                    {order.internalFulfilment.note || 'No internal note recorded.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="border-t border-admin-line pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Handover status</p>
+                  <StatusPill
+                    label={order.internalFulfilment.handoverStatus === 'RECORDED' ? 'Recorded' : 'Not recorded'}
+                    tone={order.internalFulfilment.handoverStatus === 'RECORDED' ? 'positive' : 'pending'}
+                  />
+                </div>
+                {order.internalFulfilment.handoverAt && order.internalFulfilment.handoverRecordedBy ? (
+                  <p className="mt-2 text-xs text-admin-muted">
+                    Recorded {formatDateTime(order.internalFulfilment.handoverAt)} by {order.internalFulfilment.handoverRecordedBy.label}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-admin-muted">No handover event has been recorded.</p>
+                )}
+
+                {canManage && order.internalFulfilment.handoverStatus === 'NOT_RECORDED' ? (
+                  <div className="mt-3">
+                    <label htmlFor="handover-note" className="block text-xs font-medium text-admin-charcoal">
+                      Handover activity note (optional)
+                    </label>
+                    <textarea
+                      id="handover-note"
+                      rows={2}
+                      maxLength={2000}
+                      value={handoverNote}
+                      onChange={(event) => setHandoverNote(event.target.value)}
+                      placeholder="Internal record of what was handed over"
+                      className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={handoverSaving}
+                      onClick={() => void recordHandover()}
+                      className="mt-2 rounded-sm border border-admin-line bg-white px-3.5 py-2 text-xs font-medium text-admin-charcoal hover:border-admin-obsidian disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {handoverSaving ? 'Recording...' : 'Record handover'}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </Panel>
         </div>
       </div>
 
@@ -350,6 +496,30 @@ export default function AdminOrderDetailPage() {
             </li>
           ))}
         </ul>
+      </Panel>
+
+      <Panel kicker="Operations" title={`Fulfilment activity (${order.fulfilmentHistory.length})`}>
+        {order.fulfilmentHistory.length ? (
+          <ul className="divide-y divide-admin-line">
+            {order.fulfilmentHistory.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <StatusPill
+                      label={item.activityType === 'HANDOVER_RECORDED' ? 'Handover recorded' : 'Internal note updated'}
+                      tone={item.activityType === 'HANDOVER_RECORDED' ? 'positive' : 'neutral'}
+                    />
+                    <span className="font-mono text-[11px] text-admin-muted">by {item.actorLabel}</span>
+                  </div>
+                  {item.note ? <p className="mt-1.5 whitespace-pre-wrap text-admin-charcoal">{item.note}</p> : null}
+                </div>
+                <time className="font-mono text-[11px] text-admin-subtle">{formatDateTime(item.createdAt)}</time>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-5 py-4 text-xs text-admin-muted">No fulfilment activity has been recorded.</p>
+        )}
       </Panel>
 
       {order.status === 'CANCELLED' && order.stockRestoration ? (

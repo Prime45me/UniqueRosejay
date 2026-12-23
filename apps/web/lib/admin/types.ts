@@ -343,6 +343,12 @@ export interface AdminOrderDetail {
       countryCode: string | null;
     } | null;
   };
+  internalFulfilment: {
+    note: string | null;
+    handoverStatus: 'NOT_RECORDED' | 'RECORDED';
+    handoverAt: string | null;
+    handoverRecordedBy: { id: string; label: string | null } | null;
+  };
   notes: string | null;
   containsDemoItems: boolean;
   createdAt: string;
@@ -364,6 +370,14 @@ export interface AdminOrderDetail {
     status: OrderStatus;
     note: string | null;
     changedBy: string;
+    createdAt: string;
+  }[];
+  fulfilmentHistory: {
+    id: string;
+    activityType: 'INTERNAL_NOTE_UPDATED' | 'HANDOVER_RECORDED';
+    note: string | null;
+    actorAdminId: string | null;
+    actorLabel: string;
     createdAt: string;
   }[];
   stockRestoration?: {
