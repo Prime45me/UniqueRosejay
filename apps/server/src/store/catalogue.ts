@@ -46,7 +46,7 @@ const BASE = `
       SELECT json_build_object('src', i.src, 'alt', i.alt, 'width', i.width, 'height', i.height, 'focalPoint', i.focal_point) AS image
         FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order LIMIT 1
     ) img ON true
-   WHERE p.is_published`;
+   WHERE p.is_published AND p.archived_at IS NULL`;
 
 type BaseRow = {
   id: string;
@@ -107,7 +107,7 @@ export async function listCategories() {
   const { rows } = await pool.query(`
     SELECT c.slug, c.name, c.description, c.presentation_mode, c.image_src, c.image_alt, c.sort_order,
            g.slug AS group_slug,
-           (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.is_published) AS product_count
+           (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.is_published AND p.archived_at IS NULL) AS product_count
       FROM product_categories c
       LEFT JOIN product_categories g ON g.id = c.parent_id
      WHERE c.is_active

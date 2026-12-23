@@ -1,10 +1,10 @@
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
-import { recordAuditLog } from './audit.js';
+import { recordAuditLog, redactAuditMetadata } from './audit.js';
 import type { AuthenticatedAdmin } from './auth.js';
 import { hashPassword } from './passwords.js';
 import { hasPermission, type AdminRole, type AdminStatus } from './permissions.js';
-import type { CreateAdminUserBody, UpdateAdminUserBody } from './schemas.js';
+import type { AuditLogQuery, CreateAdminUserBody, UpdateAdminUserBody } from './schemas.js';
 
 /*
  * Administrative query & command services.
@@ -14,11 +14,12 @@ import type { CreateAdminUserBody, UpdateAdminUserBody } from './schemas.js';
 export async function getAdminOverview(actor: AuthenticatedAdmin) {
   const [productStats, variantStats, categoryStats, orderStats, currencyTotals, recentOrders, catalogueSnapshot, cartStats, fulfilmentStats] =
     await Promise.all([
-      pool.query<{ total: number; published: number; drafts: number; demo_count: number }>(`
+      pool.query<{ total: number; published: number; drafts: number; archived: number; demo_count: number }>(`
         SELECT
           count(*)::int AS total,
-          count(*) FILTER (WHERE is_published)::int AS published,
-          count(*) FILTER (WHERE NOT is_published)::int AS drafts,
+          count(*) FILTER (WHERE is_published AND archived_at IS NULL)::int AS published,
+          count(*) FILTER (WHERE NOT is_published AND archived_at IS NULL)::int AS drafts,
+          count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived,
           count(*) FILTER (WHERE is_demo)::int AS demo_count
         FROM products
       `),
@@ -174,6 +175,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
         total: productStats.rows[0].total,
         published: productStats.rows[0].published,
         drafts: productStats.rows[0].drafts,
+        archived: productStats.rows[0].archived,
         demoCount: productStats.rows[0].demo_count
       },
       variants: {
@@ -608,12 +610,36 @@ export async function updateAdminUser(
   }
 }
 
-export async function listAuditLogs(limit: number, offset: number) {
+export async function listAuditLogs(q: AuditLogQuery) {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const add = (value: unknown) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+  const like = (v: string) => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  if (q.actorId) where.push(`l.actor_admin_id = ${add(q.actorId)}`);
+  if (q.action) where.push(`l.action = ${add(q.action)}`);
+  if (q.entityType) where.push(`l.entity_type = ${add(q.entityType)}`);
+  if (q.entityId) where.push(`l.entity_id = ${add(q.entityId)}`);
+  if (q.from) where.push(`l.created_at >= ${add(q.from)}::date`);
+  if (q.to) where.push(`l.created_at < (${add(q.to)}::date + 1)`);
+  if (q.q) {
+    const term = add(like(q.q));
+    where.push(`(l.actor_label ILIKE ${term} OR l.action ILIKE ${term} OR l.entity_id ILIKE ${term} OR l.metadata::text ILIKE ${term})`);
+  }
+  const filterSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const filterParams = [...params];
+  const limitParam = add(q.limit);
+  const offsetParam = add(q.offset);
+
   const [rowsRes, countRes] = await Promise.all([
     pool.query<{
       id: string;
       actor_admin_id: string | null;
       actor_label: string;
+      actor_name: string | null;
+      actor_role: string | null;
       action: string;
       entity_type: string;
       entity_id: string | null;
@@ -621,13 +647,16 @@ export async function listAuditLogs(limit: number, offset: number) {
       ip_address: string | null;
       created_at: Date;
     }>(
-      `SELECT id::text, actor_admin_id, actor_label, action, entity_type, entity_id, metadata, ip_address, created_at
-       FROM admin_audit_logs
-       ORDER BY created_at DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset]
+      `SELECT l.id::text, l.actor_admin_id, l.actor_label, u.full_name AS actor_name, u.role AS actor_role,
+              l.action, l.entity_type, l.entity_id, l.metadata, l.ip_address, l.created_at
+         FROM admin_audit_logs l
+         LEFT JOIN admin_users u ON u.id = l.actor_admin_id
+         ${filterSql}
+        ORDER BY l.created_at DESC, l.id DESC
+        LIMIT ${limitParam} OFFSET ${offsetParam}`,
+      params
     ),
-    pool.query<{ total: number }>('SELECT count(*)::int AS total FROM admin_audit_logs')
+    pool.query<{ total: number }>(`SELECT count(*)::int AS total FROM admin_audit_logs l ${filterSql}`, filterParams)
   ]);
 
   return {
@@ -635,17 +664,38 @@ export async function listAuditLogs(limit: number, offset: number) {
       id: r.id,
       actorAdminId: r.actor_admin_id,
       actorLabel: r.actor_label,
+      actorName: r.actor_name,
+      actorRole: r.actor_role,
       action: r.action,
       entityType: r.entity_type,
       entityId: r.entity_id,
-      metadata: r.metadata,
+      metadata: redactAuditMetadata(r.metadata) as Record<string, unknown>,
       ipAddress: r.ip_address,
       createdAt: r.created_at.toISOString()
     })),
     meta: {
       total: countRes.rows[0].total,
-      limit,
-      offset
+      limit: q.limit,
+      offset: q.offset
     }
+  };
+}
+
+/** Distinct values for the audit filters, taken from the real log (no invented options). */
+export async function listAuditFacets() {
+  const [actions, entities, actors] = await Promise.all([
+    pool.query<{ action: string; count: number }>('SELECT action, count(*)::int AS count FROM admin_audit_logs GROUP BY action ORDER BY action'),
+    pool.query<{ entity_type: string; count: number }>('SELECT entity_type, count(*)::int AS count FROM admin_audit_logs GROUP BY entity_type ORDER BY entity_type'),
+    pool.query<{ id: string; email: string; full_name: string; role: string }>(
+      `SELECT u.id, u.email, u.full_name, u.role
+         FROM admin_users u
+        WHERE EXISTS (SELECT 1 FROM admin_audit_logs l WHERE l.actor_admin_id = u.id)
+        ORDER BY u.full_name, u.email`
+    )
+  ]);
+  return {
+    actions: actions.rows.map((r) => ({ value: r.action, count: r.count })),
+    entityTypes: entities.rows.map((r) => ({ value: r.entity_type, count: r.count })),
+    actors: actors.rows.map((r) => ({ id: r.id, email: r.email, name: r.full_name, role: r.role }))
   };
 }

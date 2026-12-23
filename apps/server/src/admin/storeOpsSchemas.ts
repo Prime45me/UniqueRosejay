@@ -1,0 +1,320 @@
+import { z } from 'zod';
+
+const slugSchema = z
+  .string()
+  .trim()
+  .min(1, 'Slug is required.')
+  .max(120, 'Slug is too long.')
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and single hyphens only.');
+
+const moneyDecimalSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,13}(\.\d{1,4})?$/, 'Enter a valid non-negative decimal price (up to 4 decimal places).');
+
+const currencySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Use a 3-letter ISO 4217 currency code (e.g. USD).');
+
+/*
+ * Image sources must be same-site paths: either a bundled asset under /images/ or a file managed by
+ * the media store under /api/media/products/. External URLs are refused because the public Store
+ * renders images with next/image, which only allows configured hosts — an external URL would break the
+ * public product page, and would let an administrator hotlink arbitrary third-party content.
+ */
+const safeImageSrcSchema = z
+  .string()
+  .trim()
+  .min(1, 'Image path is required.')
+  .max(500)
+  .refine(
+    (v) =>
+      (/^\/images\/[A-Za-z0-9._\-/]+\.(jpe?g|png|webp|avif)$/i.test(v) && !v.includes('..') && !v.includes('//')) ||
+      /^\/api\/media\/products\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(v),
+    'Use a site image path such as /images/urj/example.jpg, or upload a file.'
+  );
+
+const nullableOptionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === '' ? null : v));
+
+const specItemSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  value: z.string().trim().min(1).max(200)
+});
+
+const optionValueSchema = z.object({
+  value: z.string().trim().min(1).max(60),
+  hex: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour (e.g. #4B5334).')
+    .optional()
+});
+
+const optionDefinitionSchema = z.object({
+  key: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{0,30}$/, 'Option key must be lowercase alphanumeric/underscore.'),
+  label: z.string().trim().min(1).max(60),
+  display: z.enum(['pill', 'swatch']).default('pill'),
+  values: z.array(optionValueSchema).min(1).max(50)
+});
+
+const optionValuesRecord = z.record(
+  z.string().regex(/^[a-z][a-z0-9_]{0,30}$/),
+  z.string().trim().min(1).max(80)
+);
+
+export const uuidIdParams = z.object({
+  id: z.string().uuid('Invalid identifier.')
+});
+
+export const variantParams = z.object({
+  id: z.string().uuid('Invalid product identifier.'),
+  variantId: z.string().uuid('Invalid variant identifier.')
+});
+
+export const imageParams = z.object({
+  id: z.string().uuid('Invalid product identifier.'),
+  imageId: z.string().uuid('Invalid image identifier.')
+});
+
+export const adminOrderRefParams = z.object({
+  reference: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^URJ-[A-Z0-9]{8}$/, 'Invalid order reference.')
+});
+
+export const adminProductListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: slugSchema.optional(),
+  status: z.enum(['all', 'published', 'draft', 'archived']).default('all'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(12)
+});
+
+export const createProductBody = z.object({
+  categoryId: z.string().uuid('Select a category.'),
+  name: z.string().trim().min(2, 'Product name is required.').max(200),
+  slug: slugSchema,
+  shortDescription: z.string().trim().max(400).default(''),
+  description: z.string().trim().max(5000).default(''),
+  editorialNote: nullableOptionalText(600),
+  highlightSpec: nullableOptionalText(120),
+  careNotes: nullableOptionalText(1000),
+  specifications: z.array(specItemSchema).max(40).default([]),
+  options: z.array(optionDefinitionSchema).max(10).default([]),
+  currency: currencySchema,
+  basePrice: moneyDecimalSchema,
+  isPublished: z.boolean().default(false),
+  isFeatured: z.boolean().default(false),
+  isDemo: z.boolean().default(false),
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  initialVariant: z
+    .object({
+      sku: z.string().trim().min(1, 'SKU is required.').max(64),
+      optionValues: optionValuesRecord.default({}),
+      priceOverride: moneyDecimalSchema.nullable().optional(),
+      stockQuantity: z.coerce.number().int().min(0).max(1000000).default(0)
+    })
+    .optional(),
+  initialImage: z
+    .object({
+      src: safeImageSrcSchema,
+      alt: z.string().trim().min(1, 'Alt text is required.').max(300),
+      width: z.coerce.number().int().min(1).max(10000).default(1200),
+      height: z.coerce.number().int().min(1).max(10000).default(900),
+      focalPoint: nullableOptionalText(40)
+    })
+    .optional()
+});
+
+export const updateProductBody = z
+  .object({
+    categoryId: z.string().uuid().optional(),
+    name: z.string().trim().min(2).max(200).optional(),
+    slug: slugSchema.optional(),
+    shortDescription: z.string().trim().max(400).optional(),
+    description: z.string().trim().max(5000).optional(),
+    editorialNote: nullableOptionalText(600),
+    highlightSpec: nullableOptionalText(120),
+    careNotes: nullableOptionalText(1000),
+    specifications: z.array(specItemSchema).max(40).optional(),
+    options: z.array(optionDefinitionSchema).max(10).optional(),
+    currency: currencySchema.optional(),
+    basePrice: moneyDecimalSchema.optional(),
+    isPublished: z.boolean().optional(),
+    isFeatured: z.boolean().optional(),
+    isDemo: z.boolean().optional(),
+    sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+    archived: z.boolean().optional()
+  })
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: 'Provide at least one field to update.'
+  });
+
+export const addProductImageBody = z.object({
+  src: safeImageSrcSchema,
+  alt: z.string().trim().min(1, 'Image alt text is required.').max(300),
+  width: z.coerce.number().int().min(1).max(10000).default(1200),
+  height: z.coerce.number().int().min(1).max(10000).default(900),
+  focalPoint: nullableOptionalText(40),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0)
+});
+
+export const uploadImageQuery = z.object({
+  alt: z.string().trim().min(1, 'Image alt text is required.').max(300),
+  focalPoint: nullableOptionalText(40),
+  sortOrder: z.coerce.number().int().min(0).max(999).optional()
+});
+
+export const updateImageBody = z
+  .object({
+    alt: z.string().trim().min(1, 'Image alt text is required.').max(300).optional(),
+    focalPoint: nullableOptionalText(40)
+  })
+  .refine((data) => data.alt !== undefined || data.focalPoint !== undefined, {
+    message: 'Provide alt text or a focal point to update.'
+  });
+
+export const replaceImageQuery = z.object({
+  alt: z.string().trim().min(1).max(300).optional()
+});
+
+export const reorderImagesBody = z.object({
+  imageIds: z
+    .array(z.string().uuid('Invalid image identifier.'))
+    .min(1, 'Provide the image order.')
+    .max(100)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each image may appear only once.')
+});
+
+export const createVariantBody = z.object({
+  sku: z.string().trim().min(1, 'SKU is required.').max(64),
+  optionValues: optionValuesRecord.default({}),
+  priceOverride: moneyDecimalSchema.nullable().optional(),
+  stockQuantity: z.coerce.number().int().min(0, 'Stock cannot be negative.').max(1000000).default(0),
+  isActive: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0)
+});
+
+export const updateVariantBody = z
+  .object({
+    sku: z.string().trim().min(1).max(64).optional(),
+    optionValues: optionValuesRecord.optional(),
+    priceOverride: moneyDecimalSchema.nullable().optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.coerce.number().int().min(0).max(999).optional()
+  })
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: 'Provide at least one field to update.'
+  });
+
+export const STOCK_ADJUSTMENT_REASONS = [
+  'restock',
+  'manual_correction',
+  'damaged',
+  'returned',
+  'order_cancelled',
+  'other'
+] as const;
+
+/** 'order_cancelled' is reserved for the order workflow; administrators cannot forge it manually. */
+export const MANUAL_STOCK_ADJUSTMENT_REASONS = [
+  'restock',
+  'manual_correction',
+  'damaged',
+  'returned',
+  'other'
+] as const;
+
+const isoDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.')
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Invalid date.');
+
+export const inventoryListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: slugSchema.optional(),
+  stockStatus: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock']).default('all'),
+  includeArchived: z.enum(['true', 'false']).default('false'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20)
+});
+
+export const adjustStockBody = z.object({
+  variantId: z.string().uuid('Select a variant.'),
+  mode: z.enum(['set', 'delta']),
+  value: z.coerce.number().int().min(-1000000).max(1000000),
+  reason: z.enum(MANUAL_STOCK_ADJUSTMENT_REASONS, { message: 'Choose a reason for this adjustment.' }),
+  note: nullableOptionalText(500),
+  /** Client-generated per intended adjustment; a retry with the same id is applied at most once. */
+  requestId: z.string().uuid('Invalid request identifier.').optional()
+});
+
+export const stockAdjustmentQuery = z.object({
+  variantId: z.string().uuid().optional(),
+  productId: z.string().uuid().optional(),
+  q: z.string().trim().max(100).optional(),
+  reason: z.enum(STOCK_ADJUSTMENT_REASONS).optional(),
+  actor: z.string().trim().max(254).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  offset: z.coerce.number().int().min(0).max(10000).default(0)
+});
+
+export const ORDER_STATUSES = ['PENDING_REVIEW', 'CONFIRMED', 'FULFILLED', 'CANCELLED'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const adminOrderListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(['all', ...ORDER_STATUSES]).default('all'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(15)
+});
+
+export const updateOrderStatusBody = z.object({
+  status: z.enum(ORDER_STATUSES),
+  note: nullableOptionalText(500),
+  /**
+   * Checkout reserves (deducts) stock when an order request is placed, so cancelling an unfulfilled
+   * order restores it by default. Pass false only when the goods cannot be resold; a note is required.
+   */
+  restockItems: z.boolean().optional()
+}).superRefine((data, ctx) => {
+  if (data.status === 'CANCELLED' && data.restockItems === false && !data.note) {
+    ctx.addIssue({ code: 'custom', path: ['note'], message: 'Explain why reserved stock is not being restored.' });
+  }
+  if (data.status !== 'CANCELLED' && data.restockItems !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['restockItems'], message: 'Stock restoration only applies to cancellations.' });
+  }
+});
+
+export type AdminProductListQuery = z.infer<typeof adminProductListQuery>;
+export type CreateProductBody = z.infer<typeof createProductBody>;
+export type UpdateProductBody = z.infer<typeof updateProductBody>;
+export type AddProductImageBody = z.infer<typeof addProductImageBody>;
+export type CreateVariantBody = z.infer<typeof createVariantBody>;
+export type UpdateVariantBody = z.infer<typeof updateVariantBody>;
+export type InventoryListQuery = z.infer<typeof inventoryListQuery>;
+export type AdjustStockBody = z.infer<typeof adjustStockBody>;
+export type StockAdjustmentQuery = z.infer<typeof stockAdjustmentQuery>;
+export type AdminOrderListQuery = z.infer<typeof adminOrderListQuery>;
+export type UpdateOrderStatusBody = z.infer<typeof updateOrderStatusBody>;
+export type UploadImageQuery = z.infer<typeof uploadImageQuery>;
+export type UpdateImageBody = z.infer<typeof updateImageBody>;
+export type ReplaceImageQuery = z.infer<typeof replaceImageQuery>;
+export type ReorderImagesBody = z.infer<typeof reorderImagesBody>;

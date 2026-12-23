@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
@@ -311,7 +312,15 @@ export default function AdminUsersPage() {
         )}
       </Panel>
 
-      <Panel kicker="Security Ledger" title={`Audit log (${auditLogs.length})`}>
+      <Panel
+        kicker="Security Ledger"
+        title={`Recent audit events (${auditLogs.length})`}
+        action={
+          <Link href="/admin/audit" className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-charcoal hover:text-admin-wine">
+            Open full audit log →
+          </Link>
+        }
+      >
         {auditLogs.length === 0 ? (
           <EmptyState icon="shield" title="No audit events" description="Recorded administrative actions will appear here." />
         ) : (

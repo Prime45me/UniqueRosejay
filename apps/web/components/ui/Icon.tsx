@@ -112,6 +112,10 @@ const PATHS = {
     </>
   ),
   'chevron-down': <path d="m6 9.5 6 6 6-6" />,
+  'chevron-up': <path d="m6 14.5 6-6 6 6" />,
+  edit: <path d="M4.75 19.25h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5.75 16.25l-1 3ZM13.5 8.5l2 2" />,
+  refresh: <path d="M19.25 12a7.25 7.25 0 1 1-2.12-5.13M19.25 4.75v4.5h-4.5" />,
+  history: <path d="M4.75 12a7.25 7.25 0 1 0 2.12-5.13M4.75 4.75v4.5h4.5M12 8.5V12l2.5 1.75" />,
   'chevron-left': <path d="m14.5 6-6 6 6 6" />,
   'chevron-right': <path d="m9.5 6 6 6-6 6" />,
   lock: (

@@ -132,3 +132,13 @@ All `7` distinct product image URLs served HTTP `200` (`image/jpeg`) from `http:
   - `0` console errors; mid-run `401` occurred after the system clock crossed the 12-hour session TTL (confirming session expiration).
 - Documentation added: `docs/ADMINISTRATION.md`.
 - Note: `0002_admin.sql` is applied and tested on `uniquerosejay_test`; `uniquerosejay` was not mutated in this pass.
+
+## Phase 3C & Phase 3D — Store Operations & Hardening (verified 2026-12-23)
+
+- Migrations `0003_store_ops.sql` and `0004_store_hardening.sql` applied on both `uniquerosejay` and `uniquerosejay_test` (`Applied: 4. Pending: 0.`). Both backups verified present outside the repo (`urj-pre-migration-20261218.dump` and `uniquerosejay-pre-0004-2026-12-20T05-10-16-060Z.dump`).
+- Hardening fix applied during Phase 3D audit: `deleteManagedImageIfUnreferenced()` added in `apps/server/src/admin/storeOps.ts` so deleting or replacing a managed image never unlinks a file still referenced by another `product_images` row; covered by a new test in `storeHardening.integration.ts`.
+- UI fixes applied during browser QA: Overview `Full log` link corrected from `/admin/users` to `/admin/audit`, and `/admin/audit` `apply()` now updates controlled `draft` state so dropdown/date filters stay synced with the URL.
+- Automated suites against `uniquerosejay_test` (all exit `0`): `test:store` (**26/26**), `test:admin` (**16/16**), `test:store-ops` (**15/15**), `test:hardening` (**27/27**).
+- Browser QA (`http://localhost:3020` → `http://localhost:4020` → `uniquerosejay_test`): verified login, `/admin/store`, `/admin/store/products/<id>` (`ProductImageManager`, Escape/focus restore), `/admin/store/inventory` (negative-stock UI guard, `StockHistoryPanel`), `/admin/store/orders` + cancelled order detail (`URJ-TXGN2VJD` stock restoration panel), `/admin/audit` (filters, pagination, redaction, before/after diff), mobile `375×812` zero horizontal overflow across all 4 routes, public `/store` regression (`8` demo products, `0` broken images), and logout. `0` console errors.
+- Main DB `uniquerosejay` verified unchanged (`9` products, `47` variants, `199` total stock, `12` images, `0` orders, `0` stock adjustments, `1` admin user).
+- Production image storage remains local disk (`MEDIA_STORAGE_DIR`), pending a deployment decision (persistent volume vs. object storage). See `docs/STORE_OPERATIONS.md`.

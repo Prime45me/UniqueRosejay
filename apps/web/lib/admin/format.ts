@@ -59,9 +59,66 @@ export function formatAuditAction(action: string): string {
     'admin.role_changed': 'Role updated',
     'admin.status_changed': 'Account status updated',
     'admin.profile_updated': 'Profile updated',
-    'settings.updated': 'Settings updated'
+    'settings.updated': 'Settings updated',
+    'product.created': 'Product created',
+    'product.updated': 'Product updated',
+    'product.published': 'Product published',
+    'product.unpublished': 'Product unpublished',
+    'product.archived': 'Product archived',
+    'product.unarchived': 'Product restored',
+    'product.image_added': 'Product image added',
+    'product.image_removed': 'Product image removed',
+    'product.image_uploaded': 'Product image uploaded',
+    'product.image_replaced': 'Product image replaced',
+    'product.image_updated': 'Image details updated',
+    'product.images_reordered': 'Images reordered',
+    'variant.created': 'Variant created',
+    'variant.updated': 'Variant updated',
+    'inventory.adjusted': 'Stock adjusted',
+    'order.status_changed': 'Order status updated'
   };
   return labels[action] ?? action;
+}
+
+export function formatEntityType(entity: string): string {
+  const map: Record<string, string> = {
+    admin_user: 'Administrator',
+    admin_session: 'Session',
+    product: 'Product',
+    product_image: 'Product image',
+    product_variant: 'Variant',
+    order: 'Order',
+    settings: 'Settings'
+  };
+  return map[entity] ?? entity.replace(/_/g, ' ');
+}
+
+export function formatStockReason(reason: string): string {
+  const map: Record<string, string> = {
+    restock: 'Restock',
+    manual_correction: 'Manual correction',
+    damaged: 'Damaged / write-off',
+    returned: 'Customer return',
+    order_cancelled: 'Order cancelled',
+    other: 'Other'
+  };
+  return map[reason] ?? reason;
+}
+
+export function formatOptionValues(values: Record<string, string> | undefined | null): string {
+  if (!values) return 'Default';
+  const entries = Object.entries(values);
+  if (entries.length === 0) return 'Default';
+  return entries.map(([, v]) => v).join(' · ');
+}
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120);
 }
 
 export function formatOrderStatus(status: string): string {

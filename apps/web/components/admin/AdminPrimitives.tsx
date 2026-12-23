@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { AdminDialog } from './AdminDialog';
 
 export function StatusPill({
   label,
@@ -89,7 +90,8 @@ export function ConfirmDialog({
   destructive = false,
   busy = false,
   onConfirm,
-  onCancel
+  onCancel,
+  children
 }: {
   open: boolean;
   title: string;
@@ -99,44 +101,42 @@ export function ConfirmDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children?: ReactNode;
 }) {
-  if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-admin-obsidian/55 px-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
-    >
-      <div className="w-full max-w-md rounded-sm border border-admin-line bg-white p-6 shadow-2xl">
-        <h3 id="confirm-dialog-title" className="font-display text-2xl font-semibold text-admin-obsidian">
-          {title}
-        </h3>
-        <p className="mt-2 text-sm leading-relaxed text-admin-muted">{description}</p>
-        <div className="mt-6 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onCancel}
-            className="rounded-sm border border-admin-line bg-white px-4 py-2 text-xs font-medium text-admin-charcoal transition-colors hover:bg-admin-linen disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onConfirm}
-            className={`rounded-sm px-4 py-2 text-xs font-medium text-white transition-colors disabled:opacity-60 ${
-              destructive
-                ? 'bg-admin-wine hover:bg-admin-wine-deep'
-                : 'bg-admin-obsidian hover:bg-admin-charcoal'
-            }`}
-          >
-            {busy ? 'Applying…' : confirmLabel}
-          </button>
-        </div>
+    <AdminDialog open={open} onClose={onCancel} labelledBy="confirm-dialog-title" describedBy="confirm-dialog-description" busy={busy}>
+      {destructive ? (
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-wine">Please confirm</p>
+      ) : null}
+      <h3 id="confirm-dialog-title" className="mt-1 font-display text-2xl font-semibold text-admin-obsidian">
+        {title}
+      </h3>
+      <p id="confirm-dialog-description" className="mt-2 text-sm leading-relaxed text-admin-muted">
+        {description}
+      </p>
+      {children ? <div className="mt-4">{children}</div> : null}
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          data-autofocus={destructive ? true : undefined}
+          className="rounded-sm border border-admin-line bg-white px-4 py-2 text-xs font-medium text-admin-charcoal transition-colors hover:bg-admin-linen focus:outline-none focus-visible:ring-2 focus-visible:ring-admin-obsidian/40 disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onConfirm}
+          className={`rounded-sm px-4 py-2 text-xs font-medium text-white transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-admin-obsidian/40 disabled:opacity-60 ${
+            destructive ? 'bg-admin-wine hover:bg-admin-wine-deep' : 'bg-admin-obsidian hover:bg-admin-charcoal'
+          }`}
+        >
+          {busy ? 'Applying…' : confirmLabel}
+        </button>
       </div>
-    </div>
+    </AdminDialog>
   );
 }
 

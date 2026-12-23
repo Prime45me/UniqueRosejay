@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 3B — Centralized Administration Foundation & Premium Dashboard (implemented and verified against `uniquerosejay_test`; `0002_admin.sql` ready to apply to `uniquerosejay`)
-**Next action:** Apply `0002_admin.sql` to the local `uniquerosejay` database, provision the first `super_admin` via `npm run admin:provision --workspace apps/server`, and review Phase 3B before starting Store Admin CRUD / Order Operations.
+**Current phase:** Phase 3D — Store Hardening & Operational Polish (implemented; verified on `uniquerosejay_test`; migrations `0001`–`0004` applied to `uniquerosejay`)
+**Next action:** Review Phase 3D. Before production, decide where uploaded product images are stored (persistent volume or object store; see `docs/STORE_OPERATIONS.md`). Hotels/Apartments operations and per-admin permission overrides are not started.
 
 ## Client-confirmed direction
 
@@ -37,8 +37,9 @@
 
 - Hotel reservations and apartment rental workflows
 - Customer accounts or authentication (administrator authentication is now implemented in Phase 3B)
-- Store CRUD / order status management inside Admin, final staff permission matrix UI
-- Applying `0002_admin.sql` to the local `uniquerosejay` database (verified on `uniquerosejay_test`)
+- Hotels and Apartments operational administration
+- Per-administrator permission overrides (the role policy is fixed: see `docs/ADMINISTRATION.md`)
+- Production media storage decision (uploads currently go to the API server's local disk)
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2
@@ -121,4 +122,23 @@ Phase 2B (Store) awaits review. Hotels and Apartments presentation changes await
 - **Automated tests (`uniquerosejay_test`):** `test:admin` (`16/16` passed, exit `0`) and `test:store` regression (`26/26` passed, exit `0`).
 - **Live browser verification (`http://localhost:3010` → `http://localhost:4010` → `uniquerosejay_test`):** Verified signed-out redirect, split login screen, empty/invalid login rejection (`401`), valid login, live metrics, refresh session persistence, sidebar collapse/expand (`252px` ↔ `68px`), all 7 admin routes, mobile drawer & zero horizontal page overflow at `375×812`, clean document `<title>`, logout session revocation, and public `/store` integrity. Zero console errors.
 - **Quality checks:** Server typecheck, server build, web typecheck, web lint, and web build passed (exit `0`).
-- **Remaining:** Apply `0002_admin.sql` to `uniquerosejay` and provision the first production/local `super_admin` account. Store CRUD/order mutations, Hotels/Apartments operations, and customer accounts remain future milestones.
+- **Remaining (at the time):** Applying `0002_admin.sql` to `uniquerosejay` has since been done (see migration status below).
+
+## Migration status (verified 2026-12-20)
+
+`uniquerosejay`: `Applied: 4. Pending: 0.` (`0001_store`, `0002_admin`, `0003_store_ops`, `0004_store_hardening`). `uniquerosejay_test`: all four applied. Details and the pre-`0004` backup are recorded in `docs/DATABASE.md`.
+
+## Phase 3C — Store Operations (2026-12-19)
+
+Store product, variant, image, inventory and order administration (`0003_store_ops.sql`: `products.archived_at`, `stock_adjustments`). Verified with `test:store-ops` (15/15), `test:store` (26/26) and `test:admin` (16/16) on `uniquerosejay_test`, plus browser checks. See `docs/STORE_OPERATIONS.md`.
+
+## Phase 3D — Store Hardening & Operational Polish (2026-12-20)
+
+- **Product media:** server-side upload (JPEG/PNG/WebP, signature-checked, 5 MB, dimension-checked). Atomic file writes; `503` on storage failure with no record change. Replace keeps the image's id; ordering, alt editing and deletion with shared-reference-checked file removal (files referenced by another product are preserved until the last row is removed). External and traversal image paths are rejected. Media is served same-origin with `nosniff` and a sandbox CSP. `npm run media:cleanup` (dry run by default) handles orphans.
+- **Inventory:** idempotent adjustments (`requestId`, also safe under concurrent duplicates); `order_cancelled` is reserved for the order workflow; history filters (search, reason, administrator, dates) with paging.
+- **Orders:** cancellation restores reserved stock by default, exactly once (row lock plus a database unique index). Opting out requires a note. Missing variants fail loudly. A stock-restoration panel shows what was restored.
+- **Audit log UI** at `/admin/audit` (`super_admin` only): search, filters (now synced with controlled dropdown/date inputs), paging, before/after detail, read-side redaction. Overview `Full log` link points to `/admin/audit`.
+- **Security:** `Sec-Fetch-Site: cross-site` mutations are rejected. Body-parser errors map to `413`/`400` instead of `500`. Resource-level checks are covered by tests.
+- **Interface:** accessible dialogs (Escape, focus trap and restore, mobile bottom sheet), consistent success and error banners, dialogs that keep input on error.
+- **Migration `0004_store_hardening.sql`:** additive. Applied to `uniquerosejay_test` first, then to `uniquerosejay` after a verified `pg_dump` backup (`C:\Users\user\urj-db-backups\uniquerosejay-pre-0004-2026-12-20T05-10-16-060Z.dump`); row counts remained identical (`9` products, `47` variants, `199` total stock, `12` images, `0` orders, `1` administrator).
+- **Tests (`uniquerosejay_test`, 2026-12-23):** `test:store` (`26/26`), `test:admin` (`16/16`), `test:store-ops` (`15/15`), `test:hardening` (`27/27`, including shared-reference image deletion check) — all exit `0`. Desktop (`1280×800`) and mobile (`375×812`) browser checks passed with `0` console errors and `0` horizontal overflow.

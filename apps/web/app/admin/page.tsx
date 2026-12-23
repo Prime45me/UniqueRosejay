@@ -229,7 +229,12 @@ export default function AdminOverviewPage() {
                   {recentOrders.map((order) => (
                     <tr key={order.reference} className="transition-colors hover:bg-admin-linen/30">
                       <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="font-mono font-medium text-admin-obsidian">{order.reference}</span>
+                        <Link
+                          href={`/admin/store/orders/${order.reference}`}
+                          className="font-mono font-medium text-admin-obsidian hover:text-admin-wine"
+                        >
+                          {order.reference}
+                        </Link>
                         {order.containsDemoItems ? (
                           <span className="ml-1.5 rounded-sm bg-admin-beige/55 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-admin-charcoal">
                             Demo
@@ -333,7 +338,12 @@ export default function AdminOverviewPage() {
                   {catalogueSnapshot.map((prod) => (
                     <tr key={prod.id} className="hover:bg-admin-linen/25">
                       <td className="px-5 py-3">
-                        <p className="font-medium text-admin-obsidian">{prod.name}</p>
+                        <Link
+                          href={`/admin/store/products/${prod.id}`}
+                          className="font-medium text-admin-obsidian hover:text-admin-wine"
+                        >
+                          {prod.name}
+                        </Link>
                         <p className="text-[11px] text-admin-muted">
                           {prod.categoryName} · {prod.variantCount} variant{prod.variantCount === 1 ? '' : 's'}
                         </p>
@@ -364,7 +374,7 @@ export default function AdminOverviewPage() {
           action={
             auditAccess ? (
               <Link
-                href="/admin/users"
+                href="/admin/audit"
                 className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-admin-charcoal hover:text-admin-wine"
               >
                 Full log

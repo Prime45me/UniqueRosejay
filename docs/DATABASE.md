@@ -37,7 +37,7 @@ The project is configured around PostgreSQL and a modular schema that supports t
 
 ## Future work
 
-The schema is intentionally designed for expansion into international catalog and order workflows, real inventory, reservation status workflows and payment processing without forcing a rebuild. Store tables are defined by migration `0001_store`; accommodation, accounts and administration schemas are not implemented. A forward-only migration runner is in place (`npm run db:migrate -w apps/server`, files in `apps/server/migrations`). The proposed schema for the expansion is in `docs/PHASE_2A_ASSESSMENT.md` §7, pending review.
+The schema is intentionally designed for expansion into international catalog and order workflows, real inventory, reservation status workflows and payment processing without forcing a rebuild. Store tables are defined by migration `0001_store`, administration by `0002_admin`, Store operations by `0003_store_ops` and Store hardening by `0004_store_hardening`; accommodation and customer-account schemas are not implemented. A forward-only migration runner is in place (`npm run db:migrate -w apps/server`, files in `apps/server/migrations`). The proposed schema for the expansion is in `docs/PHASE_2A_ASSESSMENT.md` §7, pending review.
 
 ### Local PostgreSQL configuration and verification — 2026-12-18
 
@@ -67,7 +67,7 @@ Money is `NUMERIC(19,4)` with `char(3)` currency. Every table has `updated_at` t
 
 Demo data: `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; USD used only as a demonstration currency). Never run by `db:migrate`.
 
-## Migration 0002_admin (applied in `uniquerosejay_test`; pending on `uniquerosejay`)
+## Migration 0002_admin (applied to `uniquerosejay` and `uniquerosejay_test`)
 
 Purely additive and forward-only; does not alter any `0001_store` table. Reuses `set_updated_at()`.
 
@@ -76,9 +76,37 @@ Tables:
 - `admin_sessions`: UUID PK, `admin_id` FK (`ON DELETE CASCADE`), unique SHA-256 `token_hash`, `ip_address`, `user_agent`, `expires_at`, `last_seen_at`, `revoked_at`, `created_at`.
 - `admin_audit_logs`: bigint identity PK, `actor_admin_id` FK (`ON DELETE SET NULL`), `actor_label`, `action`, `entity_type`, `entity_id`, `metadata` JSONB (secret keys stripped in application code), `ip_address`, `created_at`.
 
-To apply to the local `uniquerosejay` database (when ready) and provision the first `super_admin`, run:
+To provision a `super_admin` after migrating a fresh database, run:
 ```powershell
 npm run db:migrate --workspace apps/server
 npm run admin:provision --workspace apps/server -- --email you@your-domain.com --name "Your Full Name"
 ```
 See `docs/ADMINISTRATION.md` for full security, role, and testing details.
+
+## Current migration status (verified 2026-12-20)
+
+`npm run db:status --workspace apps/server` reports `Applied: 4. Pending: 0.` on `uniquerosejay`:
+
+| Migration | `uniquerosejay` | `uniquerosejay_test` |
+|---|---|---|
+| `0001_store.sql` | applied 2026-12-18 | applied |
+| `0002_admin.sql` | applied | applied |
+| `0003_store_ops.sql` | applied 2026-12-19 | applied |
+| `0004_store_hardening.sql` | applied 2026-12-20 (Phase 3D) | applied |
+
+Before `0004` was applied to `uniquerosejay`, a custom-format `pg_dump` backup was taken outside the repository and Desktop (`C:\Users\user\urj-db-backups\uniquerosejay-pre-0004-*.dump`) and verified with `pg_restore --list` (data for all 15 tables). Row counts were identical before and after the migration (9 products, 47 variants, total stock 199, 12 images, 0 orders, 1 administrator).
+
+## Migration 0003_store_ops (Phase 3C)
+
+Additive only.
+- `products.archived_at timestamptz` (NULL = active). Partial index `products_not_archived_idx (is_published, sort_order) WHERE archived_at IS NULL`. Public Store queries exclude archived products.
+- `stock_adjustments`: append-only inventory history. Columns: bigint identity PK, `variant_id` and `product_id` FKs (`ON DELETE RESTRICT`), `previous_quantity` / `new_quantity` (both `>= 0`), `delta` with `CHECK (new_quantity = previous_quantity + delta)`, `reason` (1–80 chars), `note` (≤ 500), `actor_admin_id` (`ON DELETE SET NULL`), `actor_label`, `created_at`. Indexes on `(variant_id, created_at DESC)`, `(product_id, created_at DESC)`, `(created_at DESC)`.
+
+## Migration 0004_store_hardening (Phase 3D)
+
+Additive only: new nullable columns and indexes. No existing row is changed.
+- `stock_adjustments.request_id uuid`, with partial unique index `stock_adjustments_request_id_key` (`WHERE request_id IS NOT NULL`). This is the idempotency key for manual adjustments.
+- `stock_adjustments.order_id uuid REFERENCES orders (id) ON DELETE RESTRICT`, with partial unique index `stock_adjustments_order_restock_key (order_id, variant_id) WHERE order_id IS NOT NULL AND reason = 'order_cancelled'`. The database itself guarantees that a cancelled order restores each variant at most once. The restrict rule means orders with restock history cannot be hard-deleted.
+- Filter indexes: `stock_adjustments_reason_idx (reason, created_at DESC)`, `stock_adjustments_actor_idx (actor_admin_id, created_at DESC)`, `admin_audit_logs_action_idx (action, created_at DESC)`.
+
+Uploaded product images are files on the API server's disk (`MEDIA_STORAGE_DIR`), referenced from `product_images.src`. **Database backups do not include them.** See `docs/STORE_OPERATIONS.md`.

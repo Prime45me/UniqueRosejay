@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import express, { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
 import { requireAllowedOrigin } from '../lib/security.js';
@@ -19,9 +19,67 @@ import {
   getAdminOverview,
   getAdminStoreSummary,
   listAdminUsers,
+  listAuditFacets,
   listAuditLogs,
   updateAdminUser
 } from './service.js';
+import {
+  addAdminProductImage,
+  adjustAdminStock,
+  createAdminProduct,
+  createAdminVariant,
+  getAdminOrder,
+  getAdminProduct,
+  listAdminCategories,
+  listAdminInventory,
+  listAdminOrders,
+  listAdminProducts,
+  listStockAdjustments,
+  removeAdminProductImage,
+  reorderAdminProductImages,
+  replaceAdminProductImageFile,
+  updateAdminProductImage,
+  uploadAdminProductImage,
+  transitionAdminOrderStatus,
+  updateAdminProduct,
+  updateAdminVariant
+} from './storeOps.js';
+import {
+  addProductImageBody,
+  adminOrderListQuery,
+  adminOrderRefParams,
+  adminProductListQuery,
+  adjustStockBody,
+  createProductBody,
+  createVariantBody,
+  imageParams,
+  inventoryListQuery,
+  reorderImagesBody,
+  replaceImageQuery,
+  updateImageBody,
+  uploadImageQuery,
+  stockAdjustmentQuery,
+  updateOrderStatusBody,
+  updateProductBody,
+  updateVariantBody,
+  uuidIdParams,
+  variantParams,
+  type AddProductImageBody,
+  type AdjustStockBody,
+  type AdminOrderListQuery,
+  type AdminProductListQuery,
+  type CreateProductBody,
+  type CreateVariantBody,
+  type InventoryListQuery,
+  type ReorderImagesBody,
+  type ReplaceImageQuery,
+  type UpdateImageBody,
+  type UploadImageQuery,
+  type StockAdjustmentQuery,
+  type UpdateOrderStatusBody,
+  type UpdateProductBody,
+  type UpdateVariantBody
+} from './storeOpsSchemas.js';
 
 /*
  * /api/admin — centralized enterprise administration API.
@@ -45,6 +103,22 @@ const adminApiLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
+
+/** Uploads are costlier than ordinary calls; cap them separately. */
+const uploadLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many uploads. Please wait and try again.' } }
+});
+
+/*
+ * Raw image body parser. It runs only AFTER authentication and permission checks, so an anonymous or
+ * read-only caller can never make the server buffer an upload. The 5 MB cap matches media.ts; body-parser
+ * rejects larger bodies with 413 before they are fully read.
+ */
+const rawImageBody = express.raw({ type: () => true, limit: '5mb' });
 
 const query = <T>(req: Request) => (req as Request & { validatedQuery: T }).validatedQuery;
 
@@ -111,6 +185,319 @@ adminRouter.get(
   })
 );
 
+// ---- Store operational management (Phase 3C) ------------------------------------------------
+
+adminRouter.get(
+  '/store/categories',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  asyncHandler(async (_req, res) => {
+    sendData(res, await listAdminCategories());
+  })
+);
+
+adminRouter.get(
+  '/store/products',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  validate('query', adminProductListQuery),
+  asyncHandler(async (req, res) => {
+    const result = await listAdminProducts(query<AdminProductListQuery>(req));
+    sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.get(
+  '/store/products/:id',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  validate('params', uuidIdParams),
+  asyncHandler(async (req, res) => {
+    sendData(res, await getAdminProduct(String(req.params.id)));
+  })
+);
+
+adminRouter.post(
+  '/store/products',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('body', createProductBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const created = await createAdminProduct(admin, req.body as CreateProductBody, req.ip ? String(req.ip) : null);
+    sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.patch(
+  '/store/products/:id',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('body', updateProductBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await updateAdminProduct(
+      admin,
+      String(req.params.id),
+      req.body as UpdateProductBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, updated);
+  })
+);
+
+adminRouter.post(
+  '/store/products/:id/images',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('body', addProductImageBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const created = await addAdminProductImage(
+      admin,
+      String(req.params.id),
+      req.body as AddProductImageBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.post(
+  '/store/products/:id/images/upload',
+  requireAllowedOrigin,
+  uploadLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('query', uploadImageQuery),
+  rawImageBody,
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const created = await uploadAdminProductImage(
+      admin,
+      String(req.params.id),
+      req.body,
+      req.headers['content-type'],
+      query<UploadImageQuery>(req),
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.put(
+  '/store/products/:id/images/:imageId/file',
+  requireAllowedOrigin,
+  uploadLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', imageParams),
+  validate('query', replaceImageQuery),
+  rawImageBody,
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const result = await replaceAdminProductImageFile(
+      admin,
+      String(req.params.id),
+      String(req.params.imageId),
+      req.body,
+      req.headers['content-type'],
+      query<ReplaceImageQuery>(req),
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, result);
+  })
+);
+
+adminRouter.patch(
+  '/store/products/:id/images/order',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('body', reorderImagesBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const images = await reorderAdminProductImages(admin, String(req.params.id), req.body as ReorderImagesBody, req.ip ? String(req.ip) : null);
+    sendData(res, images);
+  })
+);
+
+adminRouter.patch(
+  '/store/products/:id/images/:imageId',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', imageParams),
+  validate('body', updateImageBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const image = await updateAdminProductImage(
+      admin,
+      String(req.params.id),
+      String(req.params.imageId),
+      req.body as UpdateImageBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, image);
+  })
+);
+
+adminRouter.delete(
+  '/store/products/:id/images/:imageId',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', imageParams),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const result = await removeAdminProductImage(
+      admin,
+      String(req.params.id),
+      String(req.params.imageId),
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, result);
+  })
+);
+
+adminRouter.post(
+  '/store/products/:id/variants',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('body', createVariantBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const created = await createAdminVariant(
+      admin,
+      String(req.params.id),
+      req.body as CreateVariantBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.patch(
+  '/store/products/:id/variants/:variantId',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', variantParams),
+  validate('body', updateVariantBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await updateAdminVariant(
+      admin,
+      String(req.params.id),
+      String(req.params.variantId),
+      req.body as UpdateVariantBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, updated);
+  })
+);
+
+adminRouter.get(
+  '/store/inventory',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  validate('query', inventoryListQuery),
+  asyncHandler(async (req, res) => {
+    const result = await listAdminInventory(query<InventoryListQuery>(req));
+    sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.post(
+  '/store/inventory/adjust',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('body', adjustStockBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const result = await adjustAdminStock(admin, req.body as AdjustStockBody, req.ip ? String(req.ip) : null);
+    sendData(res, result, { status: 201 });
+  })
+);
+
+adminRouter.get(
+  '/store/inventory/adjustments',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  validate('query', stockAdjustmentQuery),
+  asyncHandler(async (req, res) => {
+    const result = await listStockAdjustments(query<StockAdjustmentQuery>(req));
+    sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.get(
+  '/store/orders',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  validate('query', adminOrderListQuery),
+  asyncHandler(async (req, res) => {
+    const result = await listAdminOrders(query<AdminOrderListQuery>(req));
+    sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.get(
+  '/store/orders/:reference',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  validate('params', adminOrderRefParams),
+  asyncHandler(async (req, res) => {
+    sendData(res, await getAdminOrder(String(req.params.reference)));
+  })
+);
+
+adminRouter.post(
+  '/store/orders/:reference/status',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:manage'),
+  validate('params', adminOrderRefParams),
+  validate('body', updateOrderStatusBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const result = await transitionAdminOrderStatus(
+      admin,
+      String(req.params.reference),
+      req.body as UpdateOrderStatusBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, result);
+  })
+);
+
 // ---- Administrators & Audit (super_admin) ---------------------------------------------------
 
 adminRouter.get(
@@ -165,7 +552,17 @@ adminRouter.get(
   validate('query', auditLogQuery),
   asyncHandler(async (req, res) => {
     const q = query<AuditLogQuery>(req);
-    const result = await listAuditLogs(q.limit, q.offset);
+    const result = await listAuditLogs(q);
     sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.get(
+  '/audit-logs/facets',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('audit:read'),
+  asyncHandler(async (_req, res) => {
+    sendData(res, await listAuditFacets());
   })
 );

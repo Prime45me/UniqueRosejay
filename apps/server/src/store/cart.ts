@@ -51,7 +51,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
 
   const { rows } = await db.query(
     `SELECT ci.id, ci.quantity, v.id AS variant_id, v.sku, v.option_values, v.stock_quantity, v.is_active,
-            p.id AS product_id, p.slug, p.name, p.options, p.is_published, p.is_demo, p.currency,
+            p.id AS product_id, p.slug, p.name, p.options, p.is_published, p.archived_at, p.is_demo, p.currency,
             c.presentation_mode, c.is_active AS category_active,
             coalesce(v.price_override, p.base_price) AS unit_price,
             coalesce(v.price_override, p.base_price) * ci.quantity AS line_total,
@@ -73,7 +73,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
   const currency = rows[0].currency.trim() as string;
   const items = rows.map((row) => {
     const issues: CartIssue[] = [];
-    if (!row.is_active || !row.is_published || !row.category_active) issues.push('unavailable');
+    if (!row.is_active || !row.is_published || row.archived_at !== null || !row.category_active) issues.push('unavailable');
     else if (row.stock_quantity <= 0) issues.push('out_of_stock');
     else if (row.quantity > row.stock_quantity) issues.push('insufficient_stock');
     if (row.currency.trim() !== currency) issues.push('currency_mismatch');
@@ -117,7 +117,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
 async function loadVariant(variantId: string, db: Db) {
   const { rows } = await db.query<{ id: string; product_id: string; stock_quantity: number; currency: string; purchasable: boolean }>(
     `SELECT v.id, v.product_id, v.stock_quantity, p.currency,
-            (v.is_active AND p.is_published AND c.is_active) AS purchasable
+            (v.is_active AND p.is_published AND p.archived_at IS NULL AND c.is_active) AS purchasable
        FROM product_variants v JOIN products p ON p.id = v.product_id JOIN product_categories c ON c.id = p.category_id
       WHERE v.id = $1`,
     [variantId]

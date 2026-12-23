@@ -13,7 +13,10 @@
     "db:seed:demo": "tsx src/db/seed-demo.ts",
     "admin:provision": "tsx src/admin/provision.ts",
     "test:store": "tsx src/tests/store.integration.ts",
-    "test:admin": "tsx src/tests/admin.integration.ts"
+    "test:admin": "tsx src/tests/admin.integration.ts",
+    "test:store-ops": "tsx src/tests/storeOps.integration.ts",
+    "media:cleanup": "tsx src/admin/mediaCleanup.ts",
+    "test:hardening": "tsx src/tests/storeHardening.integration.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

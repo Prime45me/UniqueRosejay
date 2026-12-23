@@ -93,6 +93,19 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     return;
   }
 
+  // body-parser errors (oversized or unreadable bodies) carry a 4xx status and a type string.
+  const parserError = error as { type?: string; status?: number };
+  if (parserError && typeof parserError.type === 'string' && typeof parserError.status === 'number' && parserError.status < 500) {
+    const tooLarge = parserError.type === 'entity.too.large';
+    res.status(parserError.status).json({
+      error: {
+        code: tooLarge ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST',
+        message: tooLarge ? 'The request body is too large. Images must be 5 MB or smaller.' : 'The request body could not be read'
+      }
+    });
+    return;
+  }
+
   console.error('Unhandled API error:', error);
   res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' } });
 }

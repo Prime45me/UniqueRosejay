@@ -41,10 +41,25 @@ export const adminIdParams = z.object({
   id: z.string().uuid('Invalid administrator identifier.')
 });
 
-export const auditLogQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  offset: z.coerce.number().int().min(0).max(10000).default(0)
-});
+const auditDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a YYYY-MM-DD date.')
+  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'Invalid date.');
+
+export const auditLogQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+    q: z.string().trim().max(120).optional(),
+    actorId: z.string().uuid('Invalid administrator.').optional(),
+    action: z.string().trim().regex(/^[a-z_.]{1,80}$/, 'Invalid action.').optional(),
+    entityType: z.string().trim().regex(/^[a-z_]{1,64}$/, 'Invalid entity type.').optional(),
+    entityId: z.string().trim().max(128).optional(),
+    from: auditDate.optional(),
+    to: auditDate.optional()
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, { message: 'The start date must be on or before the end date.', path: ['from'] });
 
 export type AdminLoginBody = z.infer<typeof adminLoginBody>;
 export type CreateAdminUserBody = z.infer<typeof createAdminUserBody>;

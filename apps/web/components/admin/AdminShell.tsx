@@ -18,20 +18,28 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Overview', href: '/admin', icon: 'dashboard', group: 'workspace' },
-  { label: 'Store', href: '/admin/store', icon: 'bag', group: 'workspace' },
+  { label: 'Products', href: '/admin/store', icon: 'bag', group: 'workspace' },
+  { label: 'Inventory', href: '/admin/store/inventory', icon: 'dashboard', group: 'workspace' },
+  { label: 'Orders', href: '/admin/store/orders', icon: 'clock', group: 'workspace' },
   { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace', badge: 'Preview' },
   { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Preview' },
   { label: 'Users & access', href: '/admin/users', icon: 'users', group: 'administration', permission: 'admins:read' },
+  { label: 'Audit log', href: '/admin/audit', icon: 'history', group: 'administration', permission: 'audit:read' },
   { label: 'Settings', href: '/admin/settings', icon: 'settings', group: 'administration' }
 ];
 
 function pageMeta(pathname: string): { section: string; title: string } {
   if (pathname === '/admin') return { section: 'Workspace', title: 'Overview' };
-  if (pathname.startsWith('/admin/store')) return { section: 'Workspace', title: 'Store' };
+  if (pathname.startsWith('/admin/store/inventory')) return { section: 'Store', title: 'Inventory' };
+  if (pathname.startsWith('/admin/store/orders/')) return { section: 'Store · Orders', title: 'Order detail' };
+  if (pathname.startsWith('/admin/store/orders')) return { section: 'Store', title: 'Orders' };
+  if (pathname.startsWith('/admin/store/products/')) return { section: 'Store · Products', title: 'Product detail' };
+  if (pathname.startsWith('/admin/store')) return { section: 'Store', title: 'Products' };
   if (pathname.startsWith('/admin/hotels')) return { section: 'Workspace', title: 'Hotels' };
   if (pathname.startsWith('/admin/apartments')) return { section: 'Workspace', title: 'Apartments' };
   if (pathname.startsWith('/admin/users')) return { section: 'Administration', title: 'Users & access' };
   if (pathname.startsWith('/admin/settings')) return { section: 'Administration', title: 'Settings' };
+  if (pathname.startsWith('/admin/audit')) return { section: 'Administration', title: 'Audit log' };
   return { section: 'Workspace', title: 'Administration' };
 }
 
@@ -138,8 +146,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const workspaceItems = NAV_ITEMS.filter((i) => i.group === 'workspace');
   const adminItems = NAV_ITEMS.filter((i) => i.group === 'administration');
 
-  const isActive = (href: string) =>
-    href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) => {
+    if (href === '/admin') return pathname === '/admin';
+    if (href === '/admin/store') {
+      return pathname === '/admin/store' || pathname.startsWith('/admin/store/products');
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   const handleLogout = async () => {
     setSigningOut(true);

@@ -18,6 +18,25 @@ function sanitizeMetadata(value: Record<string, unknown>): Record<string, unknow
   return clean;
 }
 
+/*
+ * Read-side redaction (defence in depth). Writes are already sanitized, but entries written by older
+ * code or future callers are scrubbed again before leaving the API: secrets, plus customer contact and
+ * payment fields, which never belong in the administrative audit trail.
+ */
+const REDACT_ON_READ = /(password|secret|token|cookie|authorization|hash|card|cvv|iban|account_?number|contact_?(email|phone)|customer_?(email|phone)|phone|address|postal)/i;
+
+export function redactAuditMetadata(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactAuditMetadata);
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = REDACT_ON_READ.test(key) ? '[redacted]' : redactAuditMetadata(raw);
+    }
+    return out;
+  }
+  return value;
+}
+
 export interface AuditEntry {
   actorAdminId?: string | null;
   actorLabel: string;

@@ -56,5 +56,10 @@ export const requireAllowedOrigin: RequestHandler = (req, _res, next) => {
     next(ApiError.forbidden('Request origin is not allowed'));
     return;
   }
+  // Browsers mark requests initiated by another site; refuse them even when no Origin was sent.
+  if (req.headers['sec-fetch-site'] === 'cross-site') {
+    next(ApiError.forbidden('Cross-site requests are not allowed'));
+    return;
+  }
   next();
 };

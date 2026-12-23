@@ -108,6 +108,7 @@ async function check(name: string, fn: () => Promise<void>) {
     console.log(`  ✓ ${name}`);
   } catch (error) {
     console.error(`  ✗ ${name}`);
+    process.exitCode = 1; // lets the finally block print the server log
     throw error;
   }
 }
@@ -117,6 +118,7 @@ async function waitForServer(timeoutMs = 15000) {
   while (Date.now() - start < timeoutMs) {
     try {
       const r = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+      await r.arrayBuffer(); // drain so the pooled connection is released cleanly
       if (r.ok) return;
     } catch {
       // retry
@@ -329,7 +331,7 @@ async function main() {
       });
     }
     await db.end();
-    if (process.exitCode) console.error(serverLog.slice(-2000));
+    if (process.exitCode) console.error(`--- server log (exit ${server.exitCode ?? server.signalCode ?? 'running'}) ---\n${serverLog.slice(-3000)}`);
   }
 
   console.log(`\n${passed} admin checks passed.`);

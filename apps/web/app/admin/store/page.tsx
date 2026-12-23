@@ -1,218 +1,788 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
-import { EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
+import { useAdmin } from '@/components/admin/AdminProvider';
+import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Icon } from '@/components/ui/Icon';
-import { formatDateShort, formatMoney, formatOrderStatus, formatPaymentStatus } from '@/lib/admin/format';
-import type { AdminStoreSummaryData } from '@/lib/admin/types';
+import { formatMoney, slugify } from '@/lib/admin/format';
+import type { AdminCategoryOption, AdminProductListItem, PaginationMeta } from '@/lib/admin/types';
 
-export default function AdminStorePage() {
-  const [data, setData] = useState<AdminStoreSummaryData | null>(null);
+interface PendingProductAction {
+  product: AdminProductListItem;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  destructive?: boolean;
+  payload: Record<string, unknown>;
+}
+
+export default function AdminStoreProductsPage() {
+  const { hasPermission } = useAdmin();
+  const canManage = hasPermission('store:manage');
+
+  const [categories, setCategories] = useState<AdminCategoryOption[]>([]);
+  const [products, setProducts] = useState<AdminProductListItem[]>([]);
+  const [meta, setMeta] = useState<PaginationMeta>({ page: 1, pageSize: 12, total: 0, totalPages: 1 });
+
+  const [q, setQ] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
+  const [page, setPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'positive' | 'negative'; text: string } | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingProductAction | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  // Create Product Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [formName, setFormName] = useState('');
+  const [formSlug, setFormSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [formCategoryId, setFormCategoryId] = useState('');
+  const [formCurrency, setFormCurrency] = useState('USD');
+  const [formPrice, setFormPrice] = useState('');
+  const [formShortDesc, setFormShortDesc] = useState('');
+  const [formDesc, setFormDesc] = useState('');
+  const [formPublished, setFormPublished] = useState(false);
+  const [formDemo, setFormDemo] = useState(false);
+  const [formSku, setFormSku] = useState('');
+  const [formStock, setFormStock] = useState('0');
+  const [formImgSrc, setFormImgSrc] = useState('');
+  const [formImgAlt, setFormImgAlt] = useState('');
+
+  useEffect(() => {
+    fetch('/api/admin/store/categories', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => r.json())
+      .then((body: { data?: AdminCategoryOption[] }) => {
+        if (body.data) {
+          setCategories(body.data);
+          setFormCategoryId((prev) => prev || body.data?.[0]?.id || '');
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/store/summary', { credentials: 'same-origin', cache: 'no-store' });
+      const params = new URLSearchParams({
+        status,
+        page: String(page),
+        pageSize: '12'
+      });
+      if (q) params.set('q', q);
+      if (category) params.set('category', category);
+
+      const res = await fetch(`/api/admin/store/products?${params.toString()}`, {
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
       const body = (await res.json().catch(() => null)) as {
-        data?: AdminStoreSummaryData;
+        data?: AdminProductListItem[];
+        meta?: PaginationMeta;
         error?: { message?: string };
       } | null;
       if (!res.ok || !body?.data) {
-        setError(body?.error?.message ?? 'Unable to load Store data.');
+        setError(body?.error?.message ?? 'Unable to load products.');
         return;
       }
-      setData(body.data);
+      setProducts(body.data);
+      if (body.meta) setMeta(body.meta);
     } catch {
       setError('Could not reach the administration API.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [category, page, q, status]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <SkeletonLine className="h-20" />
-        <SkeletonLine className="h-72" />
-        <SkeletonLine className="h-64" />
-      </div>
-    );
-  }
+  const applySearch = (e: FormEvent) => {
+    e.preventDefault();
+    setPage(1);
+    setQ(searchInput.trim());
+  };
 
-  if (error || !data) {
-    return (
-      <Panel>
-        <EmptyState
-          icon="alert"
-          title="Store summary unavailable"
-          description={error ?? 'No data returned.'}
-          action={
-            <button
-              type="button"
-              onClick={load}
-              className="rounded-sm bg-admin-obsidian px-4 py-2 text-xs font-medium text-white hover:bg-admin-charcoal"
-            >
-              Retry
-            </button>
-          }
-        />
-      </Panel>
-    );
-  }
+  const resetCreateForm = () => {
+    setFormName('');
+    setFormSlug('');
+    setSlugTouched(false);
+    setFormCategoryId(categories[0]?.id ?? '');
+    setFormCurrency('USD');
+    setFormPrice('');
+    setFormShortDesc('');
+    setFormDesc('');
+    setFormPublished(false);
+    setFormDemo(false);
+    setFormSku('');
+    setFormStock('0');
+    setFormImgSrc('');
+    setFormImgAlt('');
+    setCreateError(null);
+  };
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreateError(null);
+    setCreating(true);
+    try {
+      const payload: Record<string, unknown> = {
+        categoryId: formCategoryId,
+        name: formName.trim(),
+        slug: formSlug.trim(),
+        shortDescription: formShortDesc.trim(),
+        description: formDesc.trim(),
+        currency: formCurrency.trim().toUpperCase(),
+        basePrice: formPrice.trim(),
+        isPublished: formPublished,
+        isDemo: formDemo
+      };
+      if (formSku.trim()) {
+        payload.initialVariant = {
+          sku: formSku.trim(),
+          optionValues: {},
+          stockQuantity: Number(formStock) || 0
+        };
+      }
+      if (formImgSrc.trim()) {
+        payload.initialImage = {
+          src: formImgSrc.trim(),
+          alt: formImgAlt.trim() || formName.trim()
+        };
+      }
+
+      const res = await fetch('/api/admin/store/products', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload)
+      });
+      const body = (await res.json().catch(() => null)) as {
+        data?: { name: string; slug: string };
+        error?: { message?: string; details?: { path?: string; message: string }[] };
+      } | null;
+
+      if (!res.ok) {
+        const d = body?.error?.details?.[0];
+        setCreateError(d ? `${d.path ? `${d.path}: ` : ''}${d.message}` : body?.error?.message ?? 'Could not create product.');
+        return;
+      }
+
+      setCreateOpen(false);
+      resetCreateForm();
+      setFeedback({ tone: 'positive', text: `Created product "${body?.data?.name}".` });
+      await load();
+    } catch {
+      setCreateError('Could not reach the administration API.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const executePendingAction = async () => {
+    if (!pendingAction) return;
+    setActionBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/store/products/${pendingAction.product.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(pendingAction.payload)
+      });
+      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) {
+        setFeedback({ tone: 'negative', text: body?.error?.message ?? 'Update failed.' });
+        return;
+      }
+      setFeedback({ tone: 'positive', text: `Updated "${pendingAction.product.name}".` });
+      await load();
+    } catch {
+      setFeedback({ tone: 'negative', text: 'Could not reach the administration API.' });
+    } finally {
+      setActionBusy(false);
+      setPendingAction(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-admin-line bg-white px-6 py-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <StatusPill label="Read-only preview" tone="pending" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">
-              PostgreSQL Store schema
-            </span>
-          </div>
-          <p className="mt-2 max-w-2xl text-sm text-admin-muted">
-            Live catalogue records and submitted order requests. Product editing, stock adjustments and order status transitions will be added in the next Store Operations milestone.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <StoreSubNav />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/store"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-admin-line bg-white px-3 py-2 text-xs font-medium text-admin-charcoal hover:bg-admin-linen"
+          >
+            Public Store
+            <Icon name="external-link" className="h-3.5 w-3.5 text-admin-muted" />
+          </Link>
+          {canManage ? (
+            <button
+              type="button"
+              onClick={() => {
+                resetCreateForm();
+                setCreateOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-sm bg-admin-obsidian px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-admin-charcoal"
+            >
+              <Icon name="plus" className="h-3.5 w-3.5" />
+              New product
+            </button>
+          ) : null}
         </div>
-        <Link
-          href="/store"
-          className="inline-flex items-center gap-2 rounded-sm border border-admin-line bg-admin-linen/60 px-3.5 py-2 text-xs font-medium text-admin-obsidian hover:bg-admin-linen"
-        >
-          View public Store
-          <Icon name="external-link" className="h-3.5 w-3.5 text-admin-muted" />
-        </Link>
       </div>
 
-      <Panel kicker="Catalogue" title={`Products (${data.products.length})`}>
-        {data.products.length === 0 ? (
-          <EmptyState icon="bag" title="No products found" description="No Store products are currently recorded in PostgreSQL." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-admin-line bg-admin-linen/45 font-mono text-[10px] uppercase tracking-[0.15em] text-admin-muted">
-                  <th className="px-5 py-3 font-medium">Product</th>
-                  <th className="px-4 py-3 font-medium">Category</th>
-                  <th className="px-4 py-3 font-medium">Visibility</th>
-                  <th className="px-4 py-3 text-right font-medium">Variants</th>
-                  <th className="px-4 py-3 text-right font-medium">Stock</th>
-                  <th className="px-5 py-3 text-right font-medium">Base price</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-line">
-                {data.products.map((p) => (
-                  <tr key={p.id} className="hover:bg-admin-linen/25">
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-admin-obsidian">{p.name}</p>
-                      <p className="font-mono text-[11px] text-admin-subtle">{p.slug}</p>
-                    </td>
-                    <td className="px-4 py-3.5 text-admin-charcoal">
-                      {p.groupName ? <span className="text-admin-muted">{p.groupName} / </span> : null}
-                      {p.categoryName}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusPill label={p.isPublished ? 'Published' : 'Draft'} tone={p.isPublished ? 'positive' : 'neutral'} />
-                        {p.isDemo ? <StatusPill label="Demo" tone="pending" /> : null}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-admin-charcoal">{p.variantCount}</td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-admin-charcoal">{p.stockUnits}</td>
-                    <td className="px-5 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
-                      {formatMoney(p.basePrice, p.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+      {!canManage ? (
+        <div className="rounded-sm border border-admin-line bg-white px-4 py-3 text-xs text-admin-muted">
+          You have <span className="font-medium text-admin-charcoal">read-only</span> access to the Store catalogue. Creating, editing, publishing, and archiving require <span className="font-mono text-admin-wine">store:manage</span>.
+        </div>
+      ) : null}
 
-      <Panel kicker="Orders" title={`Order requests (${data.orders.length})`}>
-        {data.orders.length === 0 ? (
+      {feedback ? (
+        <div
+          role={feedback.tone === 'negative' ? 'alert' : 'status'}
+          className={`flex items-center justify-between rounded-sm border px-4 py-3 text-xs ${
+            feedback.tone === 'positive'
+              ? 'border-emerald-700/20 bg-emerald-50 text-emerald-900'
+              : 'border-admin-wine/30 bg-admin-wine/5 text-admin-wine'
+          }`}
+        >
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="font-mono text-[10px] uppercase">
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
+      {/* Filters */}
+      <Panel>
+        <div className="flex flex-col gap-3 border-b border-admin-line px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <form onSubmit={applySearch} className="flex w-full max-w-md items-center gap-2">
+            <div className="relative flex-1">
+              <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-admin-subtle" />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by product name, slug, or SKU…"
+                className="w-full rounded-sm border border-admin-line bg-white py-2 pl-9 pr-3 text-xs text-admin-obsidian placeholder:text-admin-subtle focus:border-admin-obsidian focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-sm border border-admin-line bg-admin-linen/70 px-3 py-2 text-xs font-medium text-admin-obsidian hover:bg-admin-linen"
+            >
+              Search
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug}>
+                  {c.groupName ? `${c.groupName} — ` : ''}
+                  {c.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by publication status"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value as 'all' | 'published' | 'draft' | 'archived');
+                setPage(1);
+              }}
+              className="rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+            >
+              <option value="all">All statuses</option>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
+
+            {(q || category || status !== 'all') ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setSearchInput('');
+                  setCategory('');
+                  setStatus('all');
+                  setPage(1);
+                }}
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-wine hover:underline"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="space-y-3 p-5">
+            <SkeletonLine className="h-12" />
+            <SkeletonLine className="h-12" />
+            <SkeletonLine className="h-12" />
+          </div>
+        ) : error ? (
+          <EmptyState icon="alert" title="Unable to load products" description={error} />
+        ) : products.length === 0 ? (
           <EmptyState
-            icon="clock"
-            title="No order requests submitted"
-            description="Orders placed through /store/checkout will appear here for review once submitted."
+            icon="bag"
+            title="No matching products"
+            description="No Store products matched your current search or filter criteria."
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[780px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-admin-line bg-admin-linen/45 font-mono text-[10px] uppercase tracking-[0.15em] text-admin-muted">
-                  <th className="px-5 py-3 font-medium">Reference</th>
-                  <th className="px-4 py-3 font-medium">Contact</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Payment</th>
-                  <th className="px-4 py-3 font-medium">Fulfilment</th>
-                  <th className="px-4 py-3 text-right font-medium">Subtotal</th>
-                  <th className="px-5 py-3 text-right font-medium">Submitted</th>
+                  <th className="px-5 py-3 font-medium">Product</th>
+                  <th className="px-3 py-3 font-medium">Category</th>
+                  <th className="px-3 py-3 font-medium">State</th>
+                  <th className="px-3 py-3 text-right font-medium">Variants</th>
+                  <th className="px-3 py-3 text-right font-medium">Stock</th>
+                  <th className="px-3 py-3 text-right font-medium">Base price</th>
+                  <th className="px-5 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-admin-line">
-                {data.orders.map((o) => (
-                  <tr key={o.reference} className="hover:bg-admin-linen/25">
-                    <td className="px-5 py-3.5">
-                      <span className="font-mono font-medium text-admin-obsidian">{o.reference}</span>
-                      {o.containsDemoItems ? (
-                        <span className="ml-2 rounded-sm bg-admin-beige/55 px-1.5 py-0.5 font-mono text-[9px] uppercase text-admin-charcoal">
-                          Demo
+                {products.map((p) => {
+                  const isArchived = Boolean(p.archivedAt);
+                  return (
+                    <tr key={p.id} className="transition-colors hover:bg-admin-linen/25">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          {p.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={p.image.src}
+                              alt={p.image.alt}
+                              className="h-10 w-10 shrink-0 rounded-sm border border-admin-line object-cover"
+                            />
+                          ) : (
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-dashed border-admin-line bg-admin-linen text-admin-subtle">
+                              <Icon name="image" className="h-4 w-4" />
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <Link
+                              href={`/admin/store/products/${p.id}`}
+                              className="block truncate font-medium text-admin-obsidian hover:text-admin-wine"
+                            >
+                              {p.name}
+                            </Link>
+                            <p className="truncate font-mono text-[11px] text-admin-subtle">{p.slug}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-admin-charcoal">
+                        {p.groupName ? <span className="text-admin-muted">{p.groupName} / </span> : null}
+                        {p.categoryName}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                          {isArchived ? (
+                            <StatusPill label="Archived" tone="negative" />
+                          ) : (
+                            <StatusPill
+                              label={p.isPublished ? 'Published' : 'Draft'}
+                              tone={p.isPublished ? 'positive' : 'neutral'}
+                            />
+                          )}
+                          {p.isDemo ? <StatusPill label="Demo" tone="pending" /> : null}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums text-admin-charcoal">
+                        {p.variantCount}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-right">
+                        <span
+                          className={`font-mono tabular-nums ${
+                            p.stockUnits === 0
+                              ? 'text-admin-wine'
+                              : p.stockUnits <= 3
+                                ? 'text-amber-800'
+                                : 'text-admin-charcoal'
+                          }`}
+                        >
+                          {p.stockUnits}
                         </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-medium text-admin-obsidian">{o.contactName}</p>
-                      {o.contactEmail ? <p className="font-mono text-[11px] text-admin-muted">{o.contactEmail}</p> : null}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <StatusPill
-                        label={formatOrderStatus(o.status)}
-                        tone={o.status === 'PENDING_REVIEW' ? 'pending' : o.status === 'CANCELLED' ? 'negative' : 'positive'}
-                      />
-                    </td>
-                    <td className="px-4 py-3.5 text-admin-muted">{formatPaymentStatus(o.paymentStatus)}</td>
-                    <td className="px-4 py-3.5 capitalize text-admin-charcoal">
-                      {o.fulfilmentMethod}
-                      {o.countryCode ? ` · ${o.countryCode}` : ''}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
-                      {formatMoney(o.itemsSubtotal, o.currency)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono text-[11px] text-admin-muted">
-                      {formatDateShort(o.createdAt)}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
+                        {formatMoney(p.basePrice, p.currency)}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Link
+                            href={`/admin/store/products/${p.id}`}
+                            className="rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-obsidian hover:bg-admin-linen"
+                          >
+                            {canManage ? 'Manage' : 'View'}
+                          </Link>
+                          {canManage && !isArchived ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({
+                                  product: p,
+                                  title: p.isPublished ? 'Unpublish product?' : 'Publish product?',
+                                  description: p.isPublished
+                                    ? `"${p.name}" will immediately be hidden from the public Store catalogue.`
+                                    : `"${p.name}" will become visible in the public Store catalogue (provided it has at least one active variant).`,
+                                  confirmLabel: p.isPublished ? 'Unpublish' : 'Publish',
+                                  payload: { isPublished: !p.isPublished }
+                                })
+                              }
+                              className="rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-charcoal hover:bg-admin-linen"
+                            >
+                              {p.isPublished ? 'Unpublish' : 'Publish'}
+                            </button>
+                          ) : null}
+                          {canManage ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPendingAction({
+                                  product: p,
+                                  title: isArchived ? 'Restore product?' : 'Archive product?',
+                                  description: isArchived
+                                    ? `"${p.name}" will be restored as a Draft so you can review and publish it when ready.`
+                                    : `"${p.name}" will be safely archived and unpublished from the public Store. Historical orders and variants are preserved.`,
+                                  confirmLabel: isArchived ? 'Restore' : 'Archive',
+                                  destructive: !isArchived,
+                                  payload: { archived: !isArchived }
+                                })
+                              }
+                              className={`rounded-sm border px-2.5 py-1 text-[11px] font-medium ${
+                                isArchived
+                                  ? 'border-emerald-700/30 text-emerald-800 hover:bg-emerald-50'
+                                  : 'border-admin-wine/30 text-admin-wine hover:bg-admin-wine/5'
+                              }`}
+                            >
+                              {isArchived ? 'Restore' : 'Archive'}
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
+
+        {/* Pagination */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-admin-line px-5 py-3 text-xs text-admin-muted">
+          <span className="font-mono text-[11px]">
+            {meta.total} product{meta.total === 1 ? '' : 's'} · Page {meta.page} of {meta.totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={meta.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-sm border border-admin-line px-3 py-1 text-xs font-medium text-admin-obsidian hover:bg-admin-linen disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={meta.page >= meta.totalPages}
+              onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
+              className="rounded-sm border border-admin-line px-3 py-1 text-xs font-medium text-admin-obsidian hover:bg-admin-linen disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </Panel>
 
-      <Panel kicker="Configuration" title="Fulfilment methods">
-        <ul className="divide-y divide-admin-line">
-          {data.fulfilmentMethods.map((m) => (
-            <li key={m.code} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs">
+      {/* Create Product Modal */}
+      {createOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-admin-obsidian/55 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-product-title"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-sm border border-admin-line bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-admin-line pb-4">
               <div>
-                <p className="font-medium text-admin-obsidian">{m.label}</p>
-                <p className="font-mono text-[11px] text-admin-muted">
-                  {m.code} · {m.requiresAddress ? 'Address required' : 'No delivery address required'}
-                </p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-wine">Store Catalogue</p>
+                <h3 id="create-product-title" className="mt-1 font-display text-2xl font-semibold text-admin-obsidian">
+                  Create product
+                </h3>
               </div>
-              <StatusPill label={m.isEnabled ? 'Enabled' : 'Disabled'} tone={m.isEnabled ? 'positive' : 'neutral'} />
-            </li>
-          ))}
-        </ul>
-      </Panel>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                aria-label="Close modal"
+                className="rounded-sm p-1 text-admin-muted hover:bg-admin-linen"
+              >
+                <Icon name="close" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="mt-5 space-y-5">
+              {createError ? (
+                <div role="alert" className="rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-3.5 py-2.5 text-xs text-admin-wine">
+                  {createError}
+                </div>
+              ) : null}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="cp-name" className="block text-xs font-medium text-admin-charcoal">
+                    Product name *
+                  </label>
+                  <input
+                    id="cp-name"
+                    required
+                    value={formName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setFormName(val);
+                      if (!slugTouched) setFormSlug(slugify(val));
+                    }}
+                    className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-sm text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="cp-slug" className="block text-xs font-medium text-admin-charcoal">
+                    Slug *
+                  </label>
+                  <input
+                    id="cp-slug"
+                    required
+                    value={formSlug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setFormSlug(e.target.value);
+                    }}
+                    placeholder="product-url-slug"
+                    className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-1">
+                  <label htmlFor="cp-category" className="block text-xs font-medium text-admin-charcoal">
+                    Category *
+                  </label>
+                  <select
+                    id="cp-category"
+                    required
+                    value={formCategoryId}
+                    onChange={(e) => setFormCategoryId(e.target.value)}
+                    className="mt-1 w-full rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="cp-currency" className="block text-xs font-medium text-admin-charcoal">
+                    Currency (ISO 4217) *
+                  </label>
+                  <input
+                    id="cp-currency"
+                    required
+                    maxLength={3}
+                    value={formCurrency}
+                    onChange={(e) => setFormCurrency(e.target.value.toUpperCase())}
+                    placeholder="USD"
+                    className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="cp-price" className="block text-xs font-medium text-admin-charcoal">
+                    Base price *
+                  </label>
+                  <input
+                    id="cp-price"
+                    required
+                    inputMode="decimal"
+                    value={formPrice}
+                    onChange={(e) => setFormPrice(e.target.value)}
+                    placeholder="125.00"
+                    className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="cp-short" className="block text-xs font-medium text-admin-charcoal">
+                  Short description
+                </label>
+                <input
+                  id="cp-short"
+                  value={formShortDesc}
+                  onChange={(e) => setFormShortDesc(e.target.value)}
+                  className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="cp-desc" className="block text-xs font-medium text-admin-charcoal">
+                  Full description
+                </label>
+                <textarea
+                  id="cp-desc"
+                  rows={3}
+                  value={formDesc}
+                  onChange={(e) => setFormDesc(e.target.value)}
+                  className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                />
+              </div>
+
+              <div className="rounded-sm border border-admin-line bg-admin-linen/40 p-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">
+                  Optional initial variant
+                </p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="cp-sku" className="block text-xs font-medium text-admin-charcoal">
+                      SKU
+                    </label>
+                    <input
+                      id="cp-sku"
+                      value={formSku}
+                      onChange={(e) => setFormSku(e.target.value)}
+                      placeholder="URJ-PROD-001"
+                      className="mt-1 w-full rounded-sm border border-admin-line bg-white px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="cp-stock" className="block text-xs font-medium text-admin-charcoal">
+                      Initial stock quantity
+                    </label>
+                    <input
+                      id="cp-stock"
+                      type="number"
+                      min={0}
+                      value={formStock}
+                      onChange={(e) => setFormStock(e.target.value)}
+                      className="mt-1 w-full rounded-sm border border-admin-line bg-white px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-sm border border-admin-line bg-admin-linen/40 p-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">
+                  Optional primary image
+                </p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="cp-img-src" className="block text-xs font-medium text-admin-charcoal">
+                      Site image path
+                    </label>
+                    <input
+                      id="cp-img-src"
+                      value={formImgSrc}
+                      onChange={(e) => setFormImgSrc(e.target.value)}
+                      placeholder="/images/urj/..."
+                      aria-describedby="cp-img-hint"
+                      className="mt-1 w-full rounded-sm border border-admin-line bg-white px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                    />
+                    <p id="cp-img-hint" className="mt-1 text-[11px] text-admin-subtle">
+                      Optional. To upload photographs, create the product first and use its Media panel.
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="cp-img-alt" className="block text-xs font-medium text-admin-charcoal">
+                      Alt text
+                    </label>
+                    <input
+                      id="cp-img-alt"
+                      value={formImgAlt}
+                      onChange={(e) => setFormImgAlt(e.target.value)}
+                      placeholder="Describe the photograph"
+                      className="mt-1 w-full rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6">
+                <label className="flex items-center gap-2 text-xs text-admin-charcoal">
+                  <input
+                    type="checkbox"
+                    checked={formPublished}
+                    onChange={(e) => setFormPublished(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded-sm border-admin-line accent-admin-obsidian"
+                  />
+                  Publish immediately
+                </label>
+                <label className="flex items-center gap-2 text-xs text-admin-charcoal">
+                  <input
+                    type="checkbox"
+                    checked={formDemo}
+                    onChange={(e) => setFormDemo(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded-sm border-admin-line accent-admin-obsidian"
+                  />
+                  Mark as demonstration item
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 border-t border-admin-line pt-4">
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="rounded-sm border border-admin-line px-4 py-2 text-xs font-medium text-admin-charcoal hover:bg-admin-linen"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="rounded-sm bg-admin-obsidian px-4 py-2 text-xs font-medium text-white hover:bg-admin-charcoal disabled:opacity-60"
+                >
+                  {creating ? 'Creating…' : 'Create product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={pendingAction?.title ?? ''}
+        description={pendingAction?.description ?? ''}
+        confirmLabel={pendingAction?.confirmLabel ?? 'Confirm'}
+        destructive={pendingAction?.destructive}
+        busy={actionBusy}
+        onConfirm={executePendingAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 }
