@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { FeedbackBanner } from '@/components/admin/AdminDialog';
 import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { ProductAttributesEditor } from '@/components/admin/ProductAttributesEditor';
 import { ProductImageManager } from '@/components/admin/ProductImageManager';
 import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Icon } from '@/components/ui/Icon';
@@ -56,6 +57,9 @@ export default function AdminProductDetailPage() {
   const [careNotes, setCareNotes] = useState('');
   const [editorialNote, setEditorialNote] = useState('');
   const [highlightSpec, setHighlightSpec] = useState('');
+  const [specifications, setSpecifications] = useState<AdminProductDetail['specifications']>([]);
+  const [options, setOptions] = useState<AdminProductDetail['options']>([]);
+  const [optionValueRenames, setOptionValueRenames] = useState<{ key: string; from: string; to: string }[]>([]);
   const [isFeatured, setIsFeatured] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -94,6 +98,9 @@ export default function AdminProductDetailPage() {
     setCareNotes(p.careNotes ?? '');
     setEditorialNote(p.editorialNote ?? '');
     setHighlightSpec(p.highlightSpec ?? '');
+    setSpecifications(p.specifications ?? []);
+    setOptions(p.options ?? []);
+    setOptionValueRenames([]);
     setIsFeatured(p.isFeatured);
     setIsDemo(p.isDemo);
   };
@@ -165,6 +172,9 @@ export default function AdminProductDetailPage() {
           careNotes: careNotes.trim(),
           editorialNote: editorialNote.trim(),
           highlightSpec: highlightSpec.trim(),
+          specifications,
+          options,
+          optionValueRenames,
           isFeatured,
           isDemo
         })
@@ -185,6 +195,33 @@ export default function AdminProductDetailPage() {
     } finally {
       setSavingProduct(false);
     }
+  };
+
+  const recordOptionValueRename = (key: string, from: string, to: string) => {
+    if (from === to) return;
+    setOptionValueRenames((current) => {
+      const chained = current.findIndex((rename) => rename.key === key && rename.to === from);
+      if (chained !== -1) {
+        const rename = current[chained];
+        if (rename.from === to) return current.filter((_, index) => index !== chained);
+        return current.map((item, index) => index === chained ? { ...item, to } : item);
+      }
+      const existing = current.findIndex((rename) => rename.key === key && rename.from === from);
+      if (existing !== -1) {
+        if (current[existing].to === to) return current;
+        return current.map((item, index) => index === existing ? { ...item, to } : item);
+      }
+      if (!product?.options.some((option) => option.key === key && option.values.some((value) => value.value === from))) {
+        return current;
+      }
+      return [...current, { key, from, to }];
+    });
+  };
+
+  const handleOptionsChange = (nextOptions: AdminProductDetail['options']) => {
+    const nextKeys = new Set(nextOptions.map((option) => option.key));
+    setOptionValueRenames((current) => current.filter((rename) => nextKeys.has(rename.key)));
+    setOptions(nextOptions);
   };
 
   const patchFlags = async (payload: Record<string, unknown>, successMsg: string) => {
@@ -551,6 +588,15 @@ export default function AdminProductDetailPage() {
                 className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian disabled:bg-admin-linen/50"
               />
             </div>
+
+            <ProductAttributesEditor
+              specifications={specifications}
+              options={options}
+              disabled={!canManage}
+              onSpecificationsChange={setSpecifications}
+              onOptionsChange={handleOptionsChange}
+              onOptionValueRename={recordOptionValueRename}
+            />
 
             <div className="flex flex-wrap items-center gap-6 pt-1">
               <label className="flex items-center gap-2 text-xs text-admin-charcoal">

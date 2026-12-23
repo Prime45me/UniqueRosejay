@@ -120,6 +120,12 @@ const optionsListSchema = z
     });
   });
 
+const optionValueRenameSchema = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]{0,30}$/),
+  from: z.string().trim().min(1).max(60),
+  to: z.string().trim().min(1).max(60)
+}).refine((rename) => rename.from !== rename.to, 'Choose a different option value.');
+
 export const PRESENTATION_MODES = ['fashion', 'beauty', 'appliance', 'general'] as const;
 
 export const createCategoryBody = z.object({
@@ -242,6 +248,7 @@ export const updateProductBody = z
     careNotes: nullableOptionalText(1000),
     specifications: specificationsSchema.optional(),
     options: optionsListSchema.optional(),
+    optionValueRenames: z.array(optionValueRenameSchema).max(50).optional(),
     currency: currencySchema.optional(),
     basePrice: moneyDecimalSchema.optional(),
     isPublished: z.boolean().optional(),
@@ -252,6 +259,27 @@ export const updateProductBody = z
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
     message: 'Provide at least one field to update.'
+  })
+  .superRefine((data, ctx) => {
+    if (data.optionValueRenames?.length && data.options === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['optionValueRenames'],
+        message: 'Provide the updated product options with option value renames.'
+      });
+    }
+    const seen = new Set<string>();
+    data.optionValueRenames?.forEach((rename, index) => {
+      const source = `${rename.key}:${rename.from.toLowerCase()}`;
+      if (seen.has(source)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['optionValueRenames', index],
+          message: 'An option value may only be renamed once per update.'
+        });
+      }
+      seen.add(source);
+    });
   });
 
 export const addProductImageBody = z.object({

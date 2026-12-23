@@ -1,4 +1,4 @@
-# Centralized Administration (Phase 3B, extended in 3C and 3D)
+# Centralized Administration (Phase 3B, extended through Phase 3E.2)
 
 Unique RoseJay Enterprises (URJ) includes a protected, audited administration platform under `/admin` backed by `/api/admin` and PostgreSQL (`0002_admin.sql`).
 
@@ -69,6 +69,11 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `GET /api/admin/auth/me` | Authenticated | Return active admin profile and permissions |
 | `GET /api/admin/overview` | `dashboard:read` | Live PostgreSQL Store metrics, recent orders, catalogue snapshot, division status, and audit feed (if `audit:read`) |
 | `GET /api/admin/store/summary` | `store:read` | Read-only Store products, orders, and fulfilment methods |
+| `GET /api/admin/store/categories` | `store:read` | Active shoppable categories for product assignment |
+| `GET /api/admin/store/categories/tree` | `store:read` | Full group and subcategory hierarchy, including inactive categories |
+| `POST /api/admin/store/categories` | Origin check + `store:manage` | Create a top-level group or a subcategory under a top-level group |
+| `PATCH /api/admin/store/categories/:id` | Origin check + `store:manage` | Edit category details or activate/deactivate it; product references are preserved |
+| `PATCH /api/admin/store/categories/order` | Origin check + `store:manage` | Reorder all categories within one parent group |
 | `GET /api/admin/users` | `admins:read` | List administrators with active session counts |
 | `POST /api/admin/users` | Origin check + `admins:manage` | Provision additional administrator (`admin` or `super_admin`) |
 | `PATCH /api/admin/users/:id` | Origin check + `admins:manage` | Update role, status, or full name (revokes sessions on deactivation) |
@@ -83,10 +88,11 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 |---|---|
 | `/admin/login` | Architectural Linen & Obsidian split sign-in screen |
 | `/admin` | Protected enterprise overview backed strictly by live PostgreSQL data |
-| `/admin/store` | Read-only preview of Store catalogue, orders, and fulfilment methods |
+| `/admin/store` | Store product catalogue with product creation and publication/archive controls |
+| `/admin/store/categories` | Hierarchical category management, activation, and ordering (Super Administrator) |
 | `/admin/hotels` | Honest showcase-only status placeholder |
 | `/admin/apartments` | Honest showcase-only status placeholder |
-| `/admin/store`, `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations (Phase 3C/3D): catalogue, media, inventory and stock history, order workflow. See `docs/STORE_OPERATIONS.md`. |
+| `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations: product details, specifications, selectable options, media, inventory and stock history, and order workflow. See `docs/STORE_OPERATIONS.md`. |
 | `/admin/users` | Super Admin user management, provisioning modal, role/status confirmation dialogs, and the 25 most recent audit events (links to the full log) |
 | `/admin/audit` | Super Admin audit log (Phase 3D): search; filters by administrator, action, entity and date; 25-per-page paging; before/after detail per event; shareable filter URLs. Users without `audit:read` see a restricted-access message, and the API returns `403`. |
 | `/admin/settings` | Read-only security posture summary and active administrator permissions |

@@ -31,6 +31,10 @@ import {
   getAdminOrder,
   getAdminProduct,
   listAdminCategories,
+  listAdminCategoriesTree,
+  createAdminCategory,
+  reorderAdminCategories,
+  updateAdminCategory,
   listAdminInventory,
   listAdminOrders,
   listAdminProducts,
@@ -51,16 +55,19 @@ import {
   adminProductListQuery,
   adjustStockBody,
   createProductBody,
+  createCategoryBody,
   createVariantBody,
   imageParams,
   inventoryListQuery,
   reorderImagesBody,
+  reorderCategoriesBody,
   replaceImageQuery,
   updateImageBody,
   uploadImageQuery,
   stockAdjustmentQuery,
   updateOrderStatusBody,
   updateProductBody,
+  updateCategoryBody,
   updateVariantBody,
   uuidIdParams,
   variantParams,
@@ -69,15 +76,18 @@ import {
   type AdminOrderListQuery,
   type AdminProductListQuery,
   type CreateProductBody,
+  type CreateCategoryBody,
   type CreateVariantBody,
   type InventoryListQuery,
   type ReorderImagesBody,
+  type ReorderCategoriesBody,
   type ReplaceImageQuery,
   type UpdateImageBody,
   type UploadImageQuery,
   type StockAdjustmentQuery,
   type UpdateOrderStatusBody,
   type UpdateProductBody,
+  type UpdateCategoryBody,
   type UpdateVariantBody
 } from './storeOpsSchemas.js';
 
@@ -194,6 +204,64 @@ adminRouter.get(
   requirePermission('store:read'),
   asyncHandler(async (_req, res) => {
     sendData(res, await listAdminCategories());
+  })
+);
+
+adminRouter.get(
+  '/store/categories/tree',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  asyncHandler(async (_req, res) => {
+    sendData(res, await listAdminCategoriesTree());
+  })
+);
+
+adminRouter.post(
+  '/store/categories',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('body', createCategoryBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const created = await createAdminCategory(admin, req.body as CreateCategoryBody, req.ip ? String(req.ip) : null);
+    sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.patch(
+  '/store/categories/order',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('body', reorderCategoriesBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await reorderAdminCategories(admin, req.body as ReorderCategoriesBody, req.ip ? String(req.ip) : null);
+    sendData(res, updated);
+  })
+);
+
+adminRouter.patch(
+  '/store/categories/:id',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  validate('body', updateCategoryBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await updateAdminCategory(
+      admin,
+      String(req.params.id),
+      req.body as UpdateCategoryBody,
+      req.ip ? String(req.ip) : null
+    );
+    sendData(res, updated);
   })
 );
 

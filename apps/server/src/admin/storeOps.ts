@@ -41,6 +41,9 @@ function mapPgError(err: unknown, context: string): never {
   const pgErr = err as { code?: string; constraint?: string };
   if (pgErr.code === '23505') {
     const c = String(pgErr.constraint ?? '');
+    if (c.includes('product_categories') || c.includes('category_slug')) {
+      throw ApiError.conflict('A category with that slug already exists.');
+    }
     if (c.includes('sku')) throw ApiError.conflict('A variant with that SKU already exists.');
     if (c.includes('slug')) throw ApiError.conflict('A product with that slug already exists.');
     if (c.includes('option_values')) {
@@ -55,6 +58,18 @@ function mapPgError(err: unknown, context: string): never {
     throw ApiError.badRequest(`Value violates database constraints while ${context}.`);
   }
   throw err;
+}
+
+type ProductOption = CreateProductBody['options'][number];
+
+function variantMatchesOptions(
+  values: Record<string, string>,
+  options: ProductOption[],
+  allowAdditionalKeys: boolean
+) {
+  const knownKeys = new Set(options.map((option) => option.key));
+  const valuesMatch = options.every((option) => option.values.some((value) => value.value === values[option.key]));
+  return valuesMatch && (allowAdditionalKeys || Object.keys(values).every((key) => knownKeys.has(key)));
 }
 
 // ---------------------------------------------------------------------------
@@ -85,7 +100,7 @@ export async function listAdminCategories() {
       (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.archived_at IS NULL) AS product_count
     FROM product_categories c
     LEFT JOIN product_categories g ON g.id = c.parent_id
-    WHERE c.parent_id IS NOT NULL
+    WHERE c.parent_id IS NOT NULL AND c.is_active AND g.is_active
     ORDER BY g.sort_order NULLS LAST, c.sort_order, c.name
   `);
 
@@ -174,13 +189,16 @@ export async function createAdminCategory(
     await client.query('BEGIN');
     const parentId = input.parentId ?? null;
     if (parentId !== null) {
-      const parentRes = await client.query<{ id: string; parent_id: string | null }>(
-        'SELECT id, parent_id FROM product_categories WHERE id = $1 FOR UPDATE',
+      const parentRes = await client.query<{ id: string; parent_id: string | null; is_active: boolean }>(
+        'SELECT id, parent_id, is_active FROM product_categories WHERE id = $1 FOR UPDATE',
         [parentId]
       );
       if (!parentRes.rows[0]) throw ApiError.badRequest('Selected parent group does not exist.');
       if (parentRes.rows[0].parent_id !== null) {
         throw ApiError.badRequest('Categories can only be nested under a top-level group.');
+      }
+      if (input.isActive && !parentRes.rows[0].is_active) {
+        throw ApiError.badRequest('Activate the parent group before creating an active subcategory.');
       }
     }
 
@@ -317,13 +335,16 @@ export async function updateAdminCategory(
           throw ApiError.conflict('Cannot move a group that has child categories. Move or deactivate its children first.');
         }
 
-        const targetParentRes = await client.query<{ id: string; parent_id: string | null }>(
-          'SELECT id, parent_id FROM product_categories WHERE id = $1 FOR UPDATE',
+        const targetParentRes = await client.query<{ id: string; parent_id: string | null; is_active: boolean }>(
+          'SELECT id, parent_id, is_active FROM product_categories WHERE id = $1 FOR UPDATE',
           [nextParentId]
         );
         if (!targetParentRes.rows[0]) throw ApiError.badRequest('Selected parent group does not exist.');
         if (targetParentRes.rows[0].parent_id !== null) {
           throw ApiError.badRequest('Categories can only be nested under a top-level group.');
+        }
+        if (nextIsActive && !targetParentRes.rows[0].is_active) {
+          throw ApiError.badRequest('Activate the parent group before activating this subcategory.');
         }
       } else {
         // Converting a leaf category to a top-level group is forbidden while products reference it.
@@ -334,6 +355,16 @@ export async function updateAdminCategory(
         if (prodCountRes.rows[0].n > 0) {
           throw ApiError.conflict('Cannot convert a category with existing products into a top-level group.');
         }
+      }
+    }
+
+    if (nextIsActive && nextParentId !== null && input.parentId === undefined && input.isActive === true) {
+      const parent = await client.query<{ is_active: boolean }>(
+        'SELECT is_active FROM product_categories WHERE id = $1 FOR UPDATE',
+        [nextParentId]
+      );
+      if (!parent.rows[0]?.is_active) {
+        throw ApiError.badRequest('Activate the parent group before activating this subcategory.');
       }
     }
 
@@ -645,7 +676,7 @@ export async function getAdminProduct(id: string) {
     highlight_spec: string | null;
     care_notes: string | null;
     specifications: unknown;
-    options: unknown;
+    options: ProductOption[];
     currency: string;
     base_price: string;
     is_published: boolean;
@@ -772,6 +803,9 @@ export async function createAdminProduct(
     if (!cat.rows[0] || !cat.rows[0].parent_id) {
       throw ApiError.badRequest('Select a valid shoppable subcategory.');
     }
+    if (input.initialVariant && !variantMatchesOptions(input.initialVariant.optionValues, input.options, true)) {
+      throw ApiError.badRequest('Choose a value for every defined product option on the initial variant.');
+    }
 
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO products (
@@ -892,7 +926,7 @@ export async function updateAdminProduct(
       highlight_spec: string | null;
       care_notes: string | null;
       specifications: unknown;
-      options: unknown;
+      options: ProductOption[];
       currency: string;
       base_price: string;
       is_published: boolean;
@@ -912,6 +946,54 @@ export async function updateAdminProduct(
       );
       if (!cat.rows[0] || !cat.rows[0].parent_id) {
         throw ApiError.badRequest('Select a valid shoppable subcategory.');
+      }
+    }
+
+    if (input.options !== undefined) {
+      const currentOptions = prev.options as ProductOption[];
+      const nextOptions = input.options;
+      const optionsChanged =
+        JSON.stringify(currentOptions) !== JSON.stringify(nextOptions) ||
+        (input.optionValueRenames?.length ?? 0) > 0;
+      if (optionsChanged) {
+        const variants = await client.query<{
+          id: string;
+          option_values: Record<string, string>;
+          is_active: boolean;
+        }>('SELECT id, option_values, is_active FROM product_variants WHERE product_id = $1 FOR UPDATE', [id]);
+        const nextKeys = new Set(nextOptions.map((option) => option.key));
+        const removedKeys = currentOptions.map((option) => option.key).filter((key) => !nextKeys.has(key));
+
+        for (const rename of input.optionValueRenames ?? []) {
+          const wasDefined = currentOptions.some(
+            (option) => option.key === rename.key && option.values.some((value) => value.value === rename.from)
+          );
+          const willBeDefined = nextOptions.some(
+            (option) => option.key === rename.key && option.values.some((value) => value.value === rename.to)
+          );
+          if (!wasDefined || !willBeDefined) {
+            throw ApiError.badRequest('Option value changes must match an existing and a replacement option value.');
+          }
+        }
+
+        for (const variant of variants.rows) {
+          const nextValues = { ...variant.option_values };
+          for (const rename of input.optionValueRenames ?? []) {
+            if (nextValues[rename.key] === rename.from) nextValues[rename.key] = rename.to;
+          }
+          for (const key of removedKeys) delete nextValues[key];
+          if (variant.is_active && !variantMatchesOptions(nextValues, nextOptions, false)) {
+            throw ApiError.conflict(
+              'Update active variants to use the new option values before saving these options.'
+            );
+          }
+          if (JSON.stringify(nextValues) !== JSON.stringify(variant.option_values)) {
+            await client.query('UPDATE product_variants SET option_values = $2::jsonb WHERE id = $1', [
+              variant.id,
+              JSON.stringify(nextValues)
+            ]);
+          }
+        }
       }
     }
 
@@ -1380,11 +1462,14 @@ export async function createAdminVariant(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const prod = await client.query<{ id: string; name: string; base_price: string }>(
-      'SELECT id, name, base_price::text FROM products WHERE id = $1 FOR UPDATE',
+    const prod = await client.query<{ id: string; name: string; base_price: string; options: ProductOption[] }>(
+      'SELECT id, name, base_price::text, options FROM products WHERE id = $1 FOR UPDATE',
       [productId]
     );
     if (!prod.rows[0]) throw ApiError.notFound('Product not found.');
+    if (input.isActive && !variantMatchesOptions(input.optionValues, prod.rows[0].options, true)) {
+      throw ApiError.badRequest('Choose a value for every defined product option before activating this variant.');
+    }
 
     const { rows } = await client.query<{
       id: string;
@@ -1485,8 +1570,9 @@ export async function updateAdminVariant(
       is_active: boolean;
       sort_order: number;
       base_price: string;
+      options: ProductOption[];
     }>(
-      `SELECT v.id, v.product_id, v.sku, v.option_values, v.price_override::text, v.stock_quantity, v.is_active, v.sort_order, p.base_price::text
+      `SELECT v.id, v.product_id, v.sku, v.option_values, v.price_override::text, v.stock_quantity, v.is_active, v.sort_order, p.base_price::text, p.options
        FROM product_variants v
        JOIN products p ON p.id = v.product_id
        WHERE v.id = $1 AND v.product_id = $2
@@ -1501,6 +1587,9 @@ export async function updateAdminVariant(
     const nextPrice = input.priceOverride === undefined ? prev.price_override : input.priceOverride;
     const nextActive = input.isActive ?? prev.is_active;
     const nextSort = input.sortOrder ?? prev.sort_order;
+    if (nextActive && !variantMatchesOptions(nextOptions, prev.options, true)) {
+      throw ApiError.badRequest('Choose a value for every defined product option before activating this variant.');
+    }
 
     const { rows } = await client.query<{
       id: string;

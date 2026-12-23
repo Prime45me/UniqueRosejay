@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { ProductAttributesEditor } from '@/components/admin/ProductAttributesEditor';
 import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney, slugify } from '@/lib/admin/format';
-import type { AdminCategoryOption, AdminProductListItem, PaginationMeta } from '@/lib/admin/types';
+import type { AdminCategoryOption, AdminProductDetail, AdminProductListItem, PaginationMeta } from '@/lib/admin/types';
 
 interface PendingProductAction {
   product: AdminProductListItem;
@@ -50,6 +51,8 @@ export default function AdminStoreProductsPage() {
   const [formPrice, setFormPrice] = useState('');
   const [formShortDesc, setFormShortDesc] = useState('');
   const [formDesc, setFormDesc] = useState('');
+  const [formSpecifications, setFormSpecifications] = useState<AdminProductDetail['specifications']>([]);
+  const [formOptions, setFormOptions] = useState<AdminProductDetail['options']>([]);
   const [formPublished, setFormPublished] = useState(false);
   const [formDemo, setFormDemo] = useState(false);
   const [formSku, setFormSku] = useState('');
@@ -122,6 +125,8 @@ export default function AdminStoreProductsPage() {
     setFormPrice('');
     setFormShortDesc('');
     setFormDesc('');
+    setFormSpecifications([]);
+    setFormOptions([]);
     setFormPublished(false);
     setFormDemo(false);
     setFormSku('');
@@ -142,6 +147,8 @@ export default function AdminStoreProductsPage() {
         slug: formSlug.trim(),
         shortDescription: formShortDesc.trim(),
         description: formDesc.trim(),
+        specifications: formSpecifications,
+        options: formOptions,
         currency: formCurrency.trim().toUpperCase(),
         basePrice: formPrice.trim(),
         isPublished: formPublished,
@@ -150,7 +157,7 @@ export default function AdminStoreProductsPage() {
       if (formSku.trim()) {
         payload.initialVariant = {
           sku: formSku.trim(),
-          optionValues: {},
+          optionValues: Object.fromEntries(formOptions.map((option) => [option.key, option.values[0]?.value]).filter((entry) => Boolean(entry[1]))),
           stockQuantity: Number(formStock) || 0
         };
       }
@@ -661,6 +668,13 @@ export default function AdminStoreProductsPage() {
                   className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
                 />
               </div>
+
+              <ProductAttributesEditor
+                specifications={formSpecifications}
+                options={formOptions}
+                onSpecificationsChange={setFormSpecifications}
+                onOptionsChange={setFormOptions}
+              />
 
               <div className="rounded-sm border border-admin-line bg-admin-linen/40 p-4">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">

@@ -167,6 +167,25 @@ export interface AdminCategoryOption {
   productCount: number;
 }
 
+export interface AdminCategoryTreeNode {
+  id: string;
+  parentId: string | null;
+  slug: string;
+  name: string;
+  description: string;
+  presentationMode: 'fashion' | 'beauty' | 'appliance' | 'general';
+  imageSrc: string | null;
+  imageAlt: string | null;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
+  publishedProductCount: number;
+  childCount: number;
+  activeChildCount: number;
+  updatedAt: string;
+  children: Omit<AdminCategoryTreeNode, 'children'>[];
+}
+
 export interface AdminProductImage {
   id: string;
   src: string;
