@@ -46,12 +46,30 @@ const nullableOptionalText = (max: number) =>
     .transform((v) => (v === undefined ? undefined : v === '' ? null : v));
 
 const specItemSchema = z.object({
-  label: z.string().trim().min(1).max(80),
-  value: z.string().trim().min(1).max(200)
+  label: z.string().trim().min(1, 'Specification label is required.').max(80, 'Label is too long.'),
+  value: z.string().trim().min(1, 'Specification value is required.').max(200, 'Value is too long.')
 });
 
+const specificationsSchema = z
+  .array(specItemSchema)
+  .max(40, 'A maximum of 40 specifications is allowed.')
+  .superRefine((items, ctx) => {
+    const seen = new Set<string>();
+    items.forEach((item, index) => {
+      const normalized = item.label.trim().toLowerCase();
+      if (seen.has(normalized)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'label'],
+          message: `Duplicate specification label "${item.label}".`
+        });
+      }
+      seen.add(normalized);
+    });
+  });
+
 const optionValueSchema = z.object({
-  value: z.string().trim().min(1).max(60),
+  value: z.string().trim().min(1, 'Option value is required.').max(60, 'Option value is too long.'),
   hex: z
     .string()
     .trim()
@@ -59,14 +77,86 @@ const optionValueSchema = z.object({
     .optional()
 });
 
-const optionDefinitionSchema = z.object({
-  key: z
-    .string()
-    .trim()
-    .regex(/^[a-z][a-z0-9_]{0,30}$/, 'Option key must be lowercase alphanumeric/underscore.'),
-  label: z.string().trim().min(1).max(60),
-  display: z.enum(['pill', 'swatch']).default('pill'),
-  values: z.array(optionValueSchema).min(1).max(50)
+const optionDefinitionSchema = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-z0-9_]{0,30}$/, 'Option key must start with a letter and use lowercase letters, numbers, or underscores.'),
+    label: z.string().trim().min(1, 'Option name is required.').max(60, 'Option name is too long.'),
+    display: z.enum(['pill', 'swatch']).default('pill'),
+    values: z.array(optionValueSchema).min(1, 'Add at least one option value.').max(50, 'A maximum of 50 values per option is allowed.')
+  })
+  .superRefine((opt, ctx) => {
+    const seen = new Set<string>();
+    opt.values.forEach((val, index) => {
+      const normalized = val.value.trim().toLowerCase();
+      if (seen.has(normalized)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['values', index, 'value'],
+          message: `Duplicate value "${val.value}" in option "${opt.label}".`
+        });
+      }
+      seen.add(normalized);
+    });
+  });
+
+const optionsListSchema = z
+  .array(optionDefinitionSchema)
+  .max(10, 'A maximum of 10 option groups is allowed.')
+  .superRefine((items, ctx) => {
+    const seenKeys = new Set<string>();
+    items.forEach((item, index) => {
+      const key = item.key.trim().toLowerCase();
+      if (seenKeys.has(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'key'],
+          message: `Duplicate option key "${item.key}".`
+        });
+      }
+      seenKeys.add(key);
+    });
+  });
+
+export const PRESENTATION_MODES = ['fashion', 'beauty', 'appliance', 'general'] as const;
+
+export const createCategoryBody = z.object({
+  parentId: z.string().uuid('Select a valid parent group.').nullable().optional(),
+  name: z.string().trim().min(2, 'Category name is required.').max(120, 'Category name is too long.'),
+  slug: slugSchema,
+  description: z.string().trim().max(500, 'Description is too long.').default(''),
+  presentationMode: z.enum(PRESENTATION_MODES).default('general'),
+  imageSrc: safeImageSrcSchema.nullable().optional(),
+  imageAlt: nullableOptionalText(300),
+  sortOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true)
+});
+
+export const updateCategoryBody = z
+  .object({
+    parentId: z.string().uuid('Select a valid parent group.').nullable().optional(),
+    name: z.string().trim().min(2, 'Category name is required.').max(120, 'Category name is too long.').optional(),
+    slug: slugSchema.optional(),
+    description: z.string().trim().max(500, 'Description is too long.').optional(),
+    presentationMode: z.enum(PRESENTATION_MODES).optional(),
+    imageSrc: safeImageSrcSchema.nullable().optional(),
+    imageAlt: nullableOptionalText(300),
+    sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
+    isActive: z.boolean().optional()
+  })
+  .refine((data) => Object.values(data).some((v) => v !== undefined), {
+    message: 'Provide at least one field to update.'
+  });
+
+export const reorderCategoriesBody = z.object({
+  parentId: z.string().uuid('Invalid parent group identifier.').nullable().default(null),
+  categoryIds: z
+    .array(z.string().uuid('Invalid category identifier.'))
+    .min(1, 'Provide at least one category ID.')
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, 'Duplicate category IDs are not allowed.')
 });
 
 const optionValuesRecord = z.record(
@@ -113,8 +203,8 @@ export const createProductBody = z.object({
   editorialNote: nullableOptionalText(600),
   highlightSpec: nullableOptionalText(120),
   careNotes: nullableOptionalText(1000),
-  specifications: z.array(specItemSchema).max(40).default([]),
-  options: z.array(optionDefinitionSchema).max(10).default([]),
+  specifications: specificationsSchema.default([]),
+  options: optionsListSchema.default([]),
   currency: currencySchema,
   basePrice: moneyDecimalSchema,
   isPublished: z.boolean().default(false),
@@ -150,8 +240,8 @@ export const updateProductBody = z
     editorialNote: nullableOptionalText(600),
     highlightSpec: nullableOptionalText(120),
     careNotes: nullableOptionalText(1000),
-    specifications: z.array(specItemSchema).max(40).optional(),
-    options: z.array(optionDefinitionSchema).max(10).optional(),
+    specifications: specificationsSchema.optional(),
+    options: optionsListSchema.optional(),
     currency: currencySchema.optional(),
     basePrice: moneyDecimalSchema.optional(),
     isPublished: z.boolean().optional(),
@@ -303,6 +393,9 @@ export const updateOrderStatusBody = z.object({
   }
 });
 
+export type CreateCategoryBody = z.infer<typeof createCategoryBody>;
+export type UpdateCategoryBody = z.infer<typeof updateCategoryBody>;
+export type ReorderCategoriesBody = z.infer<typeof reorderCategoriesBody>;
 export type AdminProductListQuery = z.infer<typeof adminProductListQuery>;
 export type CreateProductBody = z.infer<typeof createProductBody>;
 export type UpdateProductBody = z.infer<typeof updateProductBody>;

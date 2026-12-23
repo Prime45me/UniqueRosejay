@@ -10,12 +10,15 @@ import type {
   AdjustStockBody,
   AdminOrderListQuery,
   AdminProductListQuery,
+  CreateCategoryBody,
   CreateProductBody,
   CreateVariantBody,
   InventoryListQuery,
   OrderStatus,
+  ReorderCategoriesBody,
   ReorderImagesBody,
   ReplaceImageQuery,
+  UpdateCategoryBody,
   UpdateImageBody,
   UploadImageQuery,
   StockAdjustmentQuery,
@@ -96,6 +99,418 @@ export async function listAdminCategories() {
     isActive: r.is_active,
     productCount: r.product_count
   }));
+}
+
+export async function listAdminCategoriesTree() {
+  const { rows } = await pool.query<{
+    id: string;
+    parent_id: string | null;
+    slug: string;
+    name: string;
+    description: string;
+    presentation_mode: string;
+    image_src: string | null;
+    image_alt: string | null;
+    sort_order: number;
+    is_active: boolean;
+    product_count: number;
+    published_product_count: number;
+    child_count: number;
+    active_child_count: number;
+    updated_at: Date;
+  }>(`
+    SELECT
+      c.id,
+      c.parent_id,
+      c.slug,
+      c.name,
+      c.description,
+      c.presentation_mode,
+      c.image_src,
+      c.image_alt,
+      c.sort_order,
+      c.is_active,
+      (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.archived_at IS NULL) AS product_count,
+      (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.is_published AND p.archived_at IS NULL) AS published_product_count,
+      (SELECT count(*)::int FROM product_categories ch WHERE ch.parent_id = c.id) AS child_count,
+      (SELECT count(*)::int FROM product_categories ch WHERE ch.parent_id = c.id AND ch.is_active) AS active_child_count,
+      c.updated_at
+    FROM product_categories c
+    ORDER BY (c.parent_id IS NOT NULL), c.sort_order, c.name
+  `);
+
+  const mapped = rows.map((r) => ({
+    id: r.id,
+    parentId: r.parent_id,
+    slug: r.slug,
+    name: r.name,
+    description: r.description,
+    presentationMode: r.presentation_mode,
+    imageSrc: r.image_src,
+    imageAlt: r.image_alt,
+    sortOrder: r.sort_order,
+    isActive: r.is_active,
+    productCount: r.product_count,
+    publishedProductCount: r.published_product_count,
+    childCount: r.child_count,
+    activeChildCount: r.active_child_count,
+    updatedAt: r.updated_at.toISOString()
+  }));
+
+  const groups = mapped.filter((c) => c.parentId === null);
+  return groups.map((group) => ({
+    ...group,
+    children: mapped.filter((c) => c.parentId === group.id)
+  }));
+}
+
+export async function createAdminCategory(
+  actor: AuthenticatedAdmin,
+  input: CreateCategoryBody,
+  ipAddress: string | null
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const parentId = input.parentId ?? null;
+    if (parentId !== null) {
+      const parentRes = await client.query<{ id: string; parent_id: string | null }>(
+        'SELECT id, parent_id FROM product_categories WHERE id = $1 FOR UPDATE',
+        [parentId]
+      );
+      if (!parentRes.rows[0]) throw ApiError.badRequest('Selected parent group does not exist.');
+      if (parentRes.rows[0].parent_id !== null) {
+        throw ApiError.badRequest('Categories can only be nested under a top-level group.');
+      }
+    }
+
+    const dup = await client.query('SELECT id FROM product_categories WHERE slug = $1', [input.slug]);
+    if (dup.rows.length > 0) throw ApiError.conflict('A category with that slug already exists.');
+
+    const nextSort =
+      input.sortOrder > 0
+        ? input.sortOrder
+        : (
+            await client.query<{ next: number }>(
+              parentId === null
+                ? 'SELECT coalesce(max(sort_order) + 1, 0)::int AS next FROM product_categories WHERE parent_id IS NULL'
+                : 'SELECT coalesce(max(sort_order) + 1, 0)::int AS next FROM product_categories WHERE parent_id = $1',
+              parentId === null ? [] : [parentId]
+            )
+          ).rows[0].next;
+
+    const { rows } = await client.query<{
+      id: string;
+      parent_id: string | null;
+      slug: string;
+      name: string;
+      description: string;
+      presentation_mode: string;
+      image_src: string | null;
+      image_alt: string | null;
+      sort_order: number;
+      is_active: boolean;
+      updated_at: Date;
+    }>(
+      `INSERT INTO product_categories
+         (parent_id, slug, name, description, presentation_mode, image_src, image_alt, sort_order, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, parent_id, slug, name, description, presentation_mode, image_src, image_alt, sort_order, is_active, updated_at`,
+      [
+        parentId,
+        input.slug,
+        input.name,
+        input.description,
+        input.presentationMode,
+        input.imageSrc ?? null,
+        input.imageAlt ?? null,
+        nextSort,
+        input.isActive
+      ]
+    );
+    const created = rows[0];
+
+    await recordAuditLog(
+      {
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action: 'category.created',
+        entityType: 'category',
+        entityId: created.id,
+        metadata: {
+          after: {
+            slug: created.slug,
+            name: created.name,
+            parentId: created.parent_id,
+            presentationMode: created.presentation_mode,
+            isActive: created.is_active
+          }
+        },
+        ipAddress
+      },
+      client
+    );
+
+    await client.query('COMMIT');
+    return {
+      id: created.id,
+      parentId: created.parent_id,
+      slug: created.slug,
+      name: created.name,
+      description: created.description,
+      presentationMode: created.presentation_mode,
+      imageSrc: created.image_src,
+      imageAlt: created.image_alt,
+      sortOrder: created.sort_order,
+      isActive: created.is_active,
+      updatedAt: created.updated_at.toISOString()
+    };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    mapPgError(err, 'creating category');
+  } finally {
+    client.release();
+  }
+}
+
+export async function updateAdminCategory(
+  actor: AuthenticatedAdmin,
+  id: string,
+  input: UpdateCategoryBody,
+  ipAddress: string | null
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const existingRes = await client.query<{
+      id: string;
+      parent_id: string | null;
+      slug: string;
+      name: string;
+      description: string;
+      presentation_mode: string;
+      image_src: string | null;
+      image_alt: string | null;
+      sort_order: number;
+      is_active: boolean;
+    }>('SELECT * FROM product_categories WHERE id = $1 FOR UPDATE', [id]);
+
+    const prev = existingRes.rows[0];
+    if (!prev) throw ApiError.notFound('Category not found.');
+
+    const nextParentId = input.parentId === undefined ? prev.parent_id : input.parentId;
+    const nextIsActive = input.isActive === undefined ? prev.is_active : input.isActive;
+
+    // Prevent self-parenting / circular hierarchy.
+    if (nextParentId === id) {
+      throw ApiError.badRequest('A category cannot be its own parent.');
+    }
+
+    if (nextParentId !== prev.parent_id) {
+      if (nextParentId !== null) {
+        // Cannot move a group that already has child categories beneath another group (would create 3 levels / cycle).
+        const childrenRes = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM product_categories WHERE parent_id = $1',
+          [id]
+        );
+        if (childrenRes.rows[0].n > 0) {
+          throw ApiError.conflict('Cannot move a group that has child categories. Move or deactivate its children first.');
+        }
+
+        const targetParentRes = await client.query<{ id: string; parent_id: string | null }>(
+          'SELECT id, parent_id FROM product_categories WHERE id = $1 FOR UPDATE',
+          [nextParentId]
+        );
+        if (!targetParentRes.rows[0]) throw ApiError.badRequest('Selected parent group does not exist.');
+        if (targetParentRes.rows[0].parent_id !== null) {
+          throw ApiError.badRequest('Categories can only be nested under a top-level group.');
+        }
+      } else {
+        // Converting a leaf category to a top-level group is forbidden while products reference it.
+        const prodCountRes = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM products WHERE category_id = $1',
+          [id]
+        );
+        if (prodCountRes.rows[0].n > 0) {
+          throw ApiError.conflict('Cannot convert a category with existing products into a top-level group.');
+        }
+      }
+    }
+
+    // Protect existing public references when deactivating.
+    if (prev.is_active && !nextIsActive) {
+      if (nextParentId === null) {
+        const activeChildren = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM product_categories WHERE parent_id = $1 AND is_active = true',
+          [id]
+        );
+        if (activeChildren.rows[0].n > 0) {
+          throw ApiError.conflict(
+            `Deactivate or move the ${activeChildren.rows[0].n} active subcategor${activeChildren.rows[0].n === 1 ? 'y' : 'ies'} in this group first.`
+          );
+        }
+      } else {
+        const pubProds = await client.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM products WHERE category_id = $1 AND is_published = true AND archived_at IS NULL',
+          [id]
+        );
+        if (pubProds.rows[0].n > 0) {
+          throw ApiError.conflict(
+            `Cannot deactivate a category with ${pubProds.rows[0].n} published product${pubProds.rows[0].n === 1 ? '' : 's'}. Unpublish, archive, or reassign them first.`
+          );
+        }
+      }
+    }
+
+    const nextSlug = input.slug ?? prev.slug;
+    if (nextSlug !== prev.slug) {
+      const dup = await client.query('SELECT id FROM product_categories WHERE slug = $1 AND id <> $2', [nextSlug, id]);
+      if (dup.rows.length > 0) throw ApiError.conflict('A category with that slug already exists.');
+    }
+
+    const { rows } = await client.query<{
+      id: string;
+      parent_id: string | null;
+      slug: string;
+      name: string;
+      description: string;
+      presentation_mode: string;
+      image_src: string | null;
+      image_alt: string | null;
+      sort_order: number;
+      is_active: boolean;
+      updated_at: Date;
+    }>(
+      `UPDATE product_categories SET
+         parent_id = $2,
+         slug = $3,
+         name = $4,
+         description = $5,
+         presentation_mode = $6,
+         image_src = $7,
+         image_alt = $8,
+         sort_order = $9,
+         is_active = $10
+       WHERE id = $1
+       RETURNING id, parent_id, slug, name, description, presentation_mode, image_src, image_alt, sort_order, is_active, updated_at`,
+      [
+        id,
+        nextParentId,
+        nextSlug,
+        input.name ?? prev.name,
+        input.description ?? prev.description,
+        input.presentationMode ?? prev.presentation_mode,
+        input.imageSrc === undefined ? prev.image_src : input.imageSrc,
+        input.imageAlt === undefined ? prev.image_alt : input.imageAlt,
+        input.sortOrder ?? prev.sort_order,
+        nextIsActive
+      ]
+    );
+    const updated = rows[0];
+
+    const action =
+      input.isActive !== undefined && input.isActive !== prev.is_active
+        ? input.isActive
+          ? 'category.activated'
+          : 'category.deactivated'
+        : 'category.updated';
+
+    await recordAuditLog(
+      {
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action,
+        entityType: 'category',
+        entityId: id,
+        metadata: {
+          before: {
+            slug: prev.slug,
+            name: prev.name,
+            parentId: prev.parent_id,
+            presentationMode: prev.presentation_mode,
+            isActive: prev.is_active
+          },
+          after: {
+            slug: updated.slug,
+            name: updated.name,
+            parentId: updated.parent_id,
+            presentationMode: updated.presentation_mode,
+            isActive: updated.is_active
+          }
+        },
+        ipAddress
+      },
+      client
+    );
+
+    await client.query('COMMIT');
+    return {
+      id: updated.id,
+      parentId: updated.parent_id,
+      slug: updated.slug,
+      name: updated.name,
+      description: updated.description,
+      presentationMode: updated.presentation_mode,
+      imageSrc: updated.image_src,
+      imageAlt: updated.image_alt,
+      sortOrder: updated.sort_order,
+      isActive: updated.is_active,
+      updatedAt: updated.updated_at.toISOString()
+    };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    mapPgError(err, 'updating category');
+  } finally {
+    client.release();
+  }
+}
+
+export async function reorderAdminCategories(
+  actor: AuthenticatedAdmin,
+  input: ReorderCategoriesBody,
+  ipAddress: string | null
+) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const siblingsRes = await client.query<{ id: string }>(
+      input.parentId === null
+        ? 'SELECT id FROM product_categories WHERE parent_id IS NULL FOR UPDATE'
+        : 'SELECT id FROM product_categories WHERE parent_id = $1 FOR UPDATE',
+      input.parentId === null ? [] : [input.parentId]
+    );
+    const existingIds = new Set(siblingsRes.rows.map((r) => r.id));
+    if (
+      existingIds.size !== input.categoryIds.length ||
+      input.categoryIds.some((id) => !existingIds.has(id))
+    ) {
+      throw ApiError.conflict('The category list is out of date. Refresh and try reordering again.');
+    }
+
+    for (let i = 0; i < input.categoryIds.length; i += 1) {
+      await client.query('UPDATE product_categories SET sort_order = $2 WHERE id = $1', [input.categoryIds[i], i]);
+    }
+
+    await recordAuditLog(
+      {
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action: 'category.reordered',
+        entityType: 'category',
+        entityId: input.parentId ?? 'root',
+        metadata: { parentId: input.parentId, order: input.categoryIds },
+        ipAddress
+      },
+      client
+    );
+    await client.query('COMMIT');
+    return listAdminCategoriesTree();
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // ---------------------------------------------------------------------------

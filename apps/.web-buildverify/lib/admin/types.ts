@@ -1,0 +1,354 @@
+export type AdminRole = 'admin' | 'super_admin';
+export type AdminStatus = 'active' | 'inactive' | 'suspended';
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: AdminRole;
+  status: AdminStatus;
+  permissions: string[];
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  fullName: string;
+  role: AdminRole;
+  status: AdminStatus;
+  activeSessions: number;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  actorAdminId?: string | null;
+  actorLabel: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown>;
+  ipAddress?: string | null;
+  createdAt: string;
+  actorName?: string | null;
+  actorRole?: AdminRole | null;
+}
+
+export interface AdminAuditFacets {
+  actions: { value: string; count: number }[];
+  entityTypes: { value: string; count: number }[];
+  actors: { id: string; email: string; name: string; role: AdminRole }[];
+}
+
+export interface OffsetMeta {
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CurrencySubtotal {
+  currency: string;
+  amount: string;
+  orderCount: number;
+  containsOnlyDemo: boolean;
+}
+
+export interface AdminOrderSummary {
+  reference: string;
+  contactName: string;
+  contactEmail?: string;
+  status: string;
+  paymentStatus: string;
+  currency: string;
+  itemsSubtotal: string;
+  fulfilmentMethod: string;
+  countryCode: string | null;
+  containsDemoItems: boolean;
+  itemCount: number;
+  createdAt: string;
+}
+
+export interface AdminProductSnapshot {
+  id: string;
+  slug: string;
+  name: string;
+  categoryName: string;
+  groupName?: string | null;
+  currency: string;
+  basePrice: string;
+  isPublished: boolean;
+  isDemo: boolean;
+  variantCount: number;
+  stockUnits: number;
+  updatedAt?: string;
+}
+
+export interface AdminDivisionStatus {
+  key: 'store' | 'hotels' | 'apartments';
+  name: string;
+  operationalStatus: 'demo_catalogue' | 'showcase_only';
+  label: string;
+  summary: string;
+}
+
+export interface AdminOverviewData {
+  store: {
+    products: {
+      total: number;
+      published: number;
+      drafts: number;
+      demoCount: number;
+    };
+    variants: {
+      total: number;
+      inStock: number;
+      lowStock: number;
+      outOfStock: number;
+      totalUnits: number;
+    };
+    categories: {
+      groups: number;
+      leaf: number;
+    };
+    carts: {
+      activeCarts: number;
+      cartsWithItems: number;
+    };
+    fulfilmentMethodsEnabled: number;
+    orders: {
+      total: number;
+      pendingReview: number;
+      confirmed: number;
+      fulfilled: number;
+      cancelled: number;
+      demoOrders: number;
+      requestedSubtotalsByCurrency: CurrencySubtotal[];
+    };
+  };
+  recentOrders: AdminOrderSummary[];
+  catalogueSnapshot: AdminProductSnapshot[];
+  divisions: AdminDivisionStatus[];
+  auditAccess: boolean;
+  recentAudit: AdminAuditEntry[];
+  generatedAt: string;
+}
+
+export interface AdminStoreSummaryData {
+  products: AdminProductSnapshot[];
+  orders: AdminOrderSummary[];
+  fulfilmentMethods: {
+    code: string;
+    label: string;
+    requiresAddress: boolean;
+    isEnabled: boolean;
+  }[];
+}
+
+// ---- Phase 3C: Store Operational Management -----------------------------------------------
+
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminCategoryOption {
+  id: string;
+  slug: string;
+  name: string;
+  groupName: string | null;
+  groupSlug: string | null;
+  presentationMode: string;
+  isActive: boolean;
+  productCount: number;
+}
+
+export interface AdminProductImage {
+  id: string;
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+  focalPoint: string | null;
+  sortOrder: number;
+}
+
+export interface AdminProductVariant {
+  id: string;
+  sku: string;
+  optionValues: Record<string, string>;
+  priceOverride: string | null;
+  effectivePrice: string;
+  stockQuantity: number;
+  stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock';
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminProductListItem {
+  id: string;
+  slug: string;
+  name: string;
+  shortDescription: string;
+  categoryId: string;
+  categorySlug: string;
+  categoryName: string;
+  groupName: string | null;
+  currency: string;
+  basePrice: string;
+  isPublished: boolean;
+  isFeatured: boolean;
+  isDemo: boolean;
+  archivedAt: string | null;
+  sortOrder: number;
+  variantCount: number;
+  activeVariantCount: number;
+  stockUnits: number;
+  stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock';
+  image: { src: string; alt: string } | null;
+  updatedAt: string;
+}
+
+export interface AdminProductDetail {
+  id: string;
+  categoryId: string;
+  categorySlug: string;
+  categoryName: string;
+  groupName: string | null;
+  slug: string;
+  name: string;
+  shortDescription: string;
+  description: string;
+  editorialNote: string | null;
+  highlightSpec: string | null;
+  careNotes: string | null;
+  specifications: { label: string; value: string }[];
+  options: { key: string; label: string; display: 'pill' | 'swatch'; values: { value: string; hex?: string }[] }[];
+  currency: string;
+  basePrice: string;
+  isPublished: boolean;
+  isFeatured: boolean;
+  isDemo: boolean;
+  archivedAt: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  images: AdminProductImage[];
+  variants: AdminProductVariant[];
+}
+
+export interface AdminInventoryItem {
+  variantId: string;
+  productId: string;
+  productName: string;
+  productSlug: string;
+  isPublished: boolean;
+  archivedAt: string | null;
+  categoryName: string;
+  sku: string;
+  optionValues: Record<string, string>;
+  currency: string;
+  effectivePrice: string;
+  stockQuantity: number;
+  stockStatus: 'in_stock' | 'low_stock' | 'out_of_stock';
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface AdminStockAdjustment {
+  id: string;
+  variantId: string;
+  productId: string;
+  sku: string;
+  productName: string;
+  previousQuantity: number;
+  newQuantity: number;
+  delta: number;
+  reason: string;
+  note: string | null;
+  actorLabel: string;
+  orderReference?: string | null;
+  createdAt: string;
+}
+
+export type OrderStatus = 'PENDING_REVIEW' | 'CONFIRMED' | 'FULFILLED' | 'CANCELLED';
+
+export interface AdminOrderListItem {
+  reference: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  status: OrderStatus;
+  paymentStatus: string;
+  currency: string;
+  itemsSubtotal: string;
+  fulfilmentMethod: string;
+  fulfilmentLabel: string;
+  countryCode: string | null;
+  containsDemoItems: boolean;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrderDetail {
+  id: string;
+  reference: string;
+  status: OrderStatus;
+  allowedTransitions: OrderStatus[];
+  paymentStatus: string;
+  currency: string;
+  itemsSubtotal: string;
+  fulfilmentCharge: string | null;
+  taxAmount: string | null;
+  contact: {
+    name: string;
+    email: string;
+    phone: string;
+  };
+  fulfilment: {
+    method: string;
+    label: string;
+    address: {
+      line1: string;
+      line2: string | null;
+      locality: string | null;
+      administrativeArea: string | null;
+      postalCode: string | null;
+      countryCode: string | null;
+    } | null;
+  };
+  notes: string | null;
+  containsDemoItems: boolean;
+  createdAt: string;
+  updatedAt: string;
+  items: {
+    id: string;
+    productId: string;
+    variantId: string;
+    sku: string;
+    productName: string;
+    optionValues: Record<string, string>;
+    unitPrice: string;
+    quantity: number;
+    lineTotal: string;
+    currency: string;
+  }[];
+  history: {
+    id: string;
+    status: OrderStatus;
+    note: string | null;
+    changedBy: string;
+    createdAt: string;
+  }[];
+  stockRestoration?: {
+    restored: boolean;
+    items: { sku: string; quantity: number; restoredAt: string; restoredBy: string }[];
+  };
+}
