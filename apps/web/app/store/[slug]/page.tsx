@@ -9,9 +9,10 @@ import { Icon } from '@/components/ui/Icon';
 import { Ledger } from '@/components/ui/Notice';
 import { Reveal } from '@/components/ui/Reveal';
 import { Kicker, SectionHeader } from '@/components/ui/Typography';
+import { FRONTEND_ONLY } from '@/lib/deployment';
 import { storeGet, StoreApiError } from '@/lib/store/api';
 import { displayTitle } from '@/lib/store/format';
-import type { ProductDetail } from '@/lib/store/types';
+import type { FulfilmentMethod, ProductDetail } from '@/lib/store/types';
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -36,7 +37,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function ProductPage({ params }: Params) {
-  const product = await loadProduct((await params).slug);
+  if (FRONTEND_ONLY) notFound();
+  const [product, { data: methods }] = await Promise.all([
+    loadProduct((await params).slug),
+    storeGet<FulfilmentMethod[]>('/fulfilment-methods')
+  ]);
   const lookbook = product.category.presentationMode !== 'appliance';
 
   return (
@@ -86,7 +91,14 @@ export default async function ProductPage({ params }: Params) {
           <p className="mt-4 text-sm leading-relaxed text-ink-muted">{product.description}</p>
 
           <div className="mt-6">
-            <PurchasePanel options={product.options} variants={product.variants} productName={product.name} isDemo={product.isDemo} />
+            <PurchasePanel
+              options={product.options}
+              variants={product.variants}
+              productName={product.name}
+              productSlug={product.slug}
+              isDemo={product.isDemo}
+              orderingEnabled={methods.length > 0}
+            />
           </div>
 
           {product.careNotes ? (

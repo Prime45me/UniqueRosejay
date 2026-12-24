@@ -5,7 +5,13 @@ const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  max: 10
+  max: 10,
+  connectionTimeoutMillis: 10_000
+});
+
+// An idle connection dropped by the database emits 'error' on the pool; unhandled, it would end the process.
+pool.on('error', (error) => {
+  console.error('Idle database connection failed:', error.message);
 });
 
 export async function testDatabaseConnection() {

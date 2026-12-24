@@ -4,7 +4,8 @@ import { Cormorant_Garamond, IBM_Plex_Mono, Plus_Jakarta_Sans } from 'next/font/
 import { RootShell } from '@/components/layout/RootShell';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
-import { SITE } from '@/lib/site';
+import { IMAGES } from '@/lib/demo/images';
+import { SITE, SITE_URL } from '@/lib/site';
 
 /* Typography (design handoff §4, "2 + 1 rule"): display serif, UI sans, data mono. Self-hosted by next/font. */
 const display = Cormorant_Garamond({
@@ -30,6 +31,7 @@ const mono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
   title: {
     default: `${SITE.name} (${SITE.abbreviation}) — Store, Hotels & Apartments`,
     template: `%s — ${SITE.name}`
@@ -38,7 +40,12 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${SITE.name} (${SITE.abbreviation})`,
     description: SITE.description,
-    type: 'website'
+    siteName: SITE.name,
+    type: 'website',
+    // A share image needs an absolute URL, so it is only offered once the public address is set.
+    images: SITE_URL
+      ? [{ url: IMAGES.heroLifestyle.src, width: IMAGES.heroLifestyle.width, height: IMAGES.heroLifestyle.height, alt: IMAGES.heroLifestyle.alt }]
+      : undefined
   }
 };
 

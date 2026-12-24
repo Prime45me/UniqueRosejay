@@ -25,10 +25,9 @@ export function ProductGallery({ images, name, portrait }: { images: ApiImage[];
             style={current.focalPoint ? { objectPosition: current.focalPoint } : undefined}
           />
         ) : (
-          <div role="img" aria-label="Product photograph to be supplied" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline">
+          <div role="img" aria-label="Photograph not available" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline">
             <Icon name="image" className="h-7 w-7 text-accent" />
-            <span className="text-sm text-ink">Photograph to be supplied</span>
-            <span className="text-caption text-ink-subtle">Placeholder</span>
+            <span className="text-sm text-ink">Photograph not available</span>
           </div>
         )}
       </div>

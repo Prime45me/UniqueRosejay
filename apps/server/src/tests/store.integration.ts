@@ -58,7 +58,7 @@ if (process.env.DATABASE_URL) {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = 4700 + Math.floor(Math.random() * 200);
 const BASE = `http://127.0.0.1:${PORT}/api/store`;
-const env = { ...process.env, DATABASE_URL: TEST_DB, PORT: String(PORT), NODE_ENV: 'test', CORS_ORIGINS: 'http://localhost:3000' };
+const env = { ...process.env, DATABASE_URL: TEST_DB, PORT: String(PORT), NODE_ENV: 'test', CORS_ORIGINS: 'http://localhost:3000', STORE_SHOW_DEMO_PRODUCTS: 'true', STORE_ORDERS_ENABLED: 'true' };
 const tsxCli = resolve(root, '../../node_modules/tsx/dist/cli.mjs');
 
 function run(script: string) {

@@ -14,7 +14,8 @@ import { env } from '../config/env.js';
  * - Migrations are plain .sql files in apps/server/migrations, applied in filename order
  *   (NNNN_description.sql).
  * - Each file runs inside its own transaction and is recorded in schema_migrations with a checksum.
- * - Editing an already-applied file is refused: add a new migration instead.
+ * - Editing an already-applied file is refused: add a new migration instead. Line endings are ignored, because
+ *   Git may check the same file out as CRLF on Windows and LF on Linux.
  * - An advisory lock stops two runners applying migrations at the same time.
  * - The runner never drops or recreates tables on its own; destructive changes must be written
  *   explicitly in a reviewed migration.
@@ -28,14 +29,20 @@ interface Migration {
   name: string;
   sql: string;
   checksum: string;
+  /** Checksums of the same content with either line ending, as earlier versions recorded them. */
+  accepted: Set<string>;
 }
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 async function loadMigrations(): Promise<Migration[]> {
   const files = (await readdir(MIGRATIONS_DIR)).filter((file) => /^\d{4}_[a-z0-9_]+\.sql$/.test(file)).sort();
   return Promise.all(
     files.map(async (name) => {
       const sql = await readFile(resolve(MIGRATIONS_DIR, name), 'utf8');
-      return { name, sql, checksum: createHash('sha256').update(sql).digest('hex') };
+      const lf = sql.replace(/\r\n/g, '\n');
+      const checksum = sha256(lf);
+      return { name, sql, checksum, accepted: new Set([checksum, sha256(lf.replace(/\n/g, '\r\n'))]) };
     })
   );
 }
@@ -80,7 +87,7 @@ async function main() {
 
     for (const migration of migrations) {
       const recorded = applied.get(migration.name);
-      if (recorded && recorded !== migration.checksum) {
+      if (recorded && !migration.accepted.has(recorded)) {
         throw new Error(`Migration ${migration.name} was modified after it was applied. Create a new migration instead.`);
       }
     }

@@ -41,6 +41,8 @@ This list separates what the client has confirmed from matters still awaiting a 
 
 Raised by `docs/PHASE_2A_ASSESSMENT.md` §9. Not answered, so not implemented as policy.
 
+**Superseded 2026-12-23** by the representative showcases described in `docs/CLIENT_REQUIREMENTS.md` (no property-specific facts are shown). Kept for history:
+
 **Reopened for a display-only preview:** the Hotels and Apartments showcases may include property-specific pages and illustrative content. Apartment profiles can demonstrate layouts, interiors, facility and service fields, location context, arrangement categories, and policy questions. These are sample content only; real inventory, verified property facts, rates, terms, and policies remain unresolved. Hotel reservations, apartment requests, enquiry submission or routing, and the other open decisions below remain deferred.
 
 The presentation refinement prioritizes property photography and editorial introductions, with lower-priority sample specifications progressively disclosed. This changes presentation only; search/filter behavior, gallery controls, section links, disabled enquiry previews, and Store workflows remain separate and must continue to work.
@@ -53,7 +55,7 @@ The presentation refinement prioritizes property photography and editorial intro
 Interim technical defaults (reversible; not business policy):
 - Checkout submits an **order request** (`PENDING_REVIEW`); no payment is taken or simulated.
 - If hotel or apartment submissions are implemented later, treat them as **requests**, never shown as confirmed until the backend records a confirmation.
-- Current hotel and apartment enquiry pages are non-submitting previews. Their inputs are disabled; no personal information is sent, stored, or routed.
+- Superseded 2026-12-23: hotel and apartment enquiry pages now submit to the shared enquiry inbox. They state that an enquiry does not reserve anything.
 
 ## Store interim technical defaults (Phase 2B, 2026-11-26) — reversible, not business policy
 

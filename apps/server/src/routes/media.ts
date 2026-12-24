@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { CONTENT_TYPE_BY_EXTENSION, MANAGED_FILE_PATTERN, managedFilePath } from '../admin/media.js';
+import { CONTENT_TYPE_BY_EXTENSION, MANAGED_FILE_PATTERN, fetchRemoteImage, managedFilePath } from '../admin/media.js';
 import { ApiError, asyncHandler } from '../lib/http.js';
 
 /*
@@ -22,20 +22,20 @@ mediaRouter.get(
     const file = String(req.params.file);
     if (!MANAGED_FILE_PATTERN.test(file)) throw ApiError.notFound('Image not found.');
     const path = managedFilePath(file);
-    let size: number;
-    try {
-      const info = await stat(path);
-      if (!info.isFile()) throw new Error('not a file');
-      size = info.size;
-    } catch {
-      throw ApiError.notFound('Image not found.');
-    }
+    const info = await stat(path).catch(() => null);
+    const local = info?.isFile() ? info : null;
+    const remote = local ? null : await fetchRemoteImage(file);
+    if (!local && !remote) throw ApiError.notFound('Image not found.');
     const ext = file.slice(file.lastIndexOf('.') + 1);
     res.setHeader('Content-Type', CONTENT_TYPE_BY_EXTENSION[ext]);
-    res.setHeader('Content-Length', String(size));
+    res.setHeader('Content-Length', String(local ? local.size : remote!.length));
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    if (remote) {
+      res.end(remote);
+      return;
+    }
     const stream = createReadStream(path);
     stream.on('error', () => {
       if (!res.headersSent) res.status(404).end();

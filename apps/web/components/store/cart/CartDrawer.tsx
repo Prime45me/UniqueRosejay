@@ -48,10 +48,16 @@ export function CartDrawer() {
             {cart && !cart.canCheckout ? (
               <p role="alert" className="mt-3 flex items-start gap-1.5 text-xs text-status-negative">
                 <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Resolve the highlighted items before checking out.
+                {cart.orderingEnabled
+                  ? 'Resolve the highlighted items before checking out.'
+                  : 'Online ordering is closed at the moment. Please send an enquiry about these items.'}
               </p>
             ) : null}
-            {cart?.canCheckout ? (
+            {cart && !cart.orderingEnabled ? (
+              <Link href="/contact?area=store" onClick={close} className={buttonClasses('primary', 'mt-4 w-full')}>
+                Send an enquiry
+              </Link>
+            ) : cart?.canCheckout ? (
               <Link href="/store/checkout" onClick={close} className={buttonClasses('primary', 'mt-4 w-full')}>
                 Continue to checkout
               </Link>

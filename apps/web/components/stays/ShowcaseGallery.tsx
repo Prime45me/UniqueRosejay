@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { SiteImage } from '@/lib/types';
 import { ImagePlaceholder } from '@/components/ui/Media';
 
-export function HotelGallery({ images, label, children }: { images: SiteImage[]; label: string; children?: ReactNode }) {
+export function ShowcaseGallery({ images, label, children }: { images: SiteImage[]; label: string; children?: ReactNode }) {
   const [active, setActive] = useState(0);
   const image = images[active];
 
@@ -25,7 +25,7 @@ export function HotelGallery({ images, label, children }: { images: SiteImage[];
             style={image.focalPoint ? { objectPosition: image.focalPoint } : undefined}
           />
         ) : (
-          <ImagePlaceholder label={`${label} photograph to be supplied`} />
+          <ImagePlaceholder label={`${label} photograph`} />
         )}
         {children}
       </div>

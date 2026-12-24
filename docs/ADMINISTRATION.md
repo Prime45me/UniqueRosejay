@@ -90,6 +90,7 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 | `/admin` | Protected enterprise overview backed strictly by live PostgreSQL data |
 | `/admin/store` | Store product catalogue with product creation and publication/archive controls |
 | `/admin/store/categories` | Hierarchical category management, activation, and ordering (Super Administrator) |
+| `/admin/enquiries`, `/admin/enquiries/[id]` | Customer enquiry inbox, status management, internal-only notes, status history and notification-outbox visibility. Ordinary admin accounts are read-only, which includes reading internal notes; super_admin manages enquiries. Access uses the `orders:read` and `orders:manage` permissions. |
 | `/admin/hotels` | Honest showcase-only status placeholder |
 | `/admin/apartments` | Honest showcase-only status placeholder |
 | `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations: product details, specifications, selectable options, media, inventory and stock history, and order workflow. See `docs/STORE_OPERATIONS.md`. |

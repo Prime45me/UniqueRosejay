@@ -108,6 +108,8 @@ export interface Cart {
   currency: string | null;
   subtotal: Money | null;
   canCheckout: boolean;
+  /** False while URJ has not opened online ordering; the Store then leads to an enquiry. */
+  orderingEnabled: boolean;
   issues: CartIssue[];
 }
 

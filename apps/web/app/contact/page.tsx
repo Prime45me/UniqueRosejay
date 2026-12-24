@@ -1,114 +1,95 @@
 import type { Metadata } from 'next';
+import { ENQUIRY_TOPICS } from '@/lib/enquiries';
+import { EnquiryForm } from '@/components/enquiry/EnquiryForm';
 import { Container } from '@/components/ui/Container';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Select } from '@/components/ui/Select';
-import { NoticePanel } from '@/components/ui/Notice';
 import { Kicker } from '@/components/ui/Typography';
-import { CONTACT_PLACEHOLDERS, SITE } from '@/lib/site';
+import { CONTACT, SITE } from '@/lib/site';
+import { storeGet } from '@/lib/store/api';
+import { getLookbookItem } from '@/lib/store/collections';
+import type { ProductDetail } from '@/lib/store/types';
 
 export const metadata: Metadata = {
   title: 'Contact',
-  description: `Contact ${SITE.name} (${SITE.abbreviation}).`
+  description: `Send an enquiry to ${SITE.name} about the Store, Hotels or Apartments.`
 };
 
-const CHANNELS: { icon: IconName; label: string; value: string }[] = [
-  { icon: 'mail', label: 'Email', value: CONTACT_PLACEHOLDERS.email },
-  { icon: 'phone', label: 'Telephone', value: CONTACT_PLACEHOLDERS.phone },
-  { icon: 'map-pin', label: 'Location', value: CONTACT_PLACEHOLDERS.location }
-];
+type Search = Promise<{ area?: string | string[]; product?: string | string[]; item?: string | string[] }>;
+const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);
 
-const AREAS = ['General inquiry', 'Store', 'Hotels', 'Apartments'];
+/** Looks the product up, so the subject is always a real product name and never text from the URL. */
+async function productName(slug?: string) {
+  if (!slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return undefined;
+  try {
+    return (await storeGet<ProductDetail>(`/products/${slug}`)).data.name;
+  } catch {
+    return undefined;
+  }
+}
 
-const fieldClass =
-  'w-full rounded-sm border border-hairline bg-canvas px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle disabled:cursor-not-allowed disabled:opacity-70';
-const labelClass = 'mb-1 block text-xs font-medium text-ink';
+export default async function ContactPage({ searchParams }: { searchParams: Search }) {
+  const params = await searchParams;
+  const product = await productName(first(params.product));
+  const piece = getLookbookItem(first(params.item));
+  const subject = product ?? (piece ? (piece.source === 'style' ? `Something like: ${piece.name}` : piece.name) : undefined);
+  const topic = subject ? ENQUIRY_TOPICS.store : ENQUIRY_TOPICS[first(params.area) as keyof typeof ENQUIRY_TOPICS];
 
-export default function ContactPage() {
+  const channels = (
+    [
+      { icon: 'mail', label: 'Email', value: CONTACT.email, href: `mailto:${CONTACT.email}` },
+      { icon: 'phone', label: 'Telephone', value: CONTACT.phone, href: `tel:${CONTACT.phone?.replace(/[^+\d]/g, '')}` },
+      { icon: 'map-pin', label: 'Address', value: CONTACT.address }
+    ] as { icon: IconName; label: string; value: string | null; href?: string }[]
+  ).filter((channel) => channel.value);
+
   return (
     <Container className="py-12 lg:py-16">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
-          <div>
-            <Kicker>Contact</Kicker>
-            <h1 className="mt-2 text-4xl font-semibold text-ink sm:text-5xl">Contact {SITE.name}</h1>
-            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-              One team for questions about the Store, Hotels and Apartments. Official contact details will be published
-              here once confirmed.
-            </p>
-          </div>
+        <div className="lg:col-span-5">
+          <Kicker>Contact</Kicker>
+          <h1 className="mt-2 text-4xl font-semibold leading-tight text-ink sm:text-5xl">Let&rsquo;s talk</h1>
+          <p className="mt-4 max-w-md text-base leading-relaxed text-ink-muted">
+            One team looks after enquiries for the Store, Hotels and Apartments. Tell us what you need and how to reach you.
+          </p>
 
-          <dl className="space-y-4 rounded-sm border border-hairline bg-surface-elevated p-6 text-sm">
-            {CHANNELS.map((channel) => (
-              <div key={channel.label} className="flex items-start gap-3">
-                <Icon name={channel.icon} className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          <ul className="mt-8 divide-y divide-hairline border-y border-hairline">
+            {(
+              [
+                { icon: 'bag', title: 'Store', text: 'Products, sizes, specifications and how to buy.' },
+                { icon: 'bed', title: 'Hotels', text: 'Questions about URJ hospitality, stays and events.' },
+                { icon: 'building', title: 'Apartments', text: 'General questions. All apartments are currently occupied.' }
+              ] as { icon: IconName; title: string; text: string }[]
+            ).map((item) => (
+              <li key={item.title} className="flex items-start gap-4 py-4">
+                <Icon name={item.icon} className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                 <div>
-                  <dt className="font-semibold text-ink">{channel.label}</dt>
-                  <dd className="mt-0.5 text-ink-muted">{channel.value}</dd>
+                  <p className="text-sm font-semibold text-ink">{item.title}</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">{item.text}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </dl>
+          </ul>
+
+          {channels.length ? (
+            <dl className="mt-8 space-y-4 text-sm">
+              {channels.map((channel) => (
+                <div key={channel.label} className="flex items-start gap-4">
+                  <Icon name={channel.icon} className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div>
+                    <dt className="font-semibold text-ink">{channel.label}</dt>
+                    <dd className="mt-0.5 text-ink-muted">{channel.href ? <a href={channel.href}>{channel.value}</a> : channel.value}</dd>
+                  </div>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
 
         <section aria-labelledby="contact-form-heading" className="rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8 lg:col-span-7">
-          <h2 id="contact-form-heading" className="text-2xl font-semibold text-ink">
-            Inquiry form
+          <h2 id="contact-form-heading" className="mb-6 text-2xl font-semibold text-ink">
+            Send an enquiry
           </h2>
-
-          <NoticePanel title="Form preview — not yet accepting messages" className="mt-4 bg-surface">
-            <span id="contact-form-status">
-              This form shows the planned layout. Sending is disabled until the contact workflow is connected, so no
-              information can be submitted or stored.
-            </span>
-          </NoticePanel>
-
-          <form aria-describedby="contact-form-status" className="mt-6">
-            <fieldset disabled className="space-y-4">
-              <legend className="sr-only">Inquiry details (disabled preview)</legend>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="contact-name" className={labelClass}>
-                    Full name
-                  </label>
-                  <input id="contact-name" name="name" type="text" autoComplete="name" className={fieldClass} />
-                </div>
-                <div>
-                  <label htmlFor="contact-email" className={labelClass}>
-                    Email address
-                  </label>
-                  <input id="contact-email" name="email" type="email" autoComplete="email" className={fieldClass} />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="contact-area" className={labelClass}>
-                  Business area
-                </label>
-                <Select id="contact-area" name="area" defaultValue={AREAS[0]}>
-                  {AREAS.map((area) => (
-                    <option key={area}>{area}</option>
-                  ))}
-                </Select>
-              </div>
-              <div>
-                <label htmlFor="contact-message" className={labelClass}>
-                  Message
-                </label>
-                <textarea
-                  id="contact-message"
-                  name="message"
-                  rows={5}
-                  placeholder="Product questions, travel dates or residence requirements…"
-                  className={fieldClass}
-                />
-              </div>
-              <button
-                type="submit"
-                className="inline-flex min-h-[44px] items-center rounded-sm bg-ink px-6 text-xs font-semibold tracking-wide text-canvas disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Send inquiry
-              </button>
-            </fieldset>
-          </form>
+          <EnquiryForm area={topic} subject={subject ? `Store: ${subject}` : undefined} />
         </section>
       </div>
     </Container>

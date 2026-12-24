@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FRONTEND_ONLY } from '@/lib/deployment';
 import type { ApiErrorBody, Cart } from '@/lib/store/types';
 
 /*
@@ -55,12 +56,13 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
-  const [status, setStatus] = useState<CartContextValue['status']>('loading');
+  const [status, setStatus] = useState<CartContextValue['status']>(FRONTEND_ONLY ? 'error' : 'loading');
   const [isOpen, setIsOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
+    if (FRONTEND_ONLY) return;
     try {
       const next = await request('GET', '/cart');
       if (mounted.current) {

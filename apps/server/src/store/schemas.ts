@@ -80,4 +80,20 @@ export const createOrderBody = z.object({
 });
 export type CreateOrderBody = z.infer<typeof createOrderBody>;
 
+export const createEnquiryBody = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(160, 'Name is too long'),
+  email: z.email('Enter a valid email address').max(254, 'Email is too long'),
+  phone: z
+    .string()
+    .trim()
+    .max(40, 'Phone number is too long')
+    .regex(/^[+()\d\s.-]*$/, 'Use digits, spaces and + ( ) - only')
+    .optional()
+    .transform((value) => (value ? value : null)),
+  category: z.enum(['General inquiry', 'Store', 'Hotels', 'Apartments']),
+  message: z.string().trim().min(10, 'Message must be at least 10 characters').max(4000, 'Message is too long'),
+  website: z.string().max(0, 'Invalid submission').optional()
+});
+export type CreateEnquiryBody = z.infer<typeof createEnquiryBody>;
+
 export const orderParams = z.object({ reference: z.string().regex(/^URJ-[A-Z0-9]{8}$/) });

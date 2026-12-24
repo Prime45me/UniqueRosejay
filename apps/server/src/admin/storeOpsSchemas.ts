@@ -429,6 +429,20 @@ export const recordOrderHandoverBody = z.object({
   note: z.string().trim().max(2000, 'Handover note must be 2000 characters or fewer.').optional()
 });
 
+export const adminEnquiryListQuery = z.object({
+  q: z.string().trim().max(120).optional(),
+  status: z.enum(['all', 'NEW', 'IN_PROGRESS', 'RESOLVED']).default('all'),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(15)
+});
+
+export const updateEnquiryBody = z.object({
+  status: z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED']).optional(),
+  internalNotes: z.string().trim().max(4000, 'Internal notes must be 4000 characters or fewer').nullable().optional()
+}).refine((value) => value.status !== undefined || value.internalNotes !== undefined, {
+  message: 'Provide a status or internal notes'
+});
+
 export type CreateCategoryBody = z.infer<typeof createCategoryBody>;
 export type UpdateCategoryBody = z.infer<typeof updateCategoryBody>;
 export type ReorderCategoriesBody = z.infer<typeof reorderCategoriesBody>;
@@ -445,6 +459,8 @@ export type AdminOrderListQuery = z.infer<typeof adminOrderListQuery>;
 export type UpdateOrderStatusBody = z.infer<typeof updateOrderStatusBody>;
 export type UpdateOrderFulfilmentBody = z.infer<typeof updateOrderFulfilmentBody>;
 export type RecordOrderHandoverBody = z.infer<typeof recordOrderHandoverBody>;
+export type AdminEnquiryListQuery = z.infer<typeof adminEnquiryListQuery>;
+export type UpdateEnquiryBody = z.infer<typeof updateEnquiryBody>;
 export type UploadImageQuery = z.infer<typeof uploadImageQuery>;
 export type UpdateImageBody = z.infer<typeof updateImageBody>;
 export type ReplaceImageQuery = z.infer<typeof replaceImageQuery>;

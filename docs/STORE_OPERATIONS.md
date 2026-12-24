@@ -24,7 +24,7 @@ Every state-changing route also runs `requireAllowedOrigin`. A request is reject
 
 ### Storage
 
-Uploaded images are stored on the **API server's local disk**.
+Uploaded images are stored on the **API server's local disk** by default, or in **Cloudinary** when `MEDIA_PROVIDER=cloudinary`. The public URL and upload rules are the same for both.
 
 | Setting | Value |
 |---|---|
@@ -33,11 +33,7 @@ Uploaded images are stored on the **API server's local disk**.
 | Public URL | `/api/media/products/<uuid>.<ext>`, served by the API. It goes through the existing Next.js `/api/*` rewrite, so `next/image` needs no remote-host configuration. |
 | Response headers | `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`. Content-Type is taken from the server-chosen extension. |
 
-> **Deployment dependency (decision required).** Local disk is reliable for a single long-lived server with a persistent volume. It is **not** suitable for ephemeral or multi-instance hosting, where files would be lost or not shared between instances.
->
-> Before production, choose one of the following:
-> - Mount a persistent volume and point `MEDIA_STORAGE_DIR` at it, **and** include that directory in backups.
-> - Adopt an object store (for example Supabase Storage or S3). This needs credentials and a business decision; neither is configured in this repository and none has been assumed.
+> **Deployment dependency (decision required).** Local disk suits one long-lived server with a persistent volume. It is **not** suitable for ephemeral or multi-instance hosting. Before production, either set up Cloudinary (needs a URJ account) or mount a persistent volume and back it up. See "Uploaded images" in `docs/DEPLOYMENT.md`.
 >
 > Database backups do **not** include image files.
 
@@ -55,6 +51,7 @@ Uploaded images are stored on the **API server's local disk**.
 ### Failure safety
 
 - The file is written to a temporary file, flushed to disk and then renamed into place. A half-written file never becomes visible.
+- With Cloudinary, a failed, refused or renamed upload is removed again and reported the same way. If Cloudinary cannot be reached when an image is viewed, the API returns `503`, which browsers do not cache, not `404`.
 - If the disk cannot be written, the API returns `503 STORAGE_UNAVAILABLE` and no database row is created.
 - If the database step fails after the file was written, the new file is deleted.
 - **Replace** keeps the image's id, position and alt text. The new file is written first. The database row is switched inside a transaction with the product locked. The old file is deleted only after commit. A failed replacement leaves the original image and file untouched.
@@ -77,7 +74,7 @@ The first image in the list is the primary image used on Store listings. The adm
 
 ### Broken images
 
-The admin media panel shows a "Missing" placeholder when an image file cannot be loaded. The cleanup script (below) lists database rows whose file is missing from disk.
+The admin media panel shows a "Missing" placeholder when an image file cannot be loaded. The cleanup script (below) lists database rows whose file is missing from storage.
 
 ### Orphan cleanup
 
@@ -146,6 +143,26 @@ Phase 3E.5 adds internal fulfilment preparation without changing order lifecycle
 - Fulfilment activity and handover data are shown in the order detail page and recorded in the audit log.
 - Recording a handover does not create a shipping, collection, tracking or fulfilment-status promise.
 - The existing demo fulfilment methods and customer-facing copy remain unchanged. Delivery rates, collection points, estimates and live fulfilment providers remain unconfigured pending client decisions.
+
+### Customer enquiries
+
+The public `/contact` form stores submissions in `customer_enquiries` and creates a provider-independent `notification_outbox` row with status `NOT_CONFIGURED`. No email or SMS is sent.
+
+- Public submissions require name, email, category and a 10–4000 character message; phone is optional.
+- A honeypot field and a 5-submission-per-15-minute public rate limit provide basic abuse protection.
+- Ordinary `admin` accounts can read the inbox and enquiry details; `orders:manage` is required for status changes and internal notes.
+- Status changes are recorded in `customer_enquiry_status_history` and the existing audit log.
+- Internal notes are never returned by public routes and are not included in public submissions.
+- Outbox records expose recipient, template, status, attempt count and failure information only to authenticated administrators. Delivery is not claimed merely because an outbox row exists.
+
+The same form is used on `/contact` (optionally `?area=store|hotels|apartments` or `?product=<slug>`) and on the Hotels and Apartments `/enquire` pages. A subject is saved as the first line of the message.
+
+The following public policy routes contain first-draft wording that still needs business and legal approval (see `docs/CLIENT_REQUIREMENTS.md`):
+
+- `/privacy-policy`
+- `/terms-and-conditions`
+- `/returns-policy`
+- `/cancellation-policy`
 
 ## Audit log
 

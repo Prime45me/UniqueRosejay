@@ -112,6 +112,23 @@
   }
 }
 
+/* Horizontally scrollable row of links: swipeable on small screens, without scrollbars. */
+.scroll-row {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-row > li {
+  display: flex;
+  flex-shrink: 0;
+}
+
 @keyframes riseIn {
   from {
     opacity: 0;

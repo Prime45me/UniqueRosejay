@@ -50,8 +50,10 @@ import {
   updateAdminProduct,
   updateAdminVariant
 } from './storeOps.js';
+import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
   addProductImageBody,
+  adminEnquiryListQuery,
   adminOrderListQuery,
   adminOrderRefParams,
   adminProductListQuery,
@@ -67,6 +69,7 @@ import {
   updateImageBody,
   uploadImageQuery,
   stockAdjustmentQuery,
+  updateEnquiryBody,
   recordOrderHandoverBody,
   updateOrderStatusBody,
   updateOrderFulfilmentBody,
@@ -89,6 +92,8 @@ import {
   type UpdateImageBody,
   type UploadImageQuery,
   type StockAdjustmentQuery,
+  type AdminEnquiryListQuery,
+  type UpdateEnquiryBody,
   type RecordOrderHandoverBody,
   type UpdateOrderStatusBody,
   type UpdateOrderFulfilmentBody,
@@ -550,6 +555,50 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     sendData(res, await getAdminOrder(String(req.params.reference)));
   })
+);
+
+adminRouter.get(
+  '/enquiries',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  validate('query', adminEnquiryListQuery),
+  asyncHandler(async (req, res) => {
+    const result = await listAdminEnquiries(query<AdminEnquiryListQuery>(req));
+    sendData(res, result.items, { meta: result.meta });
+  })
+);
+
+adminRouter.get(
+  '/enquiries/:id',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  validate('params', uuidIdParams),
+  asyncHandler(async (req, res) => sendData(res, await getAdminEnquiry(String(req.params.id))))
+);
+
+adminRouter.patch(
+  '/enquiries/:id',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:manage'),
+  validate('params', uuidIdParams),
+  validate('body', updateEnquiryBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const updated = await updateAdminEnquiry(admin, String(req.params.id), req.body as UpdateEnquiryBody, req.ip ? String(req.ip) : null);
+    sendData(res, { enquiry: updated });
+  })
+);
+
+adminRouter.get(
+  '/notification-outbox',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  asyncHandler(async (_req, res) => sendData(res, await listAdminNotificationOutbox()))
 );
 
 adminRouter.post(

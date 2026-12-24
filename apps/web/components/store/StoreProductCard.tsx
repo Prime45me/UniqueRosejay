@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Swatches } from '@/components/store/ProductCard';
+import { Swatches } from '@/components/store/Swatches';
 import { StockLabel } from '@/components/store/StockLabel';
 import { Icon } from '@/components/ui/Icon';
 import { displayTitle, formatPriceRange } from '@/lib/store/format';
@@ -27,9 +27,9 @@ export function StoreProductCard({ product, priority = false }: { product: Produ
             style={product.image.focalPoint ? { objectPosition: product.image.focalPoint } : undefined}
           />
         ) : (
-          <div role="img" aria-label="Product photograph to be supplied" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline text-center">
+          <div role="img" aria-label="Photograph not available" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline text-center">
             <Icon name="image" className="h-6 w-6 text-accent" />
-            <span className="text-xs text-ink-muted">Photograph to be supplied</span>
+            <span className="text-xs text-ink-muted">Photograph not available</span>
           </div>
         )}
         {product.stockStatus === 'out_of_stock' ? (
@@ -41,7 +41,7 @@ export function StoreProductCard({ product, priority = false }: { product: Produ
         <div>
           <p className="flex items-center gap-2 text-caption font-semibold uppercase tracking-wider text-accent">
             {product.category.name}
-            {/* Quiet per-item marker; the full disclosure sits at the top of the page. */}
+            {/* Only appears when STORE_SHOW_DEMO_PRODUCTS is on, which production refuses. */}
             {product.isDemo ? <span className="font-medium tracking-[0.14em] text-ink-subtle">· Demo</span> : null}
           </p>
           <h3 className="text-pretty mt-1.5 text-base font-semibold leading-snug text-ink">

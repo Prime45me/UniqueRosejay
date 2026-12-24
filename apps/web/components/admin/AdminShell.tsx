@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { PageSlot } from '@/components/layout/PageSlot';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { formatRole, initialsFor } from '@/lib/admin/format';
 
@@ -21,8 +22,9 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Products', href: '/admin/store', icon: 'bag', group: 'workspace' },
   { label: 'Inventory', href: '/admin/store/inventory', icon: 'dashboard', group: 'workspace' },
   { label: 'Orders', href: '/admin/store/orders', icon: 'clock', group: 'workspace' },
-  { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace', badge: 'Preview' },
-  { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Preview' },
+  { label: 'Enquiries', href: '/admin/enquiries', icon: 'mail', group: 'workspace', permission: 'orders:read' },
+  { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace', badge: 'Showcase' },
+  { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Showcase' },
   { label: 'Users & access', href: '/admin/users', icon: 'users', group: 'administration', permission: 'admins:read' },
   { label: 'Audit log', href: '/admin/audit', icon: 'history', group: 'administration', permission: 'audit:read' },
   { label: 'Settings', href: '/admin/settings', icon: 'settings', group: 'administration' }
@@ -35,6 +37,8 @@ function pageMeta(pathname: string): { section: string; title: string } {
   if (pathname.startsWith('/admin/store/orders')) return { section: 'Store', title: 'Orders' };
   if (pathname.startsWith('/admin/store/products/')) return { section: 'Store · Products', title: 'Product detail' };
   if (pathname.startsWith('/admin/store')) return { section: 'Store', title: 'Products' };
+  if (pathname.startsWith('/admin/enquiries/')) return { section: 'Workspace', title: 'Enquiry detail' };
+  if (pathname.startsWith('/admin/enquiries')) return { section: 'Workspace', title: 'Enquiries' };
   if (pathname.startsWith('/admin/hotels')) return { section: 'Workspace', title: 'Hotels' };
   if (pathname.startsWith('/admin/apartments')) return { section: 'Workspace', title: 'Apartments' };
   if (pathname.startsWith('/admin/users')) return { section: 'Administration', title: 'Users & access' };
@@ -431,7 +435,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
         {/* Page body */}
         <main className="mx-auto w-full max-w-[1380px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {children}
+          <PageSlot>{children}</PageSlot>
         </main>
       </div>
 

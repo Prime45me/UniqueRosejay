@@ -385,3 +385,43 @@ export interface AdminOrderDetail {
     items: { sku: string; quantity: number; restoredAt: string; restoredBy: string }[];
   };
 }
+
+export type EnquiryStatus = 'NEW' | 'IN_PROGRESS' | 'RESOLVED';
+
+export interface AdminEnquiryListItem {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  category: string;
+  messagePreview: string;
+  status: EnquiryStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminEnquiryDetail extends AdminEnquiryListItem {
+  message: string;
+  internalNotes: string | null;
+  history: {
+    id: string;
+    status: EnquiryStatus;
+    note: string | null;
+    changedBy: string;
+    createdAt: string;
+  }[];
+  outbox: {
+    id: string;
+    notificationType: string;
+    eventReference: string;
+    recipientAddress: string | null;
+    templateId: string;
+    deliveryStatus: 'PENDING' | 'NOT_CONFIGURED' | 'SENT' | 'FAILED';
+    attemptCount: number;
+    failureMessage: string | null;
+    createdAt: string;
+    updatedAt: string;
+    deliveredAt: string | null;
+  }[];
+}

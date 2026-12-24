@@ -1,8 +1,18 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Phase 3D — Store Hardening & Operational Polish (implemented; verified on `uniquerosejay_test`; migrations `0001`–`0004` applied to `uniquerosejay`)
-**Next action:** Review Phase 3D. Before production, decide where uploaded product images are stored (persistent volume or object store; see `docs/STORE_OPERATIONS.md`). Hotels/Apartments operations and per-admin permission overrides are not started.
+**Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, uncommitted and not deployed; verified on `uniquerosejay_test`). `uniquerosejay` still has migrations `0001`–`0004` only.
+**Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`. Migrations `0005` and `0006` need approval before they are applied to `uniquerosejay`; enquiries cannot be saved there until then.
+
+## Production readiness (2026-12-23)
+
+- Public pages, policy drafts, enquiry form, production configuration and deployment guide completed. Policies are drafts that still need client and legal review.
+- Demonstration products are hidden and ordering is closed by default (`STORE_SHOW_DEMO_PRODUCTS`, `STORE_ORDERS_ENABLED`). The Store takes enquiries instead.
+- Tests on `uniquerosejay_test`: Store 26, Admin 16, Store operations 20, Enquiries 7, Hardening 33, Production 9; 111 of 111 passed. Hardening first failed once with `ECONNRESET`; the test helper blocked its own process and was corrected.
+- React error #418 fixed. Cause: a bug in the React version bundled with Next.js 15.5, triggered site-wide when page content was not ready as React started inside `<main>`. `components/layout/PageSlot.tsx` avoids it; see `docs/DEPLOYMENT.md`.
+- Cloudinary image storage added (`MEDIA_PROVIDER=cloudinary`), tested against a local stand-in only. Default stays local disk; no existing image was moved.
+- Migration checksums now ignore line endings, so a Linux checkout is not refused. `0005` and `0006` were rehearsed on the test database and still need approval for `uniquerosejay`.
+- Not checked in a browser: the open-ordering flow, the read-only `admin` account, image upload, and admin on tablet and mobile. The full browser check was not repeated after the #418 fix.
 
 ## Client-confirmed direction
 
@@ -39,7 +49,7 @@
 - Customer accounts or authentication (administrator authentication is now implemented in Phase 3B)
 - Hotels and Apartments operational administration
 - Per-administrator permission overrides (the role policy is fixed: see `docs/ADMINISTRATION.md`)
-- Production media storage decision (uploads currently go to the API server's local disk)
+- Production media storage setup (Cloudinary is supported but has no account yet; uploads go to local disk by default)
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2

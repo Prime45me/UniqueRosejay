@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import { COLLECTIONS, collectionHref } from '@/lib/store/collections';
 import type { OptionDefinition } from '@/lib/store/types';
 
 export interface CatalogueState {
@@ -78,7 +79,7 @@ interface NavGroup {
 export function CategoryNav({ groups, active }: { groups: NavGroup[]; active?: string }) {
   const activeGroup = groups.find((group) => group.slug === active || group.categories.some((category) => category.slug === active));
   const tab = (selected: boolean) =>
-    `relative whitespace-nowrap py-3 text-sm transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-px after:transition-colors ${
+    `relative whitespace-nowrap py-3 text-sm transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:transition-colors ${
       selected ? 'font-medium text-ink after:bg-ink' : 'text-ink-muted hover:text-ink after:bg-transparent hover:after:bg-hairline'
     }`;
   const sub = (selected: boolean) =>
@@ -86,12 +87,19 @@ export function CategoryNav({ groups, active }: { groups: NavGroup[]; active?: s
 
   return (
     <nav aria-label="Store categories">
-      <ul className="-mx-4 flex gap-7 overflow-x-auto border-b border-hairline px-4 sm:mx-0 sm:px-0">
+      <ul className="-mx-4 scroll-row gap-7 border-b border-hairline px-4 sm:mx-0 sm:px-0">
         <li>
           <Link href="/store" scroll={false} aria-current={!active ? 'page' : undefined} className={tab(!active)}>
             All
           </Link>
         </li>
+        {COLLECTIONS.map((collection) => (
+          <li key={collection.slug}>
+            <Link href={collectionHref(collection.slug)} aria-current={active === collection.slug ? 'page' : undefined} className={tab(active === collection.slug)}>
+              {collection.name}
+            </Link>
+          </li>
+        ))}
         {groups.map((group) => (
           <li key={group.slug}>
             <Link href={storeHref({ category: group.slug })} scroll={false} aria-current={active === group.slug ? 'page' : undefined} className={tab(activeGroup?.slug === group.slug)}>
@@ -101,7 +109,7 @@ export function CategoryNav({ groups, active }: { groups: NavGroup[]; active?: s
         ))}
       </ul>
       {activeGroup ? (
-        <ul className="-mx-4 mt-3 flex gap-1 overflow-x-auto px-4 animate-[riseIn_220ms_ease-out] sm:mx-0 sm:px-0">
+        <ul className="-mx-4 scroll-row mt-3 gap-1 px-4 animate-[riseIn_220ms_ease-out] sm:mx-0 sm:px-0">
           <li>
             <Link href={storeHref({ category: activeGroup.slug })} scroll={false} aria-current={active === activeGroup.slug ? 'page' : undefined} className={sub(active === activeGroup.slug)}>
               All {activeGroup.name}

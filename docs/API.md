@@ -2,15 +2,14 @@
 
 ## Base URL
 
-Development API base URL is configured in `.env` as:
-
-```bash
-NEXT_PUBLIC_API_URL=http://localhost:4000/api
-```
+Browsers call the API through the website at `/api/*`. The Next.js server forwards to `API_ORIGIN` (development default `http://localhost:4000`). See `docs/DEPLOYMENT.md`.
 
 ## Current endpoints
 
 - `GET /api/health` — confirms the API is running
+- `GET /api/health/ready` — confirms the database answers (`503` otherwise)
+
+While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `POST /api/store/orders` return `403 ORDERING_CLOSED` and `GET /api/store/fulfilment-methods` returns an empty list. Demonstration products are excluded from every public Store route unless `STORE_SHOW_DEMO_PRODUCTS=true`, which production refuses.
 
 ## Planned endpoints
 

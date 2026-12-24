@@ -30,7 +30,7 @@ export function Media({
   sizes,
   priority = false,
   imageClassName = '',
-  placeholderLabel = 'Photograph to be supplied',
+  placeholderLabel = 'Photograph not available',
   hoverImage,
   children
 }: MediaProps) {
@@ -77,7 +77,6 @@ export function ImagePlaceholder({ label }: { label: string }) {
     >
       <Icon name="image" className="h-6 w-6 text-accent" />
       <span className="text-xs font-medium tracking-wide text-ink">{label}</span>
-      <span className="text-caption text-ink-subtle">Placeholder</span>
     </div>
   );
 }

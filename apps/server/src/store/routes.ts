@@ -2,18 +2,21 @@ import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
 import { cookieOptions, newToken, readCookie, requireAllowedOrigin } from '../lib/security.js';
-import { addItem, CART_COOKIE, CART_COOKIE_DAYS, createCart, findCartId, removeItem, updateItem, viewCart } from './cart.js';
+import { addItem, assertOrderingEnabled, CART_COOKIE, CART_COOKIE_DAYS, createCart, findCartId, removeItem, updateItem, viewCart } from './cart.js';
 import { getProduct, listCategories, listFulfilmentMethods, listProducts } from './catalogue.js';
 import { createOrder, getOrder, orderCookieName } from './orders.js';
+import { createCustomerEnquiry } from './enquiries.js';
 import {
   addCartItemBody,
   cartItemParams,
+  createEnquiryBody,
   createOrderBody,
   orderParams,
   productListQuery,
   slugParams,
   updateCartItemBody,
   type CreateOrderBody,
+  type CreateEnquiryBody,
   type ProductListQuery
 } from './schemas.js';
 
@@ -30,6 +33,7 @@ const limiter = (windowMinutes: number, max: number) =>
 const browseLimit = limiter(15, 1500);
 const cartLimit = limiter(15, 300);
 const orderLimit = limiter(15, 10);
+const enquiryLimit = limiter(15, 5);
 
 const query = <T>(req: Request) => (req as Request & { validatedQuery: T }).validatedQuery;
 /** Route parameters are validated by `validate('params', …)` before handlers run. */
@@ -83,6 +87,16 @@ storeRouter.get(
   asyncHandler(async (_req, res) => sendData(res, await listFulfilmentMethods()))
 );
 
+storeRouter.post(
+  '/enquiries',
+  enquiryLimit,
+  requireAllowedOrigin,
+  validate('body', createEnquiryBody),
+  asyncHandler(async (req, res) => {
+    sendData(res, await createCustomerEnquiry(req.body as CreateEnquiryBody), { status: 201 });
+  })
+);
+
 // ---- Cart -----------------------------------------------------------------------------------
 
 storeRouter.get(
@@ -97,6 +111,7 @@ storeRouter.post(
   requireAllowedOrigin,
   validate('body', addCartItemBody),
   asyncHandler(async (req, res) => {
+    assertOrderingEnabled();
     const cartId = (await resolveCart(req, res, true)) as string;
     await addItem(cartId, req.body.variantId, req.body.quantity);
     sendData(res, await viewCart(cartId), { status: 201 });
@@ -137,6 +152,7 @@ storeRouter.post(
   requireAllowedOrigin,
   validate('body', createOrderBody),
   asyncHandler(async (req, res) => {
+    assertOrderingEnabled();
     const cartId = await resolveCart(req, res, false);
     const result = await createOrder(cartId, req.body as CreateOrderBody);
     res.cookie(orderCookieName(result.reference), result.accessToken, cookieOptions(90));

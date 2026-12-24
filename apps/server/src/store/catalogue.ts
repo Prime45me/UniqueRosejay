@@ -1,3 +1,4 @@
+import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
 import { MAX_LINE_QUANTITY, type ProductListQuery } from './schemas.js';
@@ -6,6 +7,12 @@ import { MAX_LINE_QUANTITY, type ProductListQuery } from './schemas.js';
  * Catalogue reads. Only published products in active categories are visible. Prices are
  * returned as decimal strings with their currency; availability is a status, not a raw count.
  */
+
+/**
+ * SQL condition on products `p`: demonstration records are not URJ inventory, so the public catalogue,
+ * bag and order requests ignore them unless STORE_SHOW_DEMO_PRODUCTS is on (never in production).
+ */
+export const PUBLIC_PRODUCT = env.STORE_SHOW_DEMO_PRODUCTS ? 'true' : 'NOT p.is_demo';
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 const LOW_STOCK_THRESHOLD = 3;
@@ -46,7 +53,7 @@ const BASE = `
       SELECT json_build_object('src', i.src, 'alt', i.alt, 'width', i.width, 'height', i.height, 'focalPoint', i.focal_point) AS image
         FROM product_images i WHERE i.product_id = p.id ORDER BY i.sort_order LIMIT 1
     ) img ON true
-   WHERE p.is_published AND p.archived_at IS NULL`;
+   WHERE p.is_published AND p.archived_at IS NULL AND ${PUBLIC_PRODUCT}`;
 
 type BaseRow = {
   id: string;
@@ -107,7 +114,7 @@ export async function listCategories() {
   const { rows } = await pool.query(`
     SELECT c.slug, c.name, c.description, c.presentation_mode, c.image_src, c.image_alt, c.sort_order,
            g.slug AS group_slug,
-           (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.is_published AND p.archived_at IS NULL) AS product_count
+           (SELECT count(*)::int FROM products p WHERE p.category_id = c.id AND p.is_published AND p.archived_at IS NULL AND ${PUBLIC_PRODUCT}) AS product_count
       FROM product_categories c
       LEFT JOIN product_categories g ON g.id = c.parent_id
      WHERE c.is_active
@@ -253,7 +260,9 @@ export async function getProduct(slug: string) {
   };
 }
 
+/** Empty while ordering is closed, which the checkout page treats as "enquire instead". */
 export async function listFulfilmentMethods() {
+  if (!env.STORE_ORDERS_ENABLED) return [];
   const { rows } = await pool.query(
     `SELECT code, label, description, requires_address AS "requiresAddress"
        FROM fulfilment_methods WHERE is_enabled ORDER BY sort_order, label`

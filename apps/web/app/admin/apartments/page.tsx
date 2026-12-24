@@ -10,11 +10,11 @@ export default function AdminApartmentsPage() {
           <div className="flex items-center gap-2.5">
             <StatusPill label="Showcase only" tone="neutral" />
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">
-              Not yet operational
+              Enquiries only
             </span>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-admin-muted">
-            The public Apartments section displays illustrative residences only. Live tenancy management, lease terms, rental availability, and enquiry submission workflows are not yet implemented.
+            The public Apartments pages are a showcase with representative photography and state that all apartments are occupied. Messages from visitors arrive in Enquiries.
           </p>
         </div>
         <Link
@@ -29,8 +29,8 @@ export default function AdminApartmentsPage() {
       <Panel kicker="Operations" title="Apartments management">
         <EmptyState
           icon="building"
-          title="Rental workflows not started"
-          description="No database tables, lease counts, or enquiry actions exist for Apartments in this phase. This workspace is reserved for future residence administration."
+          title="No tenancies to manage"
+          description="Tenancies, terms and availability are not managed here. Open Enquiries to read and follow up messages about Apartments."
         />
       </Panel>
     </div>

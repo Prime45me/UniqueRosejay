@@ -19,7 +19,7 @@ export default function StoreError({ error, reset }: { error: Error & { digest?:
       <Kicker className="mt-5">Store unavailable</Kicker>
       <h1 className="mt-3 text-4xl font-semibold text-ink">We couldn&rsquo;t load the Store</h1>
       <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-ink-muted">
-        The catalogue service didn&rsquo;t respond. Your bag is safe — please try again in a moment.
+        Something interrupted the page. Please try again in a moment.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <button type="button" onClick={reset} className={buttonClasses('primary')}>

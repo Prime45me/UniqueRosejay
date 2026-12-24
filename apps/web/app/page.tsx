@@ -1,22 +1,23 @@
 import Link from 'next/link';
-import { Swatches } from '@/components/store/ProductCard';
+import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
+import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { CollectionTiles } from '@/components/store/Lookbook';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Media } from '@/components/ui/Media';
 import { Reveal } from '@/components/ui/Reveal';
-import { displayTitle } from '@/lib/store/format';
 import { Kicker, SectionHeader } from '@/components/ui/Typography';
-import { getDemoApartments, getDemoHotels, getDemoProducts } from '@/lib/content';
+import { getStoreCategories } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
-import type { DemoProduct } from '@/lib/types';
+import type { StoreCategory } from '@/lib/types';
 
 const VERTICALS: { index: string; icon: IconName; title: string; copy: string; href: string; cta: string }[] = [
   {
     index: '01',
     icon: 'bag',
     title: 'Store',
-    copy: 'A broad, growing catalogue: clothing and dresses, bags and shoes, wigs, ice chests, refrigerators and washing machines.',
+    copy: 'Clothing for women, men and children, bags and shoes, wigs, ice chests, refrigerators and washing machines.',
     href: '/store',
     cta: 'Enter the Store'
   },
@@ -24,7 +25,7 @@ const VERTICALS: { index: string; icon: IconName; title: string; copy: string; h
     index: '02',
     icon: 'bed',
     title: 'Hotels',
-    copy: 'Illustrative hotel profiles led by property character, rooms and optional guest experiences.',
+    copy: 'Hospitality with a sense of place, from calm rooms to a table in the open air.',
     href: '/hotels',
     cta: 'Discover Hotels'
   },
@@ -32,38 +33,49 @@ const VERTICALS: { index: string; icon: IconName; title: string; copy: string; h
     index: '03',
     icon: 'building',
     title: 'Apartments',
-    copy: 'Illustrative residences explored through interiors, layouts and everyday living details.',
+    copy: 'Comfortable homes shaped around light, space and everyday living.',
     href: '/apartments',
     cta: 'Explore Apartments'
   }
 ];
 
-function FeatureCard({ product, image, href }: { product: DemoProduct; image: (typeof IMAGES)[keyof typeof IMAGES]; href: string }) {
+const STAYS = [
+  {
+    kicker: 'Hotels',
+    title: 'Evenings that arrive slowly',
+    copy: 'Warm light, quiet rooms and service that notices. Explore the hospitality URJ stands for.',
+    image: IMAGES.hotelExteriorEvening,
+    href: '/hotels',
+    cta: 'Discover Hotels'
+  },
+  {
+    kicker: 'Apartments',
+    title: 'Rooms that let the day in',
+    copy: 'Interiors with space to settle. All URJ apartments are currently occupied; general enquiries are welcome.',
+    image: IMAGES.apartmentLivingSkyline,
+    href: '/apartments',
+    cta: 'Explore Apartments'
+  }
+];
+
+function CategoryFeature({ category }: { category: StoreCategory }) {
   return (
     <Link
-      href={href}
-      className="group grid grid-cols-1 overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-all hover:-translate-y-0.5 hover:shadow-md sm:grid-cols-12"
+      href={`/store?category=${category.slug}`}
+      className="group grid grid-cols-1 overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-colors hover:border-ink-subtle sm:grid-cols-12"
     >
       <Media
-        image={image}
-        frameClassName="aspect-landscape sm:col-span-5 sm:aspect-auto sm:min-h-[16rem]"
-        sizes="(min-width: 1024px) 260px, (min-width: 640px) 40vw, 100vw"
-        imageClassName="transition-transform duration-300 group-hover:scale-[1.03]"
+        image={category.image}
+        frameClassName="aspect-landscape sm:col-span-6 sm:aspect-auto sm:min-h-[17rem]"
+        sizes="(min-width: 1024px) 300px, (min-width: 640px) 50vw, 100vw"
+        imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
       />
-      <div className="flex flex-col justify-between p-6 sm:col-span-7">
+      <div className="flex flex-col justify-between p-6 sm:col-span-6 sm:p-8">
         <div>
-          <p className="text-caption font-semibold uppercase tracking-wider text-accent">
-            {product.categorySlug === 'wigs' ? 'Wigs' : 'Bags & Shoes'} <span className="font-medium tracking-[0.14em] text-ink-subtle">· Demo</span>
-          </p>
-          <h3 className="text-pretty mt-2 font-display text-2xl font-semibold text-ink">{displayTitle(product.name)}</h3>
-          <p className="mt-2 text-xs leading-relaxed text-ink-muted">{product.shortDescription}</p>
-          {product.swatches ? (
-            <div className="mt-4">
-              <Swatches swatches={product.swatches} caption={product.sizes ? product.sizes.join(' · ') : undefined} />
-            </div>
-          ) : null}
+          <h3 className="font-display text-3xl font-semibold leading-tight text-ink">{category.name}</h3>
+          <p className="mt-3 text-sm leading-relaxed text-ink-muted">{category.description}</p>
         </div>
-        <span className="mt-4 inline-flex items-center gap-1.5 border-t border-hairline pt-3 text-xs font-semibold text-accent">
+        <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
           View category <Icon name="arrow-right" className="h-3.5 w-3.5" />
         </span>
       </div>
@@ -72,14 +84,10 @@ function FeatureCard({ product, image, href }: { product: DemoProduct; image: (t
 }
 
 export default async function HomePage() {
-  const [products, hotels, apartments] = await Promise.all([getDemoProducts(), getDemoHotels(), getDemoApartments()]);
-
-  const dress = products.find((p) => p.categorySlug === 'dresses-clothing');
-  const wig = products.find((p) => p.categorySlug === 'wigs');
-  const bag = products.find((p) => p.categorySlug === 'bags-shoes');
-  const appliances = products.filter((p) => p.presentationMode === 'appliance');
-  const hotel = hotels[0];
-  const apartment = apartments[0];
+  const categories = await getStoreCategories();
+  const fashion = categories.filter((category) => category.group === 'fashion-beauty');
+  const appliances = categories.filter((category) => category.group === 'home-appliances');
+  const [clothing, ...accessories] = fashion;
 
   return (
     <>
@@ -93,8 +101,8 @@ export default async function HomePage() {
                 Shop. Hotels. Apartments.
               </h1>
               <p className="mt-5 max-w-md text-base leading-relaxed text-ink-muted">
-                One website for URJ&rsquo;s three business areas: a broad Store, hotel listings and apartment residences,
-                brought together under centralised administration.
+                What you wear, where you stay and how you live. URJ brings fashion, home essentials, hospitality and homes together in one
+                place.
               </p>
             </div>
             <div className="mt-8 space-y-5 border-t border-hairline pt-8">
@@ -103,12 +111,9 @@ export default async function HomePage() {
                   Explore the Store
                 </ButtonLink>
                 <ButtonLink href="/hotels" variant="secondary">
-                  Discover Stays
+                  Discover Hotels
                 </ButtonLink>
               </div>
-              <p className="text-xs text-ink-subtle">
-                Each business area has its own visual language, within one shared URJ identity.
-              </p>
             </div>
           </div>
 
@@ -118,8 +123,7 @@ export default async function HomePage() {
               frameClassName="h-72 rounded-sm border border-hairline sm:h-96 lg:h-full lg:min-h-[440px]"
               sizes="(min-width: 1280px) 760px, (min-width: 1024px) 58vw, 100vw"
               priority
-            >
-            </Media>
+            />
           </div>
         </div>
       </Container>
@@ -150,45 +154,47 @@ export default async function HomePage() {
         </Container>
       </section>
 
+      {/* Store sections */}
+      <Container as="section" className="pt-16 lg:pt-20">
+        <SectionHeader kicker="The Store" title="Shop by section" action={<ArrowLink href="/store">Enter the Store</ArrowLink>} />
+        <div className="mt-8">
+          <CollectionTiles />
+        </div>
+      </Container>
+
       {/* 3 · Chapter 01 — Fashion & Beauty */}
       <Container as="section" className="py-16 lg:py-20">
         <SectionHeader
-          kicker="Chapter 01 · Fashion & Beauty"
-          title="Silhouettes, Leather Goods & Beauty"
-          action={<ArrowLink href="/store?category=dresses-clothing">Shop Fashion &amp; Beauty</ArrowLink>}
+          kicker="Fashion & Beauty"
+          title="Dressed for the day, ready for the evening"
+          action={<ArrowLink href="/store?category=fashion-beauty">View Fashion &amp; Beauty</ArrowLink>}
         />
 
         <Reveal as="div" className="mt-8 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8">
-          {dress ? (
-            <Link
-              href="/store?category=dresses-clothing"
-              className="group relative overflow-hidden rounded-sm border border-hairline lg:col-span-6"
+          <Link
+            href={`/store?category=${clothing.slug}`}
+            className="group relative overflow-hidden rounded-sm border border-hairline lg:col-span-6"
+          >
+            <Media
+              image={IMAGES.editorialFashionLookbook}
+              frameClassName="h-full min-h-[460px] lg:min-h-[600px]"
+              sizes="(min-width: 1024px) 600px, 100vw"
+              imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
             >
-              <Media
-                image={IMAGES.editorialFashionLookbook}
-                frameClassName="h-full min-h-[460px] lg:min-h-[600px]"
-                sizes="(min-width: 1024px) 600px, 100vw"
-                imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
-              >
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-6 pt-24 text-canvas sm:p-8 sm:pt-28">
-                  <Kicker tone="light">{dress.editorialNote}</Kicker>
-                  <h3 className="mt-1.5 font-display text-2xl font-semibold leading-tight sm:text-3xl">{dress.name}</h3>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                    <span className="text-xs text-white/85">
-                      Sizes {dress.sizes?.join(' / ')} · <span className="text-accent-light">Demonstration item</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-light group-hover:underline">
-                      Clothing &amp; Dresses <Icon name="arrow-right" className="h-3.5 w-3.5" />
-                    </span>
-                  </div>
-                </div>
-              </Media>
-            </Link>
-          ) : null}
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-6 pt-24 text-canvas sm:p-8 sm:pt-28">
+                <h3 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{clothing.name}</h3>
+                <p className="mt-2 max-w-sm text-sm leading-relaxed text-white/85">{clothing.description}</p>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-accent-light">
+                  View category <Icon name="arrow-right" className="h-3.5 w-3.5" />
+                </span>
+              </div>
+            </Media>
+          </Link>
 
           <div className="grid grid-cols-1 gap-6 lg:col-span-6 lg:gap-8">
-            {wig ? <FeatureCard product={wig} image={IMAGES.storeWig} href="/store?category=wigs" /> : null}
-            {bag ? <FeatureCard product={bag} image={IMAGES.storeBagAndMules} href="/store?category=bags-shoes" /> : null}
+            {accessories.map((category) => (
+              <CategoryFeature key={category.slug} category={category} />
+            ))}
           </div>
         </Reveal>
       </Container>
@@ -198,14 +204,13 @@ export default async function HomePage() {
         <Container>
           <div className="grid grid-cols-1 items-center gap-8 border-b border-hairline pb-10 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <Kicker>Chapter 02 · Home &amp; Cooling Appliances</Kicker>
-              <h2 className="mt-2 text-3xl font-semibold text-ink sm:text-4xl">Refrigerators, Washers &amp; Ice Chests</h2>
+              <Kicker>Home &amp; Cooling Appliances</Kicker>
+              <h2 className="mt-2 text-3xl font-semibold text-ink sm:text-4xl">The hard-working side of home</h2>
               <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-                Appliances are presented with engineering clarity: capacity, dimensions and key specifications up
-                front, in a calm showroom setting.
+                Refrigerators, washing machines and ice chests: the pieces a household leans on every day, chosen with care.
               </p>
-              <ButtonLink href="/store?category=refrigerators" arrow className="mt-6">
-                Browse the Showroom
+              <ButtonLink href="/store?category=home-appliances" arrow className="mt-6">
+                View appliances
               </ButtonLink>
             </div>
             <Media
@@ -216,33 +221,25 @@ export default async function HomePage() {
           </div>
 
           <Reveal as="ul" className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {appliances.map((item) => (
-              <li key={item.slug}>
+            {appliances.map((category) => (
+              <li key={category.slug}>
                 <Link
-                  href={`/store?category=${item.categorySlug}`}
-                  className="group flex h-full flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-all hover:-translate-y-0.5 hover:shadow-md"
+                  href={`/store?category=${category.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-colors hover:border-ink-subtle"
                 >
                   <Media
-                    image={item.images[0]}
+                    image={category.image}
                     frameClassName="aspect-landscape border-b border-hairline"
                     sizes="(min-width: 768px) 33vw, 100vw"
-                    imageClassName="transition-transform duration-300 group-hover:scale-[1.02]"
+                    imageClassName="transition-transform duration-500 group-hover:scale-[1.02]"
                   />
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex flex-1 flex-col justify-between p-6">
                     <div>
-                      <div className="flex items-center justify-between font-mono text-caption text-ink-subtle">
-                        <span className="uppercase tracking-wider">Demo</span>
-                        <span>{item.reference}</span>
-                      </div>
-                      <h3 className="mt-2 text-base font-semibold text-ink">{item.name}</h3>
-                      {item.highlightSpec ? (
-                        <p className="mt-2 rounded-sm border border-hairline bg-canvas px-2.5 py-1.5 font-mono text-caption text-ink">
-                          {item.highlightSpec}
-                        </p>
-                      ) : null}
+                      <h3 className="font-display text-2xl font-semibold text-ink">{category.name}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">{category.description}</p>
                     </div>
-                    <span className="mt-4 inline-flex items-center gap-1.5 border-t border-hairline pt-3 text-xs font-semibold text-accent">
-                      View specifications <Icon name="arrow-right" className="h-3.5 w-3.5" />
+                    <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+                      View category <Icon name="arrow-right" className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </Link>
@@ -252,58 +249,39 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* 5 · Chapter 03 — Hotels & Apartments diptych */}
+      {/* 5 · Hotels & Apartments */}
       <Container as="section" className="py-16 lg:py-20">
-        <div className="max-w-2xl pb-10">
-          <Kicker>Chapter 03 · Hotels &amp; Apartments</Kicker>
-          <h2 className="mt-2 text-3xl font-semibold text-ink sm:text-4xl">Evening Hotels &amp; Sunlit Residences</h2>
+        <div className="max-w-2xl pb-8">
+          <Kicker>Hotels &amp; Apartments</Kicker>
+          <h2 className="mt-2 text-3xl font-semibold text-ink sm:text-4xl">Somewhere to stay, somewhere to live</h2>
         </div>
 
         <Reveal as="div" className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          {hotel ? (
-            <article className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
-              <Media image={hotel.images[0]} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw">
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-5 pt-20 text-canvas">
-                  <Kicker tone="light">Hotels · Illustrative profile</Kicker>
-                  <h3 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{hotel.name}</h3>
-                </div>
-              </Media>
-              <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
+          {STAYS.map((stay) => (
+            <article key={stay.href} className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
+              <Media image={stay.image} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw" />
+              <div className="flex flex-1 flex-col items-start justify-between p-6 sm:p-8">
                 <div>
-                  <p className="text-sm leading-relaxed text-ink-muted">{hotel.summary}</p>
+                  <Kicker>{stay.kicker}</Kicker>
+                  <h3 className="mt-2 font-display text-3xl font-semibold leading-tight text-ink">{stay.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-muted">{stay.copy}</p>
                 </div>
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
-                  <span className="text-xs text-ink-muted">Sample property · not verified</span>
-                  <ButtonLink href={`/hotels/${hotel.slug}`} arrow className="min-h-[40px] px-4">
-                    Explore the profile
-                  </ButtonLink>
-                </div>
+                <ButtonLink href={stay.href} variant="outline" arrow className="mt-6">
+                  {stay.cta}
+                </ButtonLink>
               </div>
             </article>
-          ) : null}
-
-          {apartment ? (
-            <article className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
-              <Media image={apartment.images[0]} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw">
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-5 pt-20 text-canvas">
-                  <Kicker tone="light">Apartments · Illustrative profile</Kicker>
-                  <h3 className="mt-1 font-display text-2xl font-semibold sm:text-3xl">{apartment.name}</h3>
-                </div>
-              </Media>
-              <div className="flex flex-1 flex-col justify-between p-6 sm:p-8">
-                <div>
-                  <p className="text-sm leading-relaxed text-ink-muted">{apartment.summary}</p>
-                </div>
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-hairline pt-5">
-                  <span className="text-xs text-ink-muted">Sample residence · not verified</span>
-                  <ButtonLink href={`/apartments/${apartment.slug}`} variant="outline" arrow className="min-h-[40px] px-4">
-                    Explore the residence
-                  </ButtonLink>
-                </div>
-              </div>
-            </article>
-          ) : null}
+          ))}
         </Reveal>
+        <div className="mt-4">
+          <RepresentativeNote />
+        </div>
+
+        <div className="mt-16">
+          <EnquiryBand kicker="Contact" title="One team for every question" href="/contact" cta="Contact URJ">
+            Whether it is a product, a stay or a home, tell us what you need and we will point you in the right direction.
+          </EnquiryBand>
+        </div>
       </Container>
     </>
   );

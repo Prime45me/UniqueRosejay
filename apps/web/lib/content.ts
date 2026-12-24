@@ -1,77 +1,49 @@
-import { DEMO_PRODUCTS, STORE_CATEGORIES, STORE_GROUPS } from '@/lib/demo/store';
-import { ARRANGEMENTS, DEMO_APARTMENTS, DEMO_HOTELS } from '@/lib/demo/stays';
-import type { ApartmentArrangement, StoreCategory } from '@/lib/types';
+import { APARTMENT_SHOWCASES, HOTEL_SHOWCASES } from '@/lib/demo/stays';
+import { STORE_CATEGORIES, STORE_GROUPS } from '@/lib/demo/store';
+import type { CategoryGroup } from '@/lib/store/types';
 
 /**
- * Content access layer.
- *
- * Pages read content only through these functions. In Phase 2 they return demonstration data;
- * a later phase can swap each body for a call to the Express API without changing the pages.
- * Import this module from Server Components only, so demonstration arrays are not shipped in
- * client bundles.
+ * Content access layer for the content-led pages. Pages read content only through these functions, so
+ * a body can later be swapped for an API call. Import from Server Components only.
  */
-
-export async function getStoreGroups() {
-  return STORE_GROUPS;
-}
 
 export async function getStoreCategories() {
   return STORE_CATEGORIES;
 }
 
-export async function findStoreCategory(slug: string | undefined): Promise<StoreCategory | undefined> {
-  if (!slug) return undefined;
-  return STORE_CATEGORIES.find((category) => category.slug === slug);
-}
-
-export async function getDemoProducts(categorySlug?: string) {
-  return categorySlug ? DEMO_PRODUCTS.filter((product) => product.categorySlug === categorySlug) : DEMO_PRODUCTS;
-}
-
-export async function getDemoHotels() {
-  return DEMO_HOTELS;
-}
-
-export async function getApartmentArrangements() {
-  return ARRANGEMENTS;
-}
-
-export function isApartmentArrangement(value: string | undefined): value is ApartmentArrangement {
-  return ARRANGEMENTS.some((arrangement) => arrangement.id === value);
-}
-
-export async function getDemoApartments(arrangement?: ApartmentArrangement, query?: string) {
-  const normalizedQuery = query?.trim().toLowerCase();
-  return DEMO_APARTMENTS.filter((apartment) => {
-    if (arrangement && apartment.arrangement !== arrangement) return false;
-    if (!normalizedQuery) return true;
-
-    const searchable = [
-      apartment.name,
-      apartment.locationLabel,
-      apartment.locationDescription,
-      apartment.furnishing,
-      apartment.summary,
-      apartment.propertyCharacter,
-      apartment.layoutDescription,
-      apartment.arrangement,
-      apartment.arrangementDescription,
-      apartment.bedrooms,
-      apartment.bathrooms,
-      apartment.areaSqm,
-      apartment.utilitiesIncluded ? 'utilities included' : 'utilities separate',
-      apartment.images.map((image) => image.alt).join(' '),
-      apartment.amenities?.join(' '),
-      apartment.spaces?.map((space) => `${space.name} ${space.description} ${space.image.alt}`).join(' '),
-      apartment.facilities?.map((facility) => `${facility.name} ${facility.description}`).join(' '),
-      apartment.services?.map((service) => `${service.name} ${service.description}`).join(' '),
-      apartment.policyNotes?.map((policy) => `${policy.label} ${policy.value}`).join(' ')
-    ].join(' ').toLowerCase();
-
-    return searchable.includes(normalizedQuery);
+/** The category directory in the Store API's shape, used when the catalogue has no categories yet. */
+export function categoryDirectory(): CategoryGroup[] {
+  return STORE_GROUPS.map((group) => {
+    const categories = STORE_CATEGORIES.filter((category) => category.group === group.id);
+    return {
+      slug: group.id,
+      name: group.name,
+      description: group.description,
+      presentationMode: categories[0].presentationMode,
+      categories: categories.map((category) => ({
+        slug: category.slug,
+        name: category.name,
+        description: category.description,
+        presentationMode: category.presentationMode,
+        image: { src: category.image.src, alt: category.image.alt },
+        productCount: 0
+      }))
+    };
   });
 }
 
-export async function getDemoApartment(slug: string) {
-  return DEMO_APARTMENTS.find((apartment) => apartment.slug === slug);
+export async function getHotels() {
+  return HOTEL_SHOWCASES;
+}
+
+export async function getHotel(slug: string) {
+  return HOTEL_SHOWCASES.find((hotel) => hotel.slug === slug);
+}
+
+export async function getApartments() {
+  return APARTMENT_SHOWCASES;
+}
+
+export async function getApartment(slug: string) {
+  return APARTMENT_SHOWCASES.find((apartment) => apartment.slug === slug);
 }

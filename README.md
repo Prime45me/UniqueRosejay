@@ -1,6 +1,6 @@
 # Unique RoseJay Enterprises (URJ)
 
-This repository is the foundation for URJ's integrated website, with separate Store, Hotels and Apartments sections and centralized administration. The Store catalog is intended to extend beyond fashion, with future product categories supported.
+URJ's website: a Store, Hotels and Apartments showcases, customer enquiries, and a protected administration workspace.
 
 ## Stack
 
@@ -16,14 +16,16 @@ This repository is the foundation for URJ's integrated website, with separate St
 3. Run `npm run dev`.
 4. Open the frontend at `http://localhost:3000`; check the API at `http://localhost:4000/api/health`.
 
-Do not use the example secret values in production. No database migration or production credential setup is included yet.
+To design against the demonstration catalogue locally, set `STORE_SHOW_DEMO_PRODUCTS=true` and `STORE_ORDERS_ENABLED=true` in `.env`. Both are off by default, so the Store shows categories and enquiry links only.
+
+For production, follow [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md). Outstanding client decisions are in [docs/CLIENT_REQUIREMENTS.md](./docs/CLIENT_REQUIREMENTS.md).
 
 ## Workspaces
 
-- `apps/web`: Next.js website shell and homepage
-- `apps/server`: Express API foundation and PostgreSQL connection
+- `apps/web`: Next.js public website and administration workspace
+- `apps/server`: Express API, migrations and integration suites
 - `docs/`: project overview, architecture, API, database, assumptions, decisions and progress
 
 ## Status
 
-See [STATUS.md](./STATUS.md) and [docs/PROGRESS.md](./docs/PROGRESS.md). Business modules are not implemented yet; reservation, checkout and payment flows must not be represented as operational.
+See [STATUS.md](./STATUS.md). Reservations and online payment do not exist and must not be represented as operational. Online ordering is implemented as order requests but is closed by default.

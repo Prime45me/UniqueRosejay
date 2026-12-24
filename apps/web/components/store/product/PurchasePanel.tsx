@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { CartRequestError, useCart } from '@/components/store/cart/CartProvider';
 import { StockLabel } from '@/components/store/StockLabel';
+import { ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney } from '@/lib/store/format';
 import type { OptionDefinition, ProductVariant } from '@/lib/store/types';
@@ -16,12 +17,17 @@ export function PurchasePanel({
   options,
   variants,
   productName,
-  isDemo
+  productSlug,
+  isDemo,
+  orderingEnabled
 }: {
   options: OptionDefinition[];
   variants: ProductVariant[];
   productName: string;
+  productSlug: string;
   isDemo: boolean;
+  /** False while online ordering is closed: the panel then offers an enquiry instead of the bag. */
+  orderingEnabled: boolean;
 }) {
   const { addItem, open } = useCart();
   const initial = variants.find((variant) => variant.stockStatus !== 'out_of_stock') ?? variants[0];
@@ -39,7 +45,9 @@ export function PurchasePanel({
     const matches = variants.filter(
       (candidate) =>
         candidate.optionValues[key] === value &&
-        options.every((option) => option.key === key || !selected[option.key] || candidate.optionValues[option.key] === selected[option.key])
+        options.every(
+          (option) => option.key === key || !selected[option.key] || candidate.optionValues[option.key] === selected[option.key]
+        )
     );
     if (matches.length === 0) return 'none';
     return matches.some((candidate) => candidate.stockStatus !== 'out_of_stock') ? 'available' : 'sold_out';
@@ -62,7 +70,10 @@ export function PurchasePanel({
       setState({ kind: 'added', message: `${productName} added to your bag.` });
       open();
     } catch (error) {
-      setState({ kind: 'error', message: error instanceof CartRequestError ? error.message : 'Could not add to your bag. Please try again.' });
+      setState({
+        kind: 'error',
+        message: error instanceof CartRequestError ? error.message : 'Could not add to your bag. Please try again.'
+      });
     }
   };
 
@@ -74,7 +85,8 @@ export function PurchasePanel({
             {variant ? formatMoney(variant.price) : '—'}
           </p>
           <p className={`mt-1 text-caption ${isDemo ? 'text-status-pending' : 'text-ink-subtle'}`}>
-            {isDemo ? 'Demonstration price · ' : ''}Delivery, collection and taxes confirmed after review
+            {isDemo ? 'Demonstration product, not for sale · ' : ''}
+            {orderingEnabled ? 'Delivery, collection and taxes confirmed after review' : 'Price and availability confirmed on enquiry'}
           </p>
         </div>
         {variant ? <StockLabel status={variant.stockStatus} /> : null}
@@ -102,7 +114,11 @@ export function PurchasePanel({
                   } ${status === 'sold_out' ? 'line-through decoration-ink-subtle' : ''}`}
                 >
                   {option.display === 'swatch' && value.hex ? (
-                    <span className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20" style={{ backgroundColor: value.hex }} aria-hidden />
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/20"
+                      style={{ backgroundColor: value.hex }}
+                      aria-hidden
+                    />
                   ) : null}
                   {value.value}
                   {status === 'sold_out' ? <span className="sr-only"> (sold out)</span> : null}
@@ -113,40 +129,51 @@ export function PurchasePanel({
         </fieldset>
       ))}
 
-      <div className="mt-7 flex items-stretch gap-3 border-t border-hairline pt-6">
-        <div className="inline-flex items-center rounded-sm border border-hairline bg-canvas" role="group" aria-label="Quantity">
+      {!orderingEnabled ? (
+        <div className="mt-7 border-t border-hairline pt-6">
+          <ButtonLink href={`/contact?product=${productSlug}`} arrow className="w-full">
+            Enquire about this product
+          </ButtonLink>
+          <p className="mt-3 text-xs leading-relaxed text-ink-muted">
+            This product is sold by enquiry. Tell us which option you would like and we will reply with details.
+          </p>
+        </div>
+      ) : (
+        <div className="mt-7 flex items-stretch gap-3 border-t border-hairline pt-6">
+          <div className="inline-flex items-center rounded-sm border border-hairline bg-canvas" role="group" aria-label="Quantity">
+            <button
+              type="button"
+              aria-label="Decrease quantity"
+              disabled={quantity <= 1}
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              className="inline-flex h-11 w-10 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
+            >
+              <Icon name="minus" className="h-3.5 w-3.5" />
+            </button>
+            <span className="w-9 text-center font-mono text-sm tabular-nums text-ink" aria-live="polite">
+              {quantity}
+            </span>
+            <button
+              type="button"
+              aria-label="Increase quantity"
+              disabled={!purchasable || quantity >= maxQuantity}
+              onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
+              className="inline-flex h-11 w-10 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
+            >
+              <Icon name="plus" className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <button
             type="button"
-            aria-label="Decrease quantity"
-            disabled={quantity <= 1}
-            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-            className="inline-flex h-11 w-10 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
+            onClick={add}
+            disabled={!purchasable || state.kind === 'busy'}
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-sm bg-ink px-5 text-xs font-semibold tracking-wide text-canvas transition-colors hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Icon name="minus" className="h-3.5 w-3.5" />
-          </button>
-          <span className="w-9 text-center font-mono text-sm tabular-nums text-ink" aria-live="polite">
-            {quantity}
-          </span>
-          <button
-            type="button"
-            aria-label="Increase quantity"
-            disabled={!purchasable || quantity >= maxQuantity}
-            onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
-            className="inline-flex h-11 w-10 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
-          >
-            <Icon name="plus" className="h-3.5 w-3.5" />
+            <Icon name="bag" className="h-4 w-4" />
+            {state.kind === 'busy' ? 'Adding…' : !variant ? 'Select options' : purchasable ? 'Add to bag' : 'Out of stock'}
           </button>
         </div>
-        <button
-          type="button"
-          onClick={add}
-          disabled={!purchasable || state.kind === 'busy'}
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-sm bg-ink px-5 text-xs font-semibold tracking-wide text-canvas transition-colors hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Icon name="bag" className="h-4 w-4" />
-          {state.kind === 'busy' ? 'Adding…' : !variant ? 'Select options' : purchasable ? 'Add to bag' : 'Out of stock'}
-        </button>
-      </div>
+      )}
 
       {variant && variant.stockStatus === 'low_stock' ? (
         <p className="mt-3 text-xs text-status-pending">Only a few left in this option.</p>

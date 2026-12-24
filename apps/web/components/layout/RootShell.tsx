@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { CartProvider } from '@/components/store/cart/CartProvider';
+import { PageSlot } from '@/components/layout/PageSlot';
 import { CartDrawer } from '@/components/store/cart/CartDrawer';
 
 /*
@@ -29,7 +30,7 @@ export function RootShell({
     <CartProvider>
       {header}
       <main id="main" className="flex-1">
-        {children}
+        <PageSlot>{children}</PageSlot>
       </main>
       {footer}
       <CartDrawer />

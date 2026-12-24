@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken, newToken, safeEqualHex } from '../lib/security.js';
-import { money } from './catalogue.js';
+import { money, PUBLIC_PRODUCT } from './catalogue.js';
 import type { CreateOrderBody } from './schemas.js';
 
 /*
@@ -69,7 +69,7 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
       name: string;
     }>(
       `SELECT ci.variant_id, ci.quantity, v.stock_quantity, p.currency, p.is_demo, p.name,
-              (v.is_active AND p.is_published AND p.archived_at IS NULL AND c.is_active) AS purchasable
+              (v.is_active AND p.is_published AND p.archived_at IS NULL AND c.is_active AND ${PUBLIC_PRODUCT}) AS purchasable
          FROM cart_items ci
          JOIN product_variants v ON v.id = ci.variant_id
          JOIN products p ON p.id = v.product_id

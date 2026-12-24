@@ -65,7 +65,9 @@ Tables: `product_categories` (tree; groups are parents), `products` (`specificat
 
 Money is `NUMERIC(19,4)` with `char(3)` currency. Every table has `updated_at` triggers where relevant. Deletes of ordered products or variants are restricted.
 
-Demo data: `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; USD used only as a demonstration currency). Never run by `db:migrate`.
+Store categories only (safe for production, adds missing rows): `npm run db:seed:categories -w apps/server`.
+
+Demo data (refused when `NODE_ENV=production`): `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; USD used only as a demonstration currency). Never run by `db:migrate`.
 
 ## Migration 0002_admin (applied to `uniquerosejay` and `uniquerosejay_test`)
 
@@ -85,7 +87,7 @@ See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 
 ## Current migration status (verified 2026-12-20)
 
-The main database `uniquerosejay` remains at migrations `0001`–`0004`. The test database `uniquerosejay_test` additionally has `0005_order_fulfilment.sql` applied for Phase 3E.5.
+The main database `uniquerosejay` remains at migrations `0001`–`0004`. The test database `uniquerosejay_test` additionally has `0005_order_fulfilment.sql` and `0006_customer_enquiries.sql` applied for isolated Phase 3E.5/3E.6 testing.
 
 | Migration | `uniquerosejay` | `uniquerosejay_test` |
 |---|---|---|
@@ -94,6 +96,7 @@ The main database `uniquerosejay` remains at migrations `0001`–`0004`. The tes
 | `0003_store_ops.sql` | applied 2026-12-19 | applied |
 | `0004_store_hardening.sql` | applied 2026-12-20 (Phase 3D) | applied |
 | `0005_order_fulfilment.sql` | not applied | applied on test database for Phase 3E.5 |
+| `0006_customer_enquiries.sql` | not applied | applied on test database for Phase 3E.6 |
 
 Before `0004` was applied to `uniquerosejay`, a custom-format `pg_dump` backup was taken outside the repository and Desktop (`C:\Users\user\urj-db-backups\uniquerosejay-pre-0004-*.dump`) and verified with `pg_restore --list` (data for all 15 tables). Row counts were identical before and after the migration (9 products, 47 variants, total stock 199, 12 images, 0 orders, 1 administrator).
 
@@ -120,3 +123,12 @@ Additive fulfilment-preparation schema only. It was applied to `uniquerosejay_te
 - `order_fulfilment_history`: append-only internal note and handover activity, with actor attribution.
 - A partial unique index prevents more than one handover activity row per order.
 - Existing orders default to `handover_status = 'NOT_RECORDED'`; no lifecycle status or stock behaviour changes.
+
+## Migration 0006_customer_enquiries (Phase 3E.6)
+
+Additive customer-contact schema only. It was applied to `uniquerosejay_test` for validation and was not applied to `uniquerosejay`.
+- `customer_enquiries`: persistent public submissions, status and internal administrative notes.
+- `customer_enquiry_status_history`: append-only status and actor attribution.
+- `notification_outbox`: provider-independent event log with `PENDING`, `NOT_CONFIGURED`, `SENT` and `FAILED` states.
+- Indexes support status/date, email and event lookups.
+- Existing orders, products, inventory and fulfilment records are unchanged.

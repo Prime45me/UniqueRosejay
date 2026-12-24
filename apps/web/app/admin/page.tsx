@@ -210,7 +210,7 @@ export default function AdminOverviewPage() {
             <EmptyState
               icon="bag"
               title="No order requests yet"
-              description="Order requests submitted through the Store checkout will appear here. Payment processing is not enabled in this phase."
+              description="Order requests submitted through the Store checkout will appear here. No payment is taken online."
             />
           ) : (
             <div className="overflow-x-auto">

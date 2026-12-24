@@ -100,7 +100,7 @@ export default function AdminLoginPage() {
           <dl className="mt-10 grid grid-cols-3 gap-5 border-t border-admin-obsidian-line pt-7">
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-beige/45">Store</dt>
-              <dd className="mt-1 text-xs font-medium text-admin-beige">Demo catalogue</dd>
+              <dd className="mt-1 text-xs font-medium text-admin-beige">Catalogue and orders</dd>
             </div>
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-beige/45">Hotels</dt>
@@ -165,7 +165,7 @@ export default function AdminLoginPage() {
                     setEmail(e.target.value);
                     if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
                   }}
-                  placeholder="name@uniquerosejay.com"
+                  placeholder="name@example.com"
                   aria-invalid={Boolean(fieldErrors.email)}
                   className={`mt-1.5 block w-full rounded-sm border bg-white px-3.5 py-2.5 text-sm text-admin-obsidian placeholder:text-admin-subtle/70 focus:outline-none focus:ring-2 ${
                     fieldErrors.email

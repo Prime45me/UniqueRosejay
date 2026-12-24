@@ -10,11 +10,11 @@ export default function AdminHotelsPage() {
           <div className="flex items-center gap-2.5">
             <StatusPill label="Showcase only" tone="neutral" />
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-muted">
-              Not yet operational
+              Enquiries only
             </span>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-admin-muted">
-            The public Hotels showcase presents illustrative property profiles only. Hotel inventory, room rates, availability calendars, and reservation workflows have not been built yet.
+            The public Hotels pages are a showcase with representative photography. Reservations are not taken online; messages from visitors arrive in Enquiries.
           </p>
         </div>
         <Link
@@ -29,8 +29,8 @@ export default function AdminHotelsPage() {
       <Panel kicker="Operations" title="Hotels management">
         <EmptyState
           icon="bed"
-          title="Reservation workflows not started"
-          description="No database tables, occupancy metrics, or booking actions exist for Hotels in this phase. This section is intentionally reserved so Hotels operations integrate directly into URJ Admin once approved."
+          title="No reservations to manage"
+          description="Room inventory, rates and bookings are not managed here. Open Enquiries to read and follow up messages about Hotels."
         />
       </Panel>
     </div>

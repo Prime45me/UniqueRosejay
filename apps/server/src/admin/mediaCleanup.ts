@@ -9,7 +9,7 @@
  * grace period are skipped so an upload in flight — file written, row not yet committed — is never
  * removed. Leftover temporary files (.tmp-*) older than the grace period are removed as well.
  */
-import { unlink } from 'node:fs/promises';
+import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { MEDIA_URL_PREFIX, PRODUCT_MEDIA_DIR, listStoredProductImages } from './media.js';
 
@@ -27,13 +27,14 @@ async function main() {
   const missing = [...referenced].filter((name) => !files.some((f) => f.name === name));
 
   console.log(`Media directory: ${PRODUCT_MEDIA_DIR}`);
+  if (env.cloudinary) console.log(`Cloudinary folder: ${env.cloudinary.folder}`);
   console.log(`Stored files: ${files.length}. Referenced by products: ${referenced.size}.`);
   console.log(`Orphans older than 1 hour: ${orphans.length}. Unreferenced but recent (skipped): ${recent.length}.`);
   if (missing.length) console.log(`WARNING: ${missing.length} product image row(s) reference a missing file: ${missing.join(', ')}`);
 
   for (const orphan of orphans) {
     if (apply) {
-      await unlink(orphan.path);
+      await orphan.remove();
       console.log(`deleted ${orphan.name}`);
     } else {
       console.log(`would delete ${orphan.name}`);

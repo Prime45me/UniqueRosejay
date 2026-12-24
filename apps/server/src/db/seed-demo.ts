@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { env } from '../config/env.js';
+import { CATEGORIES, GROUPS } from './categories.js';
 
 /*
  * DEMONSTRATION catalogue seed — never run by db:migrate and never for production inventory.
@@ -10,6 +11,11 @@ import { env } from '../config/env.js';
  * flagged is_demo = true and the storefront labels it as demonstration content. Prices are
  * illustrative and use USD purely as a demonstration currency; no currency policy is implied.
  */
+
+if (env.NODE_ENV === 'production') {
+  console.error('Refusing to run: demonstration products must not be seeded into a production database.');
+  process.exit(1);
+}
 
 const IMG = '/images/urj';
 const DEMO_CURRENCY = 'USD';
@@ -48,30 +54,6 @@ interface SeedProduct {
   priceOverride?: (values: Record<string, string>) => string | null;
   images: SeedImage[];
 }
-
-const GROUPS = [
-  {
-    slug: 'fashion-beauty',
-    name: 'Fashion & Beauty',
-    description: 'Wardrobe, leather goods and beauty, presented lookbook-style.',
-    mode: 'fashion'
-  },
-  {
-    slug: 'home-appliances',
-    name: 'Home & Cooling Appliances',
-    description: 'Refrigeration, laundry and cooling, presented showroom-style with specifications up front.',
-    mode: 'appliance'
-  }
-] as const;
-
-const CATEGORIES = [
-  { slug: 'dresses-clothing', parent: 'fashion-beauty', name: 'Clothing & Dresses', mode: 'fashion', description: 'Daywear, evening silhouettes and wardrobe essentials.', image: `${IMG}/store-dress.jpg`, alt: 'Ivory and olive draped midi dress on a dress form in a white studio' },
-  { slug: 'bags-shoes', parent: 'fashion-beauty', name: 'Bags & Shoes', mode: 'fashion', description: 'Handbags, totes and footwear.', image: `${IMG}/store-bag-and-mules.jpg`, alt: 'Tan leather top-handle bag beside matching block-heel mules' },
-  { slug: 'wigs', parent: 'fashion-beauty', name: 'Wigs', mode: 'beauty', description: 'Lace-front and styled wig units.', image: `${IMG}/store-wig.jpg`, alt: 'Long dark-brown body-wave wig on a mannequin head' },
-  { slug: 'ice-chests', parent: 'home-appliances', name: 'Ice Chests', mode: 'appliance', description: 'Insulated coolers for travel, catering and outdoor use.', image: `${IMG}/store-ice-chest.jpg`, alt: 'Sand-coloured hard-shell ice chest with steel latches' },
-  { slug: 'refrigerators', parent: 'home-appliances', name: 'Refrigerators', mode: 'appliance', description: 'Domestic and multi-zone refrigeration.', image: `${IMG}/store-refrigerator.jpg`, alt: 'Stainless-steel French-door refrigerator against a stone wall' },
-  { slug: 'washing-machines', parent: 'home-appliances', name: 'Washing Machines', mode: 'appliance', description: 'Front-loading laundry machines for homes and residences.', image: `${IMG}/store-washing-machine.jpg`, alt: 'Graphite front-loading washing machine in a studio' }
-] as const;
 
 const I = {
   lookbook: { src: `${IMG}/editorial-fashion-lookbook.jpg`, alt: 'Model in a draped ivory and olive midi dress holding a tan leather bag beneath a stone arcade', width: 896, height: 1200 },

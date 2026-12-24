@@ -10,7 +10,7 @@
  * Refuses to run against non-*_test or protected databases. Uses its own temporary media directory.
  */
 import assert from 'node:assert/strict';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import pg from 'pg';
+import { FAKE_CLOUD, startFakeCloudinary } from './fakeCloudinary.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
@@ -50,10 +51,22 @@ const mediaDir = mkdtempSync(join(tmpdir(), 'urj-media-'));
 const brokenMediaPath = join(mediaDir, 'not-a-directory');
 writeFileSync(brokenMediaPath, 'this file blocks directory creation');
 
-const baseEnv: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: TEST_DB, NODE_ENV: 'test', CORS_ORIGINS: ORIGIN, MEDIA_STORAGE_DIR: mediaDir };
+const baseEnv: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: TEST_DB, NODE_ENV: 'test', CORS_ORIGINS: ORIGIN, MEDIA_STORAGE_DIR: mediaDir, STORE_SHOW_DEMO_PRODUCTS: 'true', STORE_ORDERS_ENABLED: 'true' };
 
+/**
+ * Runs a script without blocking this process. A blocked event loop would miss the API closing idle
+ * keep-alive connections, and the next request would then fail with ECONNRESET.
+ */
 function runScript(script: string, args: string[] = [], extraEnv: Record<string, string> = {}) {
-  return spawnSync(process.execPath, [tsxCli, script, ...args], { cwd: root, env: { ...baseEnv, ...extraEnv }, encoding: 'utf8' });
+  return new Promise<{ status: number | null; stdout: string; stderr: string }>((done, fail) => {
+    const child = spawn(process.execPath, [tsxCli, script, ...args], { cwd: root, env: { ...baseEnv, ...extraEnv }, stdio: 'pipe' });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', fail);
+    child.on('close', (status) => done({ status, stdout, stderr }));
+  });
 }
 
 // ---- Image fixtures ----------------------------------------------------------------------------
@@ -145,6 +158,7 @@ async function check(name: string, fn: () => Promise<void>) {
     console.log(`  ✓ ${name}`);
   } catch (error) {
     console.error(`  ✗ ${name}`);
+    process.exitCode = 1;
     throw error;
   }
 }
@@ -181,9 +195,9 @@ async function stop(child: ChildProcess) {
 }
 
 async function main() {
-  const mig = runScript('src/db/migrate.ts');
+  const mig = await runScript('src/db/migrate.ts');
   if (mig.status !== 0) throw new Error(`Migration failed: ${mig.stderr || mig.stdout}`);
-  const seed = runScript('src/db/seed-demo.ts');
+  const seed = await runScript('src/db/seed-demo.ts');
   if (seed.status !== 0) throw new Error(`Demo seed failed: ${seed.stderr || seed.stdout}`);
 
   const db = new pg.Client({ connectionString: TEST_DB });
@@ -203,7 +217,7 @@ async function main() {
   const superPassword = `HardSup3r-${randomBytes(8).toString('hex')}!`;
   const readerEmail = `hard.reader.${run}@urj-hard.invalid`;
   const readerPassword = `HardRead4-${randomBytes(8).toString('hex')}!`;
-  const prov = runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Hardening Super', '--role', 'super_admin', '--confirm'], {
+  const prov = await runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Hardening Super', '--role', 'super_admin', '--confirm'], {
     ADMIN_PROVISION_PASSWORD: superPassword
   });
   assert.equal(prov.status, 0, prov.stderr || prov.stdout);
@@ -214,9 +228,13 @@ async function main() {
   const brokenPort = port + 50;
   const BROKEN_API = `http://127.0.0.1:${brokenPort}/api`;
   const brokenServer = startServer(brokenPort, { MEDIA_STORAGE_DIR: brokenMediaPath });
+  const cloud = await startFakeCloudinary();
+  const cloudPort = port + 100;
+  const CLOUD_API = `http://127.0.0.1:${cloudPort}/api`;
+  const cloudServer = startServer(cloudPort, cloud.env);
 
   try {
-    await Promise.all([waitFor(API), waitFor(BROKEN_API)]);
+    await Promise.all([waitFor(API), waitFor(BROKEN_API), waitFor(CLOUD_API)]);
     const anon = new Browser(API);
     const superAdmin = new Browser(API);
     const reader = new Browser(API);
@@ -425,11 +443,11 @@ async function main() {
       const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
       utimesSync(join(mediaDir, 'products', orphan), old, old);
       const referenced = await db.query<{ src: string }>(`SELECT src FROM product_images WHERE src LIKE '/api/media/%' LIMIT 1`);
-      const dry = runScript('src/admin/mediaCleanup.ts');
+      const dry = await runScript('src/admin/mediaCleanup.ts');
       assert.equal(dry.status, 0, dry.stderr);
       assert.match(dry.stdout, new RegExp(`would delete ${orphan}`));
       assert.ok(existsSync(join(mediaDir, 'products', orphan)), 'dry run keeps files');
-      const apply = runScript('src/admin/mediaCleanup.ts', ['--apply']);
+      const apply = await runScript('src/admin/mediaCleanup.ts', ['--apply']);
       assert.equal(apply.status, 0, apply.stderr);
       assert.ok(!existsSync(join(mediaDir, 'products', orphan)), 'orphan deleted');
       assert.ok(existsSync(join(mediaDir, 'products', recent)), 'recent unreferenced file kept (grace period)');
@@ -666,9 +684,114 @@ async function main() {
       assert.equal((await superAdmin.call('PATCH', `/admin/store/products/${productA.id}/images/order`, { imageIds: [randomUUID()] }, evil)).status, 403);
       assert.equal((await superAdmin.call('POST', '/admin/store/orders/URJ-AAAA2222/status', { status: 'CONFIRMED' }, { origin: '', 'sec-fetch-site': 'cross-site' })).status, 403);
     });
+
+    // ===================================================================================================
+    console.log('Cloudinary storage (local stand-in)');
+    const cloudAdmin = new Browser(CLOUD_API);
+    assert.equal((await cloudAdmin.call('POST', '/admin/auth/login', { email: superEmail, password: superPassword })).status, 200);
+    const productC = await mkProduct('cloud', 1);
+    const cloudUpload = `/admin/store/products/${productC.id}/images/upload?alt=Cloud%20image`;
+    const cloudId = (src: string) => `${FAKE_CLOUD.folder}/${src.slice(src.lastIndexOf('/') + 1, src.lastIndexOf('.'))}`;
+    const servedByCloud = (src: string) => fetch(`http://127.0.0.1:${cloudPort}${src}`);
+    let cloudImage = { id: '', src: '' };
+
+    await check('an upload goes to Cloudinary, keeps the same URL format and is served same-origin', async () => {
+      const localBefore = mediaFiles().length;
+      const res = await cloudAdmin.upload('POST', cloudUpload, png, 'image/png');
+      assert.equal(res.status, 201, JSON.stringify(res.json));
+      assert.match(res.data.src, /^\/api\/media\/products\/[0-9a-f-]{36}\.png$/);
+      cloudImage = { id: res.data.id, src: res.data.src };
+      assert.ok(cloud.files.get(cloudId(cloudImage.src))?.bytes.equals(png), 'stored unmodified');
+      assert.equal(mediaFiles().length, localBefore, 'nothing written to local disk');
+      const served = await servedByCloud(cloudImage.src);
+      assert.equal(served.status, 200);
+      assert.equal(served.headers.get('content-type'), 'image/png', 'type comes from our extension, not from the provider');
+      assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+      assert.ok(Buffer.from(await served.arrayBuffer()).equals(png));
+      assert.equal(cloud.state.unauthorised, 0);
+    });
+
+    await check('images already on disk keep working after the switch to Cloudinary', async () => {
+      const local = await superAdmin.upload('POST', cloudUpload, makePng(9, 9), 'image/png');
+      assert.equal(local.status, 201);
+      assert.ok(!cloud.files.has(cloudId(local.data.src)));
+      assert.equal((await servedByCloud(local.data.src)).status, 200);
+      const removed = await cloudAdmin.call('DELETE', `/admin/store/products/${productC.id}/images/${local.data.id}`);
+      assert.equal(removed.data.fileRemoved, true);
+      assert.equal((await servedByCloud(local.data.src)).status, 404);
+    });
+
+    await check('invalid files never reach Cloudinary', async () => {
+      const stored = cloud.files.size;
+      assert.equal((await cloudAdmin.upload('POST', cloudUpload, Buffer.from('not an image'), 'image/png')).status, 415);
+      assert.equal((await cloudAdmin.upload('POST', cloudUpload, png, 'image/jpeg')).status, 415);
+      assert.equal((await cloudAdmin.upload('POST', cloudUpload, Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024 + 10)]), 'image/png')).status, 413);
+      assert.equal(cloud.files.size, stored);
+    });
+
+    await check('Cloudinary failures return 503, leak nothing and leave records and files untouched', async () => {
+      const rows = await imageCount(productC.id);
+      const stored = cloud.files.size;
+      for (const mode of ['down', 'reject', 'renamed'] as const) {
+        cloud.state.mode = mode;
+        const res = await cloudAdmin.upload('POST', cloudUpload, png, 'image/png');
+        assert.equal(res.status, 503, mode);
+        assert.equal(res.json.error.code, 'STORAGE_UNAVAILABLE');
+        assert.ok(!JSON.stringify(res.json).includes(FAKE_CLOUD.secret));
+        const replace = await cloudAdmin.upload('PUT', `/admin/store/products/${productC.id}/images/${cloudImage.id}/file`, makeJpeg(8, 8), 'image/jpeg');
+        assert.equal(replace.status, 503, mode);
+      }
+      cloud.state.mode = 'down';
+      const unavailable = await servedByCloud(cloudImage.src);
+      assert.equal(unavailable.status, 503, 'an outage is not reported as a missing image');
+      assert.ok(!(unavailable.headers.get('cache-control') ?? '').includes('immutable'), 'an outage is never cached');
+      cloud.state.mode = 'ok';
+      assert.equal(await imageCount(productC.id), rows);
+      assert.equal(cloud.files.size, stored, 'no half-finished uploads left behind');
+      assert.equal((await servedByCloud(cloudImage.src)).status, 200);
+      assert.ok(!cloudServer.log().includes(FAKE_CLOUD.secret), 'secret not logged');
+    });
+
+    await check('replacing and deleting remove the old Cloudinary file', async () => {
+      const oldSrc = cloudImage.src;
+      const res = await cloudAdmin.upload('PUT', `/admin/store/products/${productC.id}/images/${cloudImage.id}/file`, makeJpeg(64, 48), 'image/jpeg');
+      assert.equal(res.status, 200, JSON.stringify(res.json));
+      assert.equal(res.data.previousFileRemoved, true);
+      assert.ok(!cloud.files.has(cloudId(oldSrc)));
+      assert.equal((await servedByCloud(oldSrc)).status, 404);
+      const newSrc = res.data.image.src as string;
+      assert.equal((await servedByCloud(newSrc)).headers.get('content-type'), 'image/jpeg');
+      const del = await cloudAdmin.call('DELETE', `/admin/store/products/${productC.id}/images/${cloudImage.id}`);
+      assert.equal(del.data.fileRemoved, true);
+      assert.ok(!cloud.files.has(cloudId(newSrc)));
+    });
+
+    await check('a failed Cloudinary delete is left for clean-up, which removes only old unreferenced files', async () => {
+      const kept = await cloudAdmin.upload('POST', cloudUpload, png, 'image/png');
+      const orphan = await cloudAdmin.upload('POST', cloudUpload, png, 'image/png');
+      cloud.state.mode = 'down';
+      const del = await cloudAdmin.call('DELETE', `/admin/store/products/${productC.id}/images/${orphan.data.id}`);
+      cloud.state.mode = 'ok';
+      assert.equal(del.status, 200);
+      assert.equal(del.data.fileRemoved, false);
+      const old = new Date(Date.now() - 3 * 3600_000).toISOString();
+      for (const src of [kept.data.src, orphan.data.src]) cloud.files.get(cloudId(src))!.createdAt = old;
+      const foreignId = `${FAKE_CLOUD.folder}/client-logo`;
+      cloud.files.set(foreignId, { bytes: png, format: 'png', createdAt: old });
+      const dry = await runScript('src/admin/mediaCleanup.ts', [], cloud.env);
+      assert.equal(dry.status, 0, dry.stderr || dry.stdout);
+      assert.ok(cloud.files.has(cloudId(orphan.data.src)), 'dry run deletes nothing');
+      const real = await runScript('src/admin/mediaCleanup.ts', ['--apply'], cloud.env);
+      assert.equal(real.status, 0, real.stderr || real.stdout);
+      assert.ok(!cloud.files.has(cloudId(orphan.data.src)), 'orphan removed');
+      assert.ok(cloud.files.has(cloudId(kept.data.src)), 'image in use kept');
+      assert.ok(cloud.files.has(foreignId), 'files we did not create are kept');
+    });
   } finally {
     await stop(server.child);
     await stop(brokenServer.child);
+    await stop(cloudServer.child);
+    await cloud.stop();
     // Keep the shared test catalogue as other suites expect it: hide this suite's products.
     await db
       .query(`UPDATE products SET is_published = false, archived_at = COALESCE(archived_at, now()) WHERE slug LIKE 'hard-test-%'`)

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { Wordmark } from '@/components/layout/Wordmark';
 import { Container } from '@/components/ui/Container';
 import { getStoreCategories } from '@/lib/content';
-import { CONTACT_PLACEHOLDERS, SITE } from '@/lib/site';
+import { COLLECTIONS, collectionHref } from '@/lib/store/collections';
+import { POLICY_NAV, SITE } from '@/lib/site';
 
 const linkClass = 'text-ink transition-colors hover:text-accent';
 
@@ -23,7 +24,7 @@ function FooterColumn({ title, links }: { title: string; links: { label: string;
   );
 }
 
-/** Four-column footer. Links only to routes that exist in Phase 2 (no account/admin/cart links). */
+/** Four-column footer. */
 export async function SiteFooter() {
   const categories = await getStoreCategories();
 
@@ -34,15 +35,15 @@ export async function SiteFooter() {
           <div>
             <Wordmark size="footer" asLink={false} />
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">
-              One website for the URJ Store, Hotels and Apartments, under centralised administration.
+              Fashion, beauty and home essentials, considered hospitality and places to live, from one enterprise.
             </p>
-            <p className="mt-4 text-xs text-ink-subtle">Location: {CONTACT_PLACEHOLDERS.location}</p>
           </div>
 
           <FooterColumn
             title="Store"
             links={[
               { label: 'All categories', href: '/store' },
+              ...COLLECTIONS.map((collection) => ({ label: collection.name, href: collectionHref(collection.slug) })),
               ...categories.map((category) => ({ label: category.name, href: `/store?category=${category.slug}` }))
             ]}
           />
@@ -59,7 +60,8 @@ export async function SiteFooter() {
             title="Company"
             links={[
               { label: `About ${SITE.abbreviation}`, href: '/about' },
-              { label: 'Contact', href: '/contact' }
+              { label: 'Contact', href: '/contact' },
+              ...POLICY_NAV
             ]}
           />
         </div>
@@ -68,7 +70,7 @@ export async function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {SITE.name} ({SITE.abbreviation}).
           </p>
-          <p>Demonstration content and placeholders are used where business details are pending confirmation.</p>
+          <p>{SITE.tagline}</p>
         </div>
       </Container>
     </footer>

@@ -5,6 +5,7 @@ import rateLimit from 'express-rate-limit';
 
 import { adminRouter } from './admin/routes.js';
 import { env } from './config/env.js';
+import { pool } from './db/client.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
 import { healthRouter } from './routes/health.js';
 import { mediaRouter } from './routes/media.js';
@@ -13,8 +14,9 @@ import { storeRouter } from './store/routes.js';
 const app = express();
 
 // The Next.js server proxies browser requests and forwards the visitor's address in
-// X-Forwarded-For. Trust that header only from a loopback proxy, so rate limits apply per visitor.
-app.set('trust proxy', 'loopback');
+// X-Forwarded-For. Trust that header only from the configured proxies (loopback by default), so rate
+// limits apply per visitor and cannot be bypassed by sending the header directly.
+app.set('trust proxy', env.trustProxy);
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -38,7 +40,7 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 // The Store and Admin routers apply their own per-route limits; everything else keeps the default.
 app.use('/api', (req, res, next) =>
-  req.path.startsWith('/store/') || req.path.startsWith('/admin/') || req.path.startsWith('/media/')
+  req.path.startsWith('/store/') || req.path.startsWith('/admin/') || req.path.startsWith('/media/') || req.path === '/health'
     ? next()
     : apiLimiter(req, res, next)
 );
@@ -50,14 +52,30 @@ app.use('/api/admin', adminRouter);
 app.get('/', (_req, res) => {
   res.json({
     name: 'UniqueRosejay API',
-    status: 'running',
-    version: '0.1.0'
+    status: 'running'
   });
 });
 
 app.use('/api', notFoundHandler);
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
-  console.log(`UniqueRosejay server running on http://localhost:${env.PORT}`);
+const server = app.listen(env.PORT, () => {
+  console.log(`UniqueRosejay server listening on port ${env.PORT} (${env.NODE_ENV})`);
+  if (env.NODE_ENV === 'production' && !env.cloudinary && !process.env.MEDIA_STORAGE_DIR) {
+    console.warn('MEDIA_STORAGE_DIR is not set: uploaded product images are stored inside the application folder and may be lost on redeploy. Set MEDIA_PROVIDER=cloudinary or a persistent MEDIA_STORAGE_DIR.');
+  }
 });
+
+/** Finish in-flight requests, then close database connections, when the host stops or replaces the process. */
+let stopping = false;
+function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, shutting down`);
+  setTimeout(() => process.exit(1), 10_000).unref();
+  server.close(() => {
+    pool.end().finally(() => process.exit(0));
+  });
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

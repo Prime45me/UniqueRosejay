@@ -1,21 +1,7 @@
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon';
 
-/**
- * Small inline marker that identifies demonstration content. Pairs an icon with explicit text,
- * following the design's "status = colour + icon + words" rule (StatusText.tsx in the prototype).
- */
-export function DemoLabel({ children = 'Demonstration listing', tone = 'default' }: { children?: ReactNode; tone?: 'default' | 'light' }) {
-  const color = tone === 'light' ? 'text-accent-light' : 'text-status-pending';
-  return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-caption font-medium ${color}`}>
-      <Icon name="info" className="h-3.5 w-3.5 shrink-0" />
-      <span>{children}</span>
-    </span>
-  );
-}
-
-/** Bordered explanatory panel for scope notices (e.g. "reservations open in a later phase"). */
+/** Bordered explanatory panel. */
 export function NoticePanel({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
     <div className={`flex items-start gap-3 rounded-sm border border-hairline bg-surface-elevated p-4 sm:p-5 ${className}`}>

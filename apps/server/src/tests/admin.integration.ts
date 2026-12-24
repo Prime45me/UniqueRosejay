@@ -63,7 +63,9 @@ const env: NodeJS.ProcessEnv = {
   DATABASE_URL: TEST_DB,
   PORT: String(PORT),
   NODE_ENV: 'test',
-  CORS_ORIGINS: 'http://localhost:3010'
+  CORS_ORIGINS: 'http://localhost:3010',
+  STORE_SHOW_DEMO_PRODUCTS: 'true',
+  STORE_ORDERS_ENABLED: 'true'
 };
 const tsxCli = resolve(root, '../../node_modules/tsx/dist/cli.mjs');
 

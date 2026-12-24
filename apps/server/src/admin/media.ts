@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from '../config/env.js';
 import { ApiError } from '../lib/http.js';
+import { deleteFromCloudinary, fetchFromCloudinary, listCloudinaryImages, uploadToCloudinary } from './cloudinary.js';
 
 /*
  * Product media storage (Phase 3D).
  *
- * Uploaded product images are stored on the API server's local filesystem and served by the API at
+ * Uploaded product images are stored on the API server's local filesystem, or in Cloudinary when
+ * MEDIA_PROVIDER=cloudinary, and are always served by the API at
  * /api/media/products/<uuid>.<ext>. Browsers reach that path through the Next.js /api/* rewrite, so
  * images are same-origin and need no next/image remote-host configuration.
  *
@@ -21,8 +24,9 @@ import { ApiError } from '../lib/http.js';
  *     a failed upload cannot leave a product_images row pointing at a missing file.
  *
  * Durability: local disk is only as durable as the host. For a multi-instance or ephemeral deployment
- * set MEDIA_STORAGE_DIR to a persistent volume, or replace this module with object storage. No external
- * storage credentials are assumed (see docs/STORE_OPERATIONS.md).
+ * use MEDIA_PROVIDER=cloudinary, or set MEDIA_STORAGE_DIR to a persistent volume. The stored src is the same
+ * for both, and files already on disk keep being served after a switch to Cloudinary; nothing is moved
+ * automatically (see docs/DEPLOYMENT.md).
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -168,6 +172,17 @@ export function managedFilePath(name: string): string {
 /** Atomically writes the image and returns its public src. Throws StorageUnavailableError on I/O failure. */
 export async function storeProductImage(buf: Buffer, image: ValidatedImage): Promise<{ name: string; src: string }> {
   const name = `${randomUUID()}.${image.extension}`;
+  if (env.cloudinary) {
+    try {
+      await uploadToCloudinary(name, buf, image.contentType);
+      return { name, src: `${MEDIA_URL_PREFIX}${name}` };
+    } catch (err) {
+      console.error('Product image storage failed:', (err as Error).message);
+      // The upload may have succeeded even though its response was lost.
+      await deleteFromCloudinary(name).catch(() => undefined);
+      throw new StorageUnavailableError();
+    }
+  }
   const finalPath = join(PRODUCT_MEDIA_DIR, name);
   const tempPath = join(PRODUCT_MEDIA_DIR, `.tmp-${randomUUID()}`);
   try {
@@ -193,18 +208,53 @@ export async function deleteManagedImage(src: string): Promise<boolean> {
   const name = managedFileName(src);
   if (!name) return false;
   try {
-    await unlink(join(PRODUCT_MEDIA_DIR, name));
-    return true;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-      console.error('Could not delete product image file (left for orphan cleanup):', name);
-    }
+    return await deleteStoredFile(name);
+  } catch {
+    console.error('Could not delete product image file (left for orphan cleanup):', name);
     return false;
   }
 }
 
-/** Lists managed files on disk with their modification time (used by the orphan cleanup command). */
-export async function listStoredProductImages(): Promise<{ name: string; path: string; mtimeMs: number; temp: boolean }[]> {
+/** Removes a stored file from disk or, when it is not on disk, from Cloudinary. */
+async function deleteStoredFile(name: string): Promise<boolean> {
+  try {
+    await unlink(join(PRODUCT_MEDIA_DIR, name));
+    return true;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    return env.cloudinary ? deleteFromCloudinary(name) : false;
+  }
+}
+
+/** Loads an image that is not on this server's disk. Null when it does not exist anywhere. */
+export async function fetchRemoteImage(name: string): Promise<Buffer | null> {
+  if (!env.cloudinary) return null;
+  try {
+    return await fetchFromCloudinary(name);
+  } catch (err) {
+    console.error('Product image retrieval failed:', (err as Error).message);
+    throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'This image is temporarily unavailable.');
+  }
+}
+
+export interface StoredImage {
+  name: string;
+  mtimeMs: number;
+  remove: () => Promise<unknown>;
+}
+
+/** Lists managed files on disk and in Cloudinary with their age (used by the orphan cleanup command). */
+export async function listStoredProductImages(): Promise<StoredImage[]> {
+  const remote = env.cloudinary ? await listCloudinaryImages() : [];
+  return [
+    ...(await listLocalImages()),
+    ...remote
+      .filter((image) => MANAGED_FILE_PATTERN.test(image.name))
+      .map((image) => ({ name: image.name, mtimeMs: image.createdAtMs, remove: () => deleteFromCloudinary(image.name) }))
+  ];
+}
+
+async function listLocalImages(): Promise<StoredImage[]> {
   let entries: string[];
   try {
     entries = await readdir(PRODUCT_MEDIA_DIR);
@@ -212,13 +262,12 @@ export async function listStoredProductImages(): Promise<{ name: string; path: s
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw err;
   }
-  const out: { name: string; path: string; mtimeMs: number; temp: boolean }[] = [];
+  const out: StoredImage[] = [];
   for (const name of entries) {
-    const temp = name.startsWith('.tmp-');
-    if (!temp && !MANAGED_FILE_PATTERN.test(name)) continue;
+    if (!name.startsWith('.tmp-') && !MANAGED_FILE_PATTERN.test(name)) continue;
     const path = join(PRODUCT_MEDIA_DIR, name);
     const info = await stat(path);
-    if (info.isFile()) out.push({ name, path, mtimeMs: info.mtimeMs, temp });
+    if (info.isFile()) out.push({ name, mtimeMs: info.mtimeMs, remove: () => unlink(path) });
   }
   return out;
 }

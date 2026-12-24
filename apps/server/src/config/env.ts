@@ -19,31 +19,84 @@ for (const candidate of [resolve(here, '../../../../.env'), resolve(here, '../..
   }
 }
 
-const PLACEHOLDER_SECRETS = new Set(['local-dev-secret-change-me', 'replace-me-with-a-long-random-secret']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/** Explicit true/false only, so a typo stops the server instead of silently changing behaviour. */
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
 
 const envSchema = z
   .object({
     PORT: z.coerce.number().int().positive().default(4000),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     DATABASE_URL: z.string().min(1).default('postgresql://postgres@localhost:5001/uniquerosejay'),
-    JWT_SECRET: z.string().default('local-dev-secret-change-me'),
     /** Comma-separated list of browser origins allowed to call the API with credentials. */
     CORS_ORIGINS: z.string().default('http://localhost:3000'),
-    NEXT_PUBLIC_API_URL: z.string().default('http://localhost:4000/api'),
-    POSTGRES_PASSWORD: z.string().min(1).optional()
+    POSTGRES_PASSWORD: z.string().min(1).optional(),
+    /**
+     * Which proxies may supply the visitor's address in X-Forwarded-For (Express "trust proxy").
+     * Rate limits are per visitor, so this must match the hosting layout: a comma-separated list of
+     * addresses, CIDR ranges or "loopback" / "linklocal" / "uniquelocal", or a number of hops.
+     */
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .min(1)
+      .default('loopback')
+      .refine((value) => value.toLowerCase() !== 'true', 'Trusting every proxy lets visitors spoof their address'),
+    /** Where new product images are stored: this server's disk, or Cloudinary (see docs/DEPLOYMENT.md). */
+    MEDIA_PROVIDER: z.enum(['local', 'cloudinary']).default('local'),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().regex(/^[A-Za-z0-9_-]*$/, 'must be the cloud name only').optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
+    CLOUDINARY_FOLDER: z.string().trim().regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/, 'must be a folder path such as urj/products').default('urj/products'),
+    /** Replaces both Cloudinary hosts with a local stand-in for the integration tests. Test mode only. */
+    CLOUDINARY_TEST_ORIGIN: z.string().optional(),
+    /** Shows is_demo products on the public Store. For local design work only; refused in production. */
+    STORE_SHOW_DEMO_PRODUCTS: flag,
+    /** Opens the bag and order requests. Leave false until URJ has approved its commercial terms. */
+    STORE_ORDERS_ENABLED: flag
   })
   .superRefine((value, ctx) => {
-    if (value.NODE_ENV === 'production' && (PLACEHOLDER_SECRETS.has(value.JWT_SECRET) || value.JWT_SECRET.length < 32)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['JWT_SECRET'],
-        message: 'JWT_SECRET must be set to a unique value of at least 32 characters in production'
-      });
+    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if (value.MEDIA_PROVIDER === 'cloudinary') {
+      for (const name of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as const) {
+        if (!value[name]) issue(name, 'must be set when MEDIA_PROVIDER is cloudinary');
+      }
+    }
+    if (value.CLOUDINARY_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('CLOUDINARY_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
+    if (value.NODE_ENV !== 'production') return;
+
+    // Development defaults must never be used silently in production.
+    if (!process.env.DATABASE_URL) issue('DATABASE_URL', 'must be set in production');
+    if (!process.env.CORS_ORIGINS) issue('CORS_ORIGINS', 'must be set to the public website origin in production');
+    if (value.STORE_SHOW_DEMO_PRODUCTS) {
+      issue('STORE_SHOW_DEMO_PRODUCTS', 'must not be true in production: demonstration products are not URJ inventory');
+    }
+    for (const origin of value.CORS_ORIGINS.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+      let url: URL;
+      try {
+        url = new URL(origin);
+      } catch {
+        issue('CORS_ORIGINS', 'must be a comma-separated list of origins such as https://www.example.com');
+        continue;
+      }
+      if (url.origin !== origin) issue('CORS_ORIGINS', 'must contain origins only (scheme and host, no path or trailing slash)');
+      if (url.protocol !== 'https:' && !LOCAL_HOSTS.has(url.hostname)) issue('CORS_ORIGINS', 'must use https in production');
     }
   });
 
-const parsed = envSchema.parse(process.env);
-const { POSTGRES_PASSWORD, ...config } = parsed;
+const result = envSchema.safeParse(process.env);
+if (!result.success) {
+  // Names and reasons only: values may be secrets.
+  console.error('Invalid server configuration:');
+  for (const issue of result.error.issues) console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+  process.exit(1);
+}
+const parsed = result.data;
+const { POSTGRES_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER, CLOUDINARY_TEST_ORIGIN, ...config } = parsed;
 const databaseUrl = new URL(config.DATABASE_URL);
 // An explicit process-level DATABASE_URL takes precedence over a password loaded from dotenv.
 const useSeparatePostgresPassword =
@@ -55,8 +108,21 @@ if (useSeparatePostgresPassword) {
 
 export const env = {
   ...config,
+  /** Set only when Cloudinary is the media provider. Server-side only; never log this object. */
+  cloudinary:
+    config.MEDIA_PROVIDER === 'cloudinary'
+      ? {
+          cloudName: CLOUDINARY_CLOUD_NAME!,
+          apiKey: CLOUDINARY_API_KEY!,
+          apiSecret: CLOUDINARY_API_SECRET!,
+          folder: CLOUDINARY_FOLDER,
+          apiBase: CLOUDINARY_TEST_ORIGIN ?? 'https://api.cloudinary.com',
+          deliveryBase: CLOUDINARY_TEST_ORIGIN ?? 'https://res.cloudinary.com'
+        }
+      : null,
   DATABASE_URL: databaseUrl.toString(),
   corsOrigins: config.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
-    .filter(Boolean)
+    .filter(Boolean),
+  trustProxy: /^\d+$/.test(config.TRUST_PROXY) ? Number(config.TRUST_PROXY) : config.TRUST_PROXY.split(',').map((entry) => entry.trim())
 };

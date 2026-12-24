@@ -1,54 +1,54 @@
 import type { Metadata } from 'next';
-import { ButtonLink } from '@/components/ui/Button';
+import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
+import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
-import { DemoLabel } from '@/components/ui/Notice';
 import { Kicker } from '@/components/ui/Typography';
 import { IMAGES } from '@/lib/demo/images';
 import { SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'About',
-  description: `${SITE.name} (${SITE.abbreviation}): one website for the URJ Store, Hotels and Apartments.`
+  description: `${SITE.name} (${SITE.abbreviation}) brings together a Store, Hotels and Apartments.`
 };
 
-/* Copy is limited to client-confirmed facts (docs/ASSUMPTIONS.md): business name, one website with
-   distinct sections, centralised administration, international intent, broad Store scope. */
-const PILLARS = [
+/* Copy is limited to client-confirmed facts (docs/ASSUMPTIONS.md): name, business areas, Store scope,
+   one shared administration, international intent. Do not add history, figures, awards or locations. */
+const AREAS = [
   {
-    index: '01',
-    title: 'A Broad Store',
-    copy: 'A catalogue built to carry very different goods: clothing, dresses, bags, shoes and wigs alongside ice chests, refrigerators and washing machines, with room for future categories.'
+    title: 'Store',
+    copy: 'Clothing, dresses, bags, shoes and wigs alongside ice chests, refrigerators and washing machines. A broad range, for the person and for the home.',
+    href: '/store',
+    cta: 'Visit the Store'
   },
   {
-    index: '02',
     title: 'Hotels',
-    copy: 'A dedicated section for hotel listings, designed around clear room information and request-based stays.'
+    copy: 'Hospitality with a sense of place, where rooms, dining and welcome are considered together.',
+    href: '/hotels',
+    cta: 'Discover Hotels'
   },
   {
-    index: '03',
     title: 'Apartments',
-    copy: 'A dedicated section for residences, designed to describe layout, space, furnishing and terms plainly.'
+    copy: 'Homes shaped around comfort and everyday living. All apartments are currently occupied.',
+    href: '/apartments',
+    cta: 'Explore Apartments'
   }
 ];
 
 export default function AboutPage() {
   return (
-    <Container className="space-y-16 py-12 lg:py-16">
+    <Container className="space-y-16 py-12 lg:space-y-20 lg:py-16">
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
         <div className="lg:col-span-6">
           <Kicker>About {SITE.abbreviation}</Kicker>
-          <h1 className="mt-2 text-4xl font-semibold leading-tight text-ink sm:text-5xl">
-            One Enterprise Across Retail &amp; Hospitality
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-ink-muted">
-            {SITE.name} ({SITE.abbreviation}) brings three business areas, a Store, Hotels and Apartments, together on one
-            website, managed through one centralised administration.
+          <h1 className="mt-2 text-4xl font-semibold leading-tight text-ink sm:text-5xl">One name for how you dress, stay and live</h1>
+          <p className="mt-5 text-base leading-relaxed text-ink-muted">
+            {SITE.name} ({SITE.abbreviation}) works across retail, hospitality and residential property. Each area has its own character, and
+            all three share the same attention to quality, comfort and good service.
           </p>
           <p className="mt-4 text-sm leading-relaxed text-ink-muted">
-            Rather than separate websites for retail and hospitality, URJ offers a single front door with a shared
-            identity, while giving each business area its own clear presentation. The business intends to serve
-            customers internationally.
+            Bringing them together means one place to look and one team to speak to, with an outlook that is international from the start.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/store">Visit the Store</ButtonLink>
@@ -66,46 +66,32 @@ export default function AboutPage() {
             priority
           />
           <figcaption className="mt-2">
-            <DemoLabel>Demonstration image — not a URJ property</DemoLabel>
+            <RepresentativeNote />
           </figcaption>
         </figure>
       </div>
 
-      <section aria-labelledby="about-pillars" className="border-t border-hairline pt-10">
-        <h2 id="about-pillars" className="sr-only">
-          URJ business areas
+      <section aria-labelledby="about-areas" className="border-t border-hairline pt-10">
+        <h2 id="about-areas" className="text-3xl font-semibold text-ink sm:text-4xl">
+          Three areas, one enterprise
         </h2>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-          {PILLARS.map((pillar) => (
-            <div key={pillar.index}>
-              <span className="font-mono text-xs text-accent">{pillar.index}</span>
-              <h3 className="mt-2 font-display text-2xl font-semibold text-ink">{pillar.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{pillar.copy}</p>
+        <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
+          {AREAS.map((area) => (
+            <div key={area.title} className="flex flex-col">
+              <h3 className="font-display text-2xl font-semibold text-ink">{area.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{area.copy}</p>
+              <ArrowLink href={area.href} className="mt-auto pt-5">
+                {area.cta}
+              </ArrowLink>
             </div>
           ))}
         </div>
       </section>
 
-      <section
-        aria-labelledby="about-administration"
-        className="grid grid-cols-1 gap-6 rounded-sm bg-ink p-8 text-canvas sm:p-12 lg:grid-cols-12 lg:items-center"
-      >
-        <div className="lg:col-span-8">
-          <Kicker tone="light">Centralised administration</Kicker>
-          <h2 id="about-administration" className="mt-2 text-3xl font-semibold sm:text-4xl">
-            One business, managed as one.
-          </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/80">
-            Store, Hotels and Apartments are administered centrally by URJ. Company details such as offices, contact
-            channels and operating markets will be published here once confirmed.
-          </p>
-        </div>
-        <div className="lg:col-span-4 lg:text-right">
-          <ButtonLink href="/contact" variant="inverse" arrow>
-            Get in touch
-          </ButtonLink>
-        </div>
-      </section>
+      <EnquiryBand kicker="Contact" title="Speak to the URJ team" href="/contact" cta="Get in touch">
+        Questions about a product, hospitality or a home all reach the same team. Tell us what you need and we will help you find the right
+        answer.
+      </EnquiryBand>
     </Container>
   );
 }

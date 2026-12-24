@@ -1,4 +1,5 @@
 import { cookies, headers } from 'next/headers';
+import { FRONTEND_ONLY } from '@/lib/deployment';
 import type { ApiErrorBody } from '@/lib/store/types';
 
 /*
@@ -7,7 +8,8 @@ import type { ApiErrorBody } from '@/lib/store/types';
  * times out so a stalled API produces an error state instead of a hung page.
  */
 
-const API_ORIGIN = process.env.API_ORIGIN ?? 'http://localhost:4000';
+// next.config.mjs refuses to build or start in production without API_ORIGIN.
+const API_ORIGIN = process.env.API_ORIGIN ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
 
 export class StoreApiError extends Error {
   constructor(
@@ -26,6 +28,7 @@ interface Options {
 }
 
 export async function storeGet<T, M = undefined>(path: string, options: Options = {}): Promise<{ data: T; meta: M }> {
+  if (FRONTEND_ONLY) throw new StoreApiError(404, 'NOT_AVAILABLE', 'The Store service is not part of this deployment.');
   const incoming = await headers();
   const forwarded = incoming.get('x-forwarded-for') ?? incoming.get('x-real-ip') ?? undefined;
   const requestHeaders: Record<string, string> = { accept: 'application/json' };

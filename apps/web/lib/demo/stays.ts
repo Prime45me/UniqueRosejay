@@ -1,266 +1,95 @@
 import { IMAGES } from '@/lib/demo/images';
-import type { ApartmentArrangement, DemoApartment, DemoHotel } from '@/lib/types';
+import type { Showcase } from '@/lib/types';
 
 /**
- * DEMONSTRATION DATA — Hotels and Apartments.
+ * Hotels and Apartments showcase content.
  *
- * Illustrative listings adapted from the AI Studio prototype. Names no longer carry URJ or
- * RoseJay branding, locations are generic samples, and every rate, availability count, deposit and
- * minimum-stay policy has been removed: hotel/apartment ownership, pricing and rental terms are
- * unconfirmed (docs/ASSUMPTIONS.md). Replace with GET /api/hotels and GET /api/apartments later.
+ * Photography is representative and authorised by the client as temporary. The copy describes a style
+ * of stay or living, never a specific property: do not add rates, availability, facilities, capacities,
+ * addresses or awards here until URJ supplies them (docs/CLIENT_REQUIREMENTS.md).
  */
 
-export const DEMO_HOTELS: DemoHotel[] = [
+export const HOTEL_SHOWCASES: Showcase[] = [
   {
     slug: 'courtyard-hotel',
-    name: 'The Courtyard Hotel',
-    isDemo: true,
-    locationLabel: 'Sample Ghana coastal district',
-    summary:
-      'Limestone architecture around a reflecting pool, with terrace lounges and calm, tailored rooms.',
-    description:
-      'Demonstrates a boutique-hotel profile with an illustrative property story, sample room tiers and optional hospitality sections.',
-    propertyCharacter:
-      'A quiet, design-led city retreat is used here to demonstrate how a property can express its own character. The name, architecture and guest experience are illustrative, not a real URJ hotel.',
-    locationDescription:
-      'An invented regional label. No specific address, nearby attractions, transport routes or journey times are verified.',
-    architectureDescription:
-      'The sample narrative pairs pale stone, planted courtyards and shaded outdoor seating to show how architectural details can shape a stay.',
+    name: 'The Courtyard',
+    tagline: 'Shade, stone and unhurried mornings',
+    summary: 'A quieter kind of stay, drawn around open-air spaces, natural materials and soft evening light.',
+    story:
+      'Some stays are remembered for a view. Others for the feeling of stepping out of the heat and into a cool, calm courtyard. This is hospitality at an easy pace, where the space between things matters as much as the things themselves.',
     images: [IMAGES.hotelExteriorPalm, IMAGES.hotelRoomSuiteCity, IMAGES.hotelCourtyardDining],
-    highlights: ['Courtyard terrace & lounge', 'Reflecting-pool garden', 'Dedicated workspace', 'Arrival requests by note'],
-    checkInTime: '15:00',
-    checkOutTime: '11:00',
-    rooms: [
+    spaces: [
       {
-        name: 'Oak King Room',
-        category: 'Guest room',
-        description: 'A sample room description showing how a property can explain its layout and intended stay style.',
-        bedConfiguration: '1 king bed',
-        sizeSqm: 32,
-        maxGuests: 2,
-        view: 'Courtyard view (sample)',
-        images: [IMAGES.hotelRoomSuiteCity],
-        amenities: ['Rain shower', 'Work desk', 'Courtyard view']
+        kicker: 'Rooms',
+        name: 'A room to exhale in',
+        description: 'Crisp linen, warm timber and light that softens through the day. Rooms made for rest first.',
+        image: IMAGES.hotelRoomSuiteCity
       },
       {
-        name: 'Terrace Corner Suite',
-        category: 'Suite',
-        description: 'A sample suite description with space for a lounge area and a private outdoor setting.',
-        bedConfiguration: '1 king bed + lounge sofa',
-        sizeSqm: 54,
-        maxGuests: 3,
-        view: 'Terrace view (sample)',
-        images: [IMAGES.hotelRoomSuiteOrnate],
-        amenities: ['Private balcony', 'Soaking tub', 'Lounge seating'],
-        includedServices: ['Service details to be confirmed'],
-        accessibilityFeatures: ['Accessibility details to be confirmed']
-      }
-    ],
-    dining: [
-      {
-        name: 'Courtyard Dining Room',
-        kind: 'Restaurant',
-        cuisine: 'Cuisine details to be confirmed',
-        style: 'All-day dining · Sample format',
-        description: 'A demonstration venue showing where a property-specific dining story, menu link and reservation enquiry can appear.',
-        hours: 'Opening hours to be confirmed',
-        roomService: 'Room service availability to be confirmed',
-        dietaryNotes: 'Dietary accommodation details to be confirmed',
-        images: [IMAGES.hotelDiningRoom, IMAGES.hotelBreakfastTable]
+        kicker: 'Rooms',
+        name: 'Detail worth noticing',
+        description: 'Carved wood, layered lamplight and texture bring character to a room without crowding it.',
+        image: IMAGES.hotelRoomSuiteOrnate
       },
       {
-        name: 'The Terrace Lounge',
-        kind: 'Bar & lounge',
-        cuisine: 'Food and beverage offering to be confirmed',
-        style: 'Lounge · Sample format',
-        description: 'A separate sample venue illustrates that restaurants and lounges can have distinct descriptions and details.',
-        hours: 'Opening hours to be confirmed',
-        roomService: 'Room service availability to be confirmed',
-        dietaryNotes: 'Dietary accommodation details to be confirmed',
-        images: [IMAGES.hotelCourtyardDining]
-      }
-    ],
-    wellness: [
-      {
-        name: 'Pool & Movement Studio',
-        kind: 'Leisure',
-        description: 'Illustrative section only. The facility, access rules and operating information are not verified.',
-        access: 'Availability and guest access to be confirmed',
-        images: [IMAGES.hotelPoolCorfu]
+        kicker: 'Dining',
+        name: 'Tables in the open air',
+        description: 'Breakfast that runs a little long, and evenings that begin outside under the arcade.',
+        image: IMAGES.hotelCourtyardDining
       },
       {
-        name: 'Wellness Treatment Rooms',
-        kind: 'Wellness',
-        description: 'A sample content slot for treatments, service descriptions and appointment enquiries.',
-        access: 'Treatments, providers and opening hours to be confirmed',
-        images: [IMAGES.hotelSpaMassage, IMAGES.hotelSpaBath]
-      }
-    ],
-    eventVenues: [
-      {
-        name: 'Garden Meeting Salon',
-        kind: 'Meeting room · Sample venue',
-        description: 'An example event listing with configurable capacities and layouts. This is not a verified URJ venue.',
-        areaSqm: 84,
-        capacities: [
-          { layout: 'Boardroom' },
-          { layout: 'Theatre' },
-          { layout: 'Banquet' }
-        ],
-        features: ['Audio-visual details to be confirmed', 'Catering options to be confirmed'],
-        images: [IMAGES.hotelConferenceZanzibar, IMAGES.hotelBanquetHall]
-      }
-    ],
-    services: [
-      {
-        name: 'Guest assistance',
-        description: 'A property-specific service summary can describe how guests request help during a stay.',
-        availability: 'Service hours and contact method to be confirmed',
-        images: [IMAGES.hotelReceptionBell, IMAGES.hotelReceptionService]
-      },
-      {
-        name: 'Airport transfers',
-        description: 'A configurable service entry for transfer options where a property actually provides them.',
-        availability: 'Availability, provider and charges to be confirmed'
-      },
-      {
-        name: 'Room care',
-        description: 'An illustrative service entry for housekeeping requests and room-care preferences.',
-        availability: 'Frequency, operating hours and charges to be confirmed',
-        images: [IMAGES.hotelHousekeeping, IMAGES.hotelGuestServiceTowels]
-      }
-    ],
-    offers: [
-      {
-        name: 'Stay experience · Sample offer format',
-        description: 'Illustrates how an accommodation offer can be presented without implying a current promotion.',
-        inclusions: ['Inclusions to be confirmed'],
-        eligibility: 'Eligibility to be confirmed',
-        validity: 'Validity period to be confirmed',
-        conditions: 'Terms and conditions to be confirmed',
-        images: [IMAGES.hotelRoomSuiteCity]
-      },
-      {
-        name: 'Dining experience · Sample offer format',
-        description: 'A separate offer slot for a dining experience, shown without invented prices or discounts.',
-        inclusions: ['Inclusions to be confirmed'],
-        eligibility: 'Eligibility to be confirmed',
-        validity: 'Validity period to be confirmed',
-        conditions: 'Terms and conditions to be confirmed',
-        images: [IMAGES.hotelCourtyardDining]
-      }
-    ],
-    destination: [
-      {
-        name: 'Tema cityscape',
-        kind: 'Regional reference · sample photography',
-        description: 'An illustrative city view identified as Tema, Greater Accra. The fictional hotel’s address and proximity to this location are not established.',
-        distance: 'Travel time from the sample property: not established',
-        images: [IMAGES.ghanaTemaCityscape]
-      },
-      {
-        name: 'Accra shoreline',
-        kind: 'Regional reference · sample photography',
-        description: 'An illustrative beach view identified as Accra, Ghana. It is not represented as a nearby attraction or hotel-arranged activity.',
-        distance: 'Travel time from the sample property: not established',
-        images: [IMAGES.ghanaAccraCoast]
-      },
-      {
-        name: 'Takoradi market',
-        kind: 'Regional reference · sample photography',
-        description: 'An illustrative market view identified as Takoradi, Ghana. The fictional property’s connection to this location is not established.',
-        distance: 'Travel time from the sample property: not established',
-        images: [IMAGES.ghanaTakoradiMarket]
+        kicker: 'Leisure',
+        name: 'Time by the water',
+        description: 'Palms, sun and a slower hour or two. The part of the day with nothing planned.',
+        image: IMAGES.hotelPoolCorfu
       }
     ]
   },
   {
     slug: 'harborview-hotel',
-    name: 'Harborview Sanctuary',
-    isDemo: true,
-    locationLabel: 'Sample business quarter',
-    summary: 'Quiet, sound-insulated rooms and private meeting salons for business and leisure travellers.',
-    description:
-      'Illustrates an executive-stay listing with clear room sizes, bed configurations and guest limits.',
-    propertyCharacter:
-      'A second sample property demonstrates that each hotel can have a different character and a different set of enabled content sections.',
-    locationDescription:
-      'Sample business quarter. The location, nearby destinations and transport information are illustrative and unverified.',
-    architectureDescription:
-      'This sample concept uses calm interiors and adaptable work areas to illustrate a business-oriented property story.',
-    images: [IMAGES.hotelRoomSuiteCity, IMAGES.hotelRoomSuiteOrnate],
-    highlights: ['Sound-insulated rooms', 'Private meeting rooms', 'Garment care on request', 'Quiet evening lounge'],
-    checkInTime: '14:00',
-    checkOutTime: '12:00',
-    rooms: [
+    name: 'The Harbour',
+    tagline: 'Composed, well-run and ready for the day',
+    summary: 'A polished stay for people with somewhere to be: calm rooms, considered service and space to gather.',
+    story:
+      'Good hospitality is often quiet. A warm welcome, a room that is exactly as it should be, and a table ready when you need one. This is a setting for work and occasion, with comfort never treated as an afterthought.',
+    images: [IMAGES.hotelRoom, IMAGES.hotelDiningRoom, IMAGES.hotelReceptionService],
+    spaces: [
       {
-        name: 'Studio Queen',
-        category: 'Guest room',
-        description: 'A compact sample room profile with core layout information and a clear amenity list.',
-        bedConfiguration: '1 queen bed',
-        sizeSqm: 28,
-        maxGuests: 2,
-        images: [IMAGES.hotelRoomSuiteCity],
-        amenities: ['Walk-in shower', 'Blackout drapes']
+        kicker: 'Rooms',
+        name: 'Calm by design',
+        description: 'Oak, brass and white linen. A clear, settled room to return to at the end of the day.',
+        image: IMAGES.hotelRoom
       },
       {
-        name: 'Executive Suite',
-        category: 'Suite',
-        description: 'A sample suite profile illustrating additional living space and a separate work area.',
-        bedConfiguration: '1 super king bed',
-        sizeSqm: 68,
-        maxGuests: 4,
-        images: [IMAGES.hotelRoomSuiteOrnate],
-        amenities: ['Dining area', 'Guest powder room', 'Workspace']
-      }
-    ],
-    eventVenues: [
+        kicker: 'Welcome',
+        name: 'Service with presence',
+        description: 'Attention that arrives when it is wanted and steps back when it is not.',
+        image: IMAGES.hotelReceptionBell
+      },
       {
-        name: 'Private Meeting Salon',
-        kind: 'Meeting room · Sample venue',
-        description: 'A sample meeting-room entry. Venue dimensions, layouts, capacity and equipment require confirmation.',
-        capacities: [
-          { layout: 'Boardroom' },
-          { layout: 'Classroom' }
-        ],
-        features: ['Room configuration to be confirmed', 'Audio-visual equipment to be confirmed'],
-        images: []
-      }
-    ],
-    services: [
+        kicker: 'Dining',
+        name: 'A formal table',
+        description: 'Set places, low light and a sense of occasion for the meals that deserve one.',
+        image: IMAGES.hotelDiningRoom
+      },
       {
-        name: 'Garment care',
-        description: 'A sample service slot demonstrating how a property can explain its guest-service options.',
-        availability: 'Availability, turnaround and charges to be confirmed'
+        kicker: 'Gatherings',
+        name: 'Rooms for occasions',
+        description: 'From a working session to a celebration, a setting that rises to the moment.',
+        image: IMAGES.hotelBanquetHall
       }
     ]
   }
 ];
 
-export const ARRANGEMENTS: { id: ApartmentArrangement; label: string }[] = [
-  { id: 'short-term', label: 'Short-Term Stay' },
-  { id: 'monthly-serviced', label: 'Monthly Serviced' },
-  { id: 'long-term', label: 'Long-Term Lease' },
-  { id: 'flexible', label: 'Flexible Arrangement' }
-];
-
-export const DEMO_APARTMENTS: DemoApartment[] = [
+export const APARTMENT_SHOWCASES: Showcase[] = [
   {
     slug: 'skyline-residence',
-    name: 'Skyline Residence',
-    isDemo: true,
-    locationLabel: 'Sample central district',
-    locationDescription: 'This is a sample district label. No verified address, nearby destinations, or travel times are available.',
-    arrangement: 'flexible',
-    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
-    furnishing: 'Fully furnished',
-    bedrooms: 2,
-    bathrooms: 2,
-    areaSqm: 138,
-    utilitiesIncluded: true,
-    summary: 'Two-bedroom city-residence concept with generous glazing, a stone-toned kitchen island and an open dining zone.',
-    propertyCharacter: 'A sample city-residence direction built around daylight, a generous living area, and a distinct dining space.',
-    layoutDescription: 'Illustrative two-bedroom layout concept. No verified floor plan, room measurements, or bed configuration has been supplied.',
+    name: 'Skyline',
+    tagline: 'Contemporary city living',
+    summary: 'Clean lines, generous light and rooms that open easily into one another.',
+    story:
+      'City living works best when home feels clear. Pale surfaces, simple forms and a place for everything leave room for the day itself.',
     images: [
       IMAGES.apartmentDemoSkylineLiving,
       IMAGES.apartmentDemoSkylineKitchen,
@@ -269,146 +98,81 @@ export const DEMO_APARTMENTS: DemoApartment[] = [
     ],
     spaces: [
       {
-        name: 'Living area',
-        description: 'A contemporary lounge reference; actual room dimensions, furnishing, and outlook are not verified.',
+        kicker: 'Living',
+        name: 'Room to settle',
+        description: 'A low, comfortable living space arranged for company as much as for quiet evenings.',
         image: IMAGES.apartmentDemoSkylineLiving
       },
       {
-        name: 'Kitchen',
-        description: 'An example of how kitchen finishes could be presented. Appliances and fittings are not confirmed.',
+        kicker: 'Kitchen',
+        name: 'Bright and practical',
+        description: 'White cabinetry and dark counters keep the everyday kitchen calm and easy to use.',
         image: IMAGES.apartmentDemoSkylineKitchen
       },
       {
-        name: 'Bedroom',
-        description: 'A bedroom styling reference only. Bed size, storage, and room configuration require confirmation.',
+        kicker: 'Bedroom',
+        name: 'A quieter corner',
+        description: 'Soft light, simple furniture and a desk close by for the start or end of the day.',
         image: IMAGES.apartmentDemoSkylineBedroom
-      },
-      {
-        name: 'Building exterior',
-        description: 'Illustrative architecture photography, not a verified image of this residence or its building.',
-        image: IMAGES.apartmentDemoSkylineBuilding
       }
-    ],
-    amenities: ['Full kitchen', 'In-unit washing machine', 'Dining area', 'Private balcony'],
-    facilities: [
-      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' },
-      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
-      { name: 'Shared spaces', description: 'Whether any resident facilities are available: to be confirmed.' }
-    ],
-    services: [
-      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' },
-      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' }
-    ],
-    policyNotes: [
-      { label: 'Availability and rate', value: 'To be confirmed' },
-      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
-      { label: 'Utility charges', value: 'To be confirmed' },
-      { label: 'Occupancy and visitors', value: 'To be confirmed' },
-      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
     ]
   },
   {
     slug: 'oak-loft',
-    name: 'Atelier Oak Loft',
-    isDemo: true,
-    locationLabel: 'Sample cultural quarter',
-    locationDescription: 'This is a sample district label. No verified address, nearby destinations, or travel times are available.',
-    arrangement: 'monthly-serviced',
-    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
-    furnishing: 'Fully furnished',
-    bedrooms: 1,
-    bathrooms: 1.5,
-    areaSqm: 86,
-    utilitiesIncluded: true,
-    summary: 'One-bedroom loft concept pairing warm cabinetry, a stone-toned island and a quiet study corner.',
-    propertyCharacter: 'A compact, studio-led residence concept with an expressive living space and a quiet place to work.',
-    layoutDescription: 'Illustrative one-bedroom loft concept. The actual floor plan, room dimensions, and bathroom configuration have not been supplied.',
+    name: 'Oak Loft',
+    tagline: 'Warm, open and full of character',
+    summary: 'Exposed texture and a single generous space, with cooking, eating and living side by side.',
+    story:
+      'A loft asks you to live a little more openly. Brick, colour and natural light do most of the work, and the rest is yours to arrange.',
     images: [IMAGES.apartmentDemoLoftLiving, IMAGES.apartmentDemoLoftKitchen, IMAGES.apartmentDemoLoftBathroom],
     spaces: [
       {
-        name: 'Living and dining',
-        description: 'A loft-style interior reference with an open-plan feel; the actual floor plan is not verified.',
+        kicker: 'Living',
+        name: 'One open room',
+        description: 'Living and kitchen areas share the same light, so nobody is ever far from the conversation.',
         image: IMAGES.apartmentDemoLoftLiving
       },
       {
-        name: 'Kitchen',
-        description: 'A compact kitchen reference. Equipment, storage, and included appliances require confirmation.',
+        kicker: 'Kitchen',
+        name: 'A place to perch',
+        description: 'A compact island that moves easily from morning coffee to evening cooking.',
         image: IMAGES.apartmentDemoLoftKitchen
       },
       {
-        name: 'Bathroom',
-        description: 'An example bathroom image only. Fixtures, access, and configuration are not confirmed.',
+        kicker: 'Bathroom',
+        name: 'Simple and fresh',
+        description: 'White fittings and clean edges make a small room feel considered.',
         image: IMAGES.apartmentDemoLoftBathroom
       }
-    ],
-    amenities: ['Kitchen area', 'Study space', 'Housekeeping option', 'Steel-framed glazing'],
-    facilities: [
-      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' },
-      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
-      { name: 'Shared spaces', description: 'Whether any resident facilities are available: to be confirmed.' }
-    ],
-    services: [
-      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' },
-      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' }
-    ],
-    policyNotes: [
-      { label: 'Availability and rate', value: 'To be confirmed' },
-      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
-      { label: 'Utility charges', value: 'To be confirmed' },
-      { label: 'Occupancy and visitors', value: 'To be confirmed' },
-      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
     ]
   },
   {
     slug: 'garden-residence',
-    name: 'Garden Courtyard Residence',
-    isDemo: true,
-    locationLabel: 'Sample residential avenue',
-    locationDescription: 'This is a sample street description. No verified address, nearby destinations, or travel times are available.',
-    arrangement: 'long-term',
-    arrangementDescription: 'An illustrative filter category only. Whether this rental arrangement is offered, and its terms, are not confirmed.',
-    furnishing: 'Semi-furnished',
-    bedrooms: 3,
-    bathrooms: 3,
-    areaSqm: 185,
-    utilitiesIncluded: false,
-    summary: 'Three-bedroom family-scale concept with connected living space, a utility room and an outdoor-space idea.',
-    propertyCharacter: 'A roomier family-scale residence concept shaped around a shared living area and a calmer outdoor edge.',
-    layoutDescription: 'Illustrative three-bedroom layout concept. No verified floor plan, room measurements, or bed configuration has been supplied.',
+    name: 'Garden',
+    tagline: 'Family rooms with a softer edge',
+    summary: 'Wood, plants and colour, with an outdoor corner that draws the day out a little longer.',
+    story:
+      'Homes gather life over time. Warm timber, greenery and a comfortable table give a household somewhere to come together.',
     images: [IMAGES.apartmentDemoGardenLiving, IMAGES.apartmentDemoGardenKitchen, IMAGES.apartmentDemoGardenPatio],
     spaces: [
       {
-        name: 'Living and dining',
-        description: 'A warm living and dining reference. The photograph is illustrative and does not depict a verified URJ residence.',
+        kicker: 'Living',
+        name: 'The heart of the home',
+        description: 'Living and dining side by side, with natural wood and plants throughout.',
         image: IMAGES.apartmentDemoGardenLiving
       },
       {
-        name: 'Kitchen',
-        description: 'A contemporary kitchen reference. The room, appliances, and fittings have not been verified.',
+        kicker: 'Kitchen',
+        name: 'Made for cooking together',
+        description: 'Dark timber, pale counters and an island with space for more than one pair of hands.',
         image: IMAGES.apartmentDemoGardenKitchen
       },
       {
-        name: 'Outdoor space',
-        description: 'A patio reference only. Whether this residence has private or shared outdoor space is to be confirmed.',
+        kicker: 'Outdoors',
+        name: 'A breath of air',
+        description: 'A chair, a plant and an open door: often all an evening needs.',
         image: IMAGES.apartmentDemoGardenPatio
       }
-    ],
-    amenities: ['Courtyard access', 'Utility room', 'Covered parking', 'Furnishing options'],
-    facilities: [
-      { name: 'Outdoor space', description: 'Private or shared access, availability, and maintenance: to be confirmed.' },
-      { name: 'Parking', description: 'Availability, allocation, and any charges: to be confirmed.' },
-      { name: 'Building access', description: 'Entry, security, and visitor arrangements: to be confirmed.' }
-    ],
-    services: [
-      { name: 'Maintenance', description: 'Support contact, response process, and service hours: to be confirmed.' },
-      { name: 'Housekeeping', description: 'Whether offered, frequency, and charges: to be confirmed.' }
-    ],
-    policyNotes: [
-      { label: 'Availability and rate', value: 'To be confirmed' },
-      { label: 'Minimum stay and deposit', value: 'To be confirmed' },
-      { label: 'Utility charges', value: 'To be confirmed' },
-      { label: 'Occupancy and visitors', value: 'To be confirmed' },
-      { label: 'Pets, cancellation, and access', value: 'To be confirmed' }
     ]
   }
 ];

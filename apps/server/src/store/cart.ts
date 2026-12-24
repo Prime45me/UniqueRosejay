@@ -1,8 +1,9 @@
 import type { PoolClient } from 'pg';
+import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken } from '../lib/security.js';
-import { money, stockStatus } from './catalogue.js';
+import { money, PUBLIC_PRODUCT, stockStatus } from './catalogue.js';
 import { MAX_LINE_QUANTITY } from './schemas.js';
 
 /*
@@ -42,8 +43,16 @@ const EMPTY = {
   currency: null,
   subtotal: null,
   canCheckout: false,
+  orderingEnabled: env.STORE_ORDERS_ENABLED,
   issues: [] as string[]
 };
+
+/** Adding to the bag and submitting orders are refused until URJ opens ordering. */
+export function assertOrderingEnabled() {
+  if (!env.STORE_ORDERS_ENABLED) {
+    throw new ApiError(403, 'ORDERING_CLOSED', 'Online ordering is not available. Please send an enquiry instead.');
+  }
+}
 
 /** Full cart view with server-computed prices, line totals, subtotal and per-line issues. */
 export async function viewCart(cartId: string | null, db: Db = pool) {
@@ -51,7 +60,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
 
   const { rows } = await db.query(
     `SELECT ci.id, ci.quantity, v.id AS variant_id, v.sku, v.option_values, v.stock_quantity, v.is_active,
-            p.id AS product_id, p.slug, p.name, p.options, p.is_published, p.archived_at, p.is_demo, p.currency,
+            p.id AS product_id, p.slug, p.name, p.options, p.is_published, p.archived_at, p.is_demo, (${PUBLIC_PRODUCT}) AS is_public, p.currency,
             c.presentation_mode, c.is_active AS category_active,
             coalesce(v.price_override, p.base_price) AS unit_price,
             coalesce(v.price_override, p.base_price) * ci.quantity AS line_total,
@@ -73,7 +82,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
   const currency = rows[0].currency.trim() as string;
   const items = rows.map((row) => {
     const issues: CartIssue[] = [];
-    if (!row.is_active || !row.is_published || row.archived_at !== null || !row.category_active) issues.push('unavailable');
+    if (!row.is_active || !row.is_published || row.archived_at !== null || !row.category_active || !row.is_public) issues.push('unavailable');
     else if (row.stock_quantity <= 0) issues.push('out_of_stock');
     else if (row.quantity > row.stock_quantity) issues.push('insufficient_stock');
     if (row.currency.trim() !== currency) issues.push('currency_mismatch');
@@ -109,7 +118,8 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
     itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
     currency,
     subtotal: money(totals[0].subtotal, currency),
-    canCheckout: issues.length === 0,
+    canCheckout: env.STORE_ORDERS_ENABLED && issues.length === 0,
+    orderingEnabled: env.STORE_ORDERS_ENABLED,
     issues
   };
 }
@@ -117,7 +127,7 @@ export async function viewCart(cartId: string | null, db: Db = pool) {
 async function loadVariant(variantId: string, db: Db) {
   const { rows } = await db.query<{ id: string; product_id: string; stock_quantity: number; currency: string; purchasable: boolean }>(
     `SELECT v.id, v.product_id, v.stock_quantity, p.currency,
-            (v.is_active AND p.is_published AND p.archived_at IS NULL AND c.is_active) AS purchasable
+            (v.is_active AND p.is_published AND p.archived_at IS NULL AND c.is_active AND ${PUBLIC_PRODUCT}) AS purchasable
        FROM product_variants v JOIN products p ON p.id = v.product_id JOIN product_categories c ON c.id = p.category_id
       WHERE v.id = $1`,
     [variantId]

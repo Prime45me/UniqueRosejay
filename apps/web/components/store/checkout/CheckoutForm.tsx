@@ -117,15 +117,6 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
       </div>
     );
   }
-  if (methods.length === 0) {
-    return (
-      <div className="mt-10 rounded-sm border border-hairline bg-surface-elevated p-8 text-center">
-        <p className="font-display text-2xl font-semibold text-ink">Ordering is not open yet</p>
-        <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">Delivery and collection options have not been configured. Your bag has been kept.</p>
-      </div>
-    );
-  }
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const found = validate(values, method);
