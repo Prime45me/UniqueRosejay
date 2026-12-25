@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { EnquiryLink, PolicyLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
+import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Terms and conditions',
-  description: `The terms that apply to using the ${SITE.name} website.`
-};
+  description: `The terms that apply to using the ${SITE.name} website.`,
+  path: '/terms-and-conditions'
+});
 
 const SECTIONS: PolicySection[] = [
   {

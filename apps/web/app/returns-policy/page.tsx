@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { EnquiryLink, PolicyLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
+import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Returns policy',
-  description: `How to raise a return enquiry with the ${SITE.name} Store and how requests are assessed.`
-};
+  description: `How to raise a return enquiry with the ${SITE.name} Store and how requests are assessed.`,
+  path: '/returns-policy'
+});
 
 const SECTIONS: PolicySection[] = [
   {

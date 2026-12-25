@@ -10,6 +10,7 @@ import { Ledger } from '@/components/ui/Notice';
 import { Reveal } from '@/components/ui/Reveal';
 import { Kicker, SectionHeader } from '@/components/ui/Typography';
 import { FRONTEND_ONLY } from '@/lib/deployment';
+import { pageMetadata } from '@/lib/seo';
 import { storeGet, StoreApiError } from '@/lib/store/api';
 import { displayTitle } from '@/lib/store/format';
 import type { FulfilmentMethod, ProductDetail } from '@/lib/store/types';
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   try {
     const product = await loadProduct(slug);
-    return { title: `${product.name} — Store`, description: product.shortDescription };
+    return pageMetadata({ title: `${product.name} — Store`, description: product.shortDescription, path: `/store/${slug}` });
   } catch {
     return { title: 'Store' };
   }

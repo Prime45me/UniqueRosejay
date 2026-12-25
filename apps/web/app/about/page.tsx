@@ -6,12 +6,14 @@ import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
 import { Kicker } from '@/components/ui/Typography';
 import { IMAGES } from '@/lib/demo/images';
+import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'About',
-  description: `${SITE.name} (${SITE.abbreviation}) brings together a Store, Hotels and Apartments.`
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'About Us',
+  description: `About ${SITE.name} (${SITE.abbreviation}): one business bringing together a fashion and home appliance Store, Hotels and Apartments.`,
+  path: '/about'
+});
 
 /* Copy is limited to client-confirmed facts (docs/ASSUMPTIONS.md): name, business areas, Store scope,
    one shared administration, international intent. Do not add history, figures, awards or locations. */

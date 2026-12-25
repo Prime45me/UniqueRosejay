@@ -1,6 +1,8 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
 import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { CollectionTiles } from '@/components/store/Lookbook';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -10,7 +12,17 @@ import { Reveal } from '@/components/ui/Reveal';
 import { Kicker, SectionHeader } from '@/components/ui/Typography';
 import { getStoreCategories } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
+import { pageMetadata, siteJsonLd } from '@/lib/seo';
+import { SITE } from '@/lib/site';
 import type { StoreCategory } from '@/lib/types';
+
+export const metadata: Metadata = pageMetadata({
+  title: `${SITE.name} (${SITE.abbreviation}) | Fashion, Appliances, Hotels & Apartments`,
+  description:
+    'Shop women’s, men’s and children’s clothing, bags, shoes, wigs and home appliances with Unique RoseJay Enterprises (URJ), and discover our Hotels and Apartments.',
+  path: '/',
+  absoluteTitle: true
+});
 
 const VERTICALS: { index: string; icon: IconName; title: string; copy: string; href: string; cta: string }[] = [
   {
@@ -91,6 +103,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={siteJsonLd()} />
       {/* 1 · Split editorial hero */}
       <Container as="section" className="pb-12 pt-8 lg:pb-16 lg:pt-12">
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">

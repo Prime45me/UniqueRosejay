@@ -6,11 +6,13 @@ import { Media } from '@/components/ui/Media';
 import { Kicker } from '@/components/ui/Typography';
 import { getApartments } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Apartments',
-  description: 'URJ Apartments: comfortable, well-considered homes. All apartments are currently occupied; general enquiries are welcome.'
-};
+  description: 'URJ Apartments: comfortable, well-considered homes. All apartments are currently occupied; general enquiries are welcome.',
+  path: '/apartments'
+});
 
 export default async function ApartmentsPage() {
   const apartments = await getApartments();

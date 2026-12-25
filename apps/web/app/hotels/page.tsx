@@ -7,11 +7,13 @@ import { Media } from '@/components/ui/Media';
 import { Kicker } from '@/components/ui/Typography';
 import { getHotels } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Hotels',
-  description: 'URJ Hotels: considered hospitality, from calm rooms to shared tables. Explore the approach and send an enquiry.'
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Hotels & Hospitality',
+  description: 'URJ Hotels: considered hospitality, from calm rooms to shared tables. Explore the approach and send an enquiry.',
+  path: '/hotels'
+});
 
 export default async function HotelsPage() {
   const hotels = await getHotels();

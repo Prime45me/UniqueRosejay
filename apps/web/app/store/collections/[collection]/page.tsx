@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { CategoryNav } from '@/components/store/CatalogueControls';
 import { LookbookGrid, LookbookNote } from '@/components/store/Lookbook';
 import { Container } from '@/components/ui/Container';
 import { Kicker } from '@/components/ui/Typography';
 import { categoryDirectory } from '@/lib/content';
-import { COLLECTIONS, getCollection, itemsIn } from '@/lib/store/collections';
+import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
+import { collectionHref, COLLECTIONS, getCollection, itemsIn } from '@/lib/store/collections';
 
 type Params = { params: Promise<{ collection: string }> };
 
@@ -16,7 +18,13 @@ export const generateStaticParams = () => COLLECTIONS.map(({ slug }) => ({ colle
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const collection = getCollection((await params).collection);
-  return collection ? { title: `${collection.title} — Store`, description: collection.description } : {};
+  if (!collection) return {};
+  return pageMetadata({
+    title: collection.seoTitle,
+    description: collection.seoDescription,
+    path: collectionHref(collection.slug),
+    image: collection.cover
+  });
 }
 
 export default async function CollectionPage({ params }: Params) {
@@ -25,6 +33,13 @@ export default async function CollectionPage({ params }: Params) {
 
   return (
     <Container className="pb-16 pt-8 lg:pb-24 lg:pt-12">
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: 'Home', path: '/' },
+          { name: 'Store', path: '/store' },
+          { name: collection.title, path: collectionHref(collection.slug) }
+        ])}
+      />
       <div className="grid grid-cols-1 overflow-hidden rounded-sm border border-hairline bg-surface-elevated lg:grid-cols-12">
         <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-6">
           <Kicker>The URJ Store</Kicker>

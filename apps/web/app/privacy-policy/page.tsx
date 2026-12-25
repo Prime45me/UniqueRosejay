@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
 import { EMAILJS } from '@/lib/deployment';
 import { EnquiryLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
+import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Privacy policy',
-  description: `How ${SITE.name} collects, uses and looks after personal information on this website.`
-};
+  description: `How ${SITE.name} collects, uses and looks after personal information on this website.`,
+  path: '/privacy-policy'
+});
 
 const SECTIONS: PolicySection[] = [
   {

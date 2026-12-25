@@ -13,15 +13,11 @@ import { Reveal } from '@/components/ui/Reveal';
 import { Kicker } from '@/components/ui/Typography';
 import { categoryDirectory } from '@/lib/content';
 import { IMAGES } from '@/lib/demo/images';
+import { pageMetadata } from '@/lib/seo';
 import { FRONTEND_ONLY } from '@/lib/deployment';
 import { storeGet } from '@/lib/store/api';
 import { COLLECTIONS, collectionHref, itemsForCategory, itemsIn } from '@/lib/store/collections';
 import type { CategoryGroup, ProductListMeta, ProductSummary } from '@/lib/store/types';
-
-export const metadata: Metadata = {
-  title: 'Store',
-  description: 'The URJ Store: women’s, men’s and children’s clothing, bags and shoes, wigs, ice chests, refrigerators and washing machines.'
-};
 
 const SORTS = new Set(['featured', 'price-asc', 'price-desc', 'newest', 'name']);
 const DECIMAL = /^\d{1,13}(\.\d{1,4})?$/;
@@ -64,6 +60,28 @@ function apiQuery(state: CatalogueState) {
   if (state.maxPrice) params.set('maxPrice', state.maxPrice);
   for (const [key, value] of Object.entries(state.opt)) params.set(`opt[${key}]`, value);
   return params.toString();
+}
+
+/** Sorting, filters and page numbers share the main address of their category; searches stay out of search results. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<RawParams> }): Promise<Metadata> {
+  const state = readState(await searchParams);
+  const index = !state.q;
+  const groups = categoryDirectory();
+  const category = [...groups, ...groups.flatMap((group) => group.categories)].find((entry) => entry.slug === state.category);
+  if (category) {
+    return pageMetadata({
+      title: `${category.name} — Store`,
+      description: `${category.description} Browse ${category.name} at the URJ Store and send an enquiry to buy.`,
+      path: `/store?category=${category.slug}`,
+      index
+    });
+  }
+  return pageMetadata({
+    title: 'Clothing, Bags, Shoes, Wigs & Appliances',
+    description: 'The URJ Store: women’s, men’s and children’s clothing, bags and shoes, wigs, ice chests, refrigerators and washing machines.',
+    path: '/store',
+    index
+  });
 }
 
 const NO_PRODUCTS: ProductListMeta = { page: 1, pageSize: 12, total: 0, totalPages: 0, facets: { options: [], currencies: [] } };

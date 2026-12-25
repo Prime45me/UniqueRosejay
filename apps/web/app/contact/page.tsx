@@ -4,15 +4,17 @@ import { EnquiryForm } from '@/components/enquiry/EnquiryForm';
 import { Container } from '@/components/ui/Container';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Kicker } from '@/components/ui/Typography';
+import { pageMetadata } from '@/lib/seo';
 import { CONTACT, SITE } from '@/lib/site';
 import { storeGet } from '@/lib/store/api';
 import { getLookbookItem } from '@/lib/store/collections';
 import type { ProductDetail } from '@/lib/store/types';
 
-export const metadata: Metadata = {
-  title: 'Contact',
-  description: `Send an enquiry to ${SITE.name} about the Store, Hotels or Apartments.`
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Contact Us',
+  description: `Send an enquiry to ${SITE.name} about clothing, bags, shoes, wigs, home appliances, Hotels or Apartments.`,
+  path: '/contact'
+});
 
 type Search = Promise<{ area?: string | string[]; product?: string | string[]; item?: string | string[] }>;
 const first = (value?: string | string[]) => (Array.isArray(value) ? value[0] : value);

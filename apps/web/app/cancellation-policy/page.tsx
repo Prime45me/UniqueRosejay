@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { EnquiryLink, PolicyLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
+import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Cancellation policy',
-  description: `How to ask ${SITE.name} to cancel an order or request.`
-};
+  description: `How to ask ${SITE.name} to cancel an order or request.`,
+  path: '/cancellation-policy'
+});
 
 const SECTIONS: PolicySection[] = [
   {

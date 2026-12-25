@@ -2,12 +2,15 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ShowcaseDetail } from '@/components/stays/ShowcaseDetail';
 import { getApartment } from '@/lib/content';
+import { pageMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const apartment = await getApartment((await params).slug);
-  return apartment ? { title: `${apartment.name} — Apartments`, description: apartment.summary } : { title: 'Page not found' };
+  if (!apartment) return { title: 'Page not found' };
+  // These pages describe a style, not a real property, so they stay out of search results.
+  return pageMetadata({ title: `${apartment.name} — Apartments`, description: apartment.summary, path: `/apartments/${apartment.slug}`, index: false });
 }
 
 export default async function ApartmentDetailPage({ params }: Props) {

@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   metadataBase: SITE_URL ? new URL(SITE_URL) : undefined,
   title: {
     default: `${SITE.name} (${SITE.abbreviation}) — Store, Hotels & Apartments`,
-    template: `%s — ${SITE.name}`
+    template: `%s | ${SITE.shortName}`
   },
   description: SITE.description,
   openGraph: {

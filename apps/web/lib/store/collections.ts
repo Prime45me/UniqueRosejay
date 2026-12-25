@@ -26,6 +26,9 @@ export interface Collection {
   name: string;
   title: string;
   description: string;
+  /** Wording for search results and link previews. */
+  seoTitle: string;
+  seoDescription: string;
   cover: SiteImage;
 }
 
@@ -218,11 +221,26 @@ export const LOOKBOOK: LookbookItem[] = [
 const cover = (slug: string) => LOOKBOOK.find((item) => item.slug === slug)!.image;
 
 export const COLLECTIONS: Collection[] = [
-  { slug: 'women', name: 'Women', title: 'Women’s fashion', description: 'Gowns, dresses, blouses, bags and heels, from the working week to the big occasion.', cover: cover('black-evening-gown') },
-  { slug: 'men', name: 'Men', title: 'Men’s fashion', description: 'Printed shirts, polos, backpacks and shoes with something to say.', cover: cover('peacock-floral-shirt') },
-  { slug: 'children', name: 'Children', title: 'Children’s clothing', description: 'Dresses, knits, rompers and first shoes for the little ones.', cover: cover('childrens-floral-dress') },
-  { slug: 'bags', name: 'Bags', title: 'Bags & luggage', description: 'Handbags, backpacks and travelling cases for every kind of day.', cover: cover('hard-shell-suitcase') },
-  { slug: 'shoes', name: 'Shoes', title: 'Shoes', description: 'Heels, slingbacks, lace-ups and boots to finish the look.', cover: cover('tan-slingbacks') }
+  { slug: 'women', name: 'Women', title: 'Women’s fashion', description: 'Gowns, dresses, blouses, bags and heels, from the working week to the big occasion.',
+    seoTitle: 'Women’s Clothing, Dresses, Bags & Heels',
+    seoDescription: 'Explore women’s fashion from the URJ Store: gowns, maxi dresses, blouses, handbags and heels for work, weekends and occasions. Send an enquiry to buy.',
+    cover: cover('black-evening-gown') },
+  { slug: 'men', name: 'Men', title: 'Men’s fashion', description: 'Printed shirts, polos, backpacks and shoes with something to say.',
+    seoTitle: 'Men’s Shirts, Polos, Bags & Shoes',
+    seoDescription: 'Explore men’s fashion from the URJ Store: printed long-sleeved shirts, textured polos, backpacks and dress shoes. Send an enquiry to buy.',
+    cover: cover('peacock-floral-shirt') },
+  { slug: 'children', name: 'Children', title: 'Children’s clothing', description: 'Dresses, knits, rompers and first shoes for the little ones.',
+    seoTitle: 'Children’s Clothing, Sets & Shoes',
+    seoDescription: 'Explore children’s clothing from the URJ Store: matching sets, dresses, knits, baby rompers and first shoes. Send an enquiry to buy.',
+    cover: cover('childrens-floral-dress') },
+  { slug: 'bags', name: 'Bags', title: 'Bags & luggage', description: 'Handbags, backpacks and travelling cases for every kind of day.',
+    seoTitle: 'Handbags, Backpacks & Suitcases',
+    seoDescription: 'Explore bags from the URJ Store: handbags, totes, business and travel backpacks, and hard-shell suitcases. Send an enquiry to buy.',
+    cover: cover('hard-shell-suitcase') },
+  { slug: 'shoes', name: 'Shoes', title: 'Shoes', description: 'Heels, slingbacks, lace-ups and boots to finish the look.',
+    seoTitle: 'Heels, Dress Shoes & Boots',
+    seoDescription: 'Explore shoes from the URJ Store: heels, slingbacks, lace-ups, ankle boots and children’s shoes. Send an enquiry to buy.',
+    cover: cover('tan-slingbacks') }
 ];
 
 export const collectionHref = (slug: CollectionSlug) => `/store/collections/${slug}`;
