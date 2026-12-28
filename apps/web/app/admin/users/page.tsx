@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AdminDialog } from '@/components/admin/AdminDialog';
 import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { PasswordForm } from '@/components/admin/PasswordForm';
 import { Icon } from '@/components/ui/Icon';
 import { formatAuditAction, formatDateTime, formatRole } from '@/lib/admin/format';
 import type { AdminAuditEntry, AdminRole, AdminStatus, AdminUserSummary } from '@/lib/admin/types';
@@ -37,6 +39,8 @@ export default function AdminUsersPage() {
   const [creating, setCreating] = useState(false);
 
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [resetUser, setResetUser] = useState<AdminUserSummary | null>(null);
+  const [resetBusy, setResetBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'positive' | 'negative'; text: string } | null>(null);
 
@@ -208,7 +212,7 @@ export default function AdminUsersPage() {
           <EmptyState icon="alert" title="Unable to load administrators" description={error} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] border-collapse text-left text-xs">
+            <table className="w-full min-w-[960px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-admin-line bg-admin-linen/45 font-mono text-[10px] uppercase tracking-[0.15em] text-admin-muted">
                   <th className="px-5 py-3 font-medium">Administrator</th>
@@ -272,9 +276,17 @@ export default function AdminUsersPage() {
                                   destructive: u.role === 'super_admin'
                                 })
                               }
-                              className="rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-charcoal hover:bg-admin-linen"
+                              className="whitespace-nowrap rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-charcoal hover:bg-admin-linen"
                             >
                               Make {formatRole(nextRole)}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setResetUser(u)}
+                              aria-label={`Reset password for ${u.fullName}`}
+                              className="whitespace-nowrap rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-charcoal hover:bg-admin-linen"
+                            >
+                              Reset password
                             </button>
                             <button
                               type="button"
@@ -467,6 +479,37 @@ export default function AdminUsersPage() {
           </div>
         </div>
       ) : null}
+
+      <AdminDialog
+        open={Boolean(resetUser)}
+        onClose={() => setResetUser(null)}
+        labelledBy="reset-password-title"
+        describedBy="reset-password-description"
+        busy={resetBusy}
+      >
+        <h3 id="reset-password-title" className="font-display text-2xl font-semibold text-admin-obsidian">
+          Reset password
+        </h3>
+        <p id="reset-password-description" className="mb-5 mt-2 text-sm leading-relaxed text-admin-muted">
+          Set a new password for {resetUser?.email}. They are signed out everywhere immediately. No email is sent, so share the
+          new password with them privately and ask them to change it in Settings.
+        </p>
+        {resetUser ? (
+          <PasswordForm
+            endpoint={`/api/admin/users/${resetUser.id}/password`}
+            idPrefix="reset-password"
+            newPasswordLabel={`New password for ${resetUser.fullName}`}
+            submitLabel="Reset password"
+            onBusyChange={setResetBusy}
+            onCancel={() => setResetUser(null)}
+            onSuccess={() => {
+              setFeedback({ tone: 'positive', text: `Password reset for ${resetUser.email}. Their sessions were signed out.` });
+              setResetUser(null);
+              void load();
+            }}
+          />
+        ) : null}
+      </AdminDialog>
 
       <ConfirmDialog
         open={Boolean(pendingAction)}

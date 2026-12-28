@@ -95,12 +95,18 @@ export async function loginAdmin(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Takes the account's row lock and re-checks the credential, so a login that verified the old password
+    // cannot create a session after a password change or reset has already revoked them all.
+    const stillValid = await client.query(
+      `UPDATE admin_users SET last_login_at = now() WHERE id = $1 AND password_hash = $2 AND status = 'active'`,
+      [user.id, user.password_hash]
+    );
+    if (stillValid.rowCount !== 1) throw ApiError.unauthorized('Invalid email address or password.');
     await client.query(
       `INSERT INTO admin_sessions (admin_id, token_hash, ip_address, user_agent, expires_at)
        VALUES ($1, $2, $3, $4, $5)`,
       [user.id, tokenHash, ip, userAgent(req), expiresAt.toISOString()]
     );
-    await client.query('UPDATE admin_users SET last_login_at = now() WHERE id = $1', [user.id]);
     await recordAuditLog(
       {
         actorAdminId: user.id,
@@ -135,6 +141,13 @@ export async function loginAdmin(
   };
 }
 
+/** Clears the cookie with matching flags (without maxAge/expires clash). */
+export function clearAdminSessionCookie(res: Response): void {
+  const opts = cookieOptions(0);
+  delete opts.maxAge;
+  res.clearCookie(ADMIN_SESSION_COOKIE, opts);
+}
+
 export async function logoutAdmin(req: Request, res: Response): Promise<void> {
   const token = readCookie(req, ADMIN_SESSION_COOKIE);
   const ip = clientIp(req);
@@ -167,10 +180,7 @@ export async function logoutAdmin(req: Request, res: Response): Promise<void> {
     }
   }
 
-  // Always clear cookie with matching flags (without maxAge/expires clash).
-  const opts = cookieOptions(0);
-  delete opts.maxAge;
-  res.clearCookie(ADMIN_SESSION_COOKIE, opts);
+  clearAdminSessionCookie(res);
 }
 
 /** Authenticates the incoming request via the HttpOnly session cookie. */

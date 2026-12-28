@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAdmin } from '@/components/admin/AdminProvider';
 import { Icon } from '@/components/ui/Icon';
 import type { AdminUser } from '@/lib/admin/types';
@@ -17,6 +17,11 @@ export default function AdminLoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+
+  const [passwordChanged, setPasswordChanged] = useState(false);
+  useEffect(() => {
+    setPasswordChanged(new URLSearchParams(window.location.search).get('notice') === 'password-changed');
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -140,6 +145,11 @@ export default function AdminLoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="rounded-sm border border-admin-line bg-white p-6 shadow-sm sm:p-8">
+            {passwordChanged && !error ? (
+              <div role="status" className="mb-5 rounded-sm border border-emerald-700/20 bg-emerald-50 px-3.5 py-3 text-xs leading-relaxed text-emerald-900">
+                Your password was changed. Sign in with the new password.
+              </div>
+            ) : null}
             {error ? (
               <div
                 role="alert"

@@ -625,8 +625,10 @@ export default function AdminStoreProductsPage() {
                     value={formCurrency}
                     onChange={(e) => setFormCurrency(e.target.value.toUpperCase())}
                     placeholder="USD"
+                    aria-describedby="cp-currency-note"
                     className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
                   />
+                  <p id="cp-currency-note" className="mt-1 text-[11px] text-admin-muted">For example GHS or USD.</p>
                 </div>
                 <div>
                   <label htmlFor="cp-price" className="block text-xs font-medium text-admin-charcoal">

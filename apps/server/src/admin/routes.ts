@@ -2,16 +2,21 @@ import express, { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
 import { requireAllowedOrigin } from '../lib/security.js';
-import { getAdminContext, loginAdmin, logoutAdmin, requireAdminAuth, requirePermission } from './auth.js';
+import { clearAdminSessionCookie, getAdminContext, loginAdmin, logoutAdmin, requireAdminAuth, requirePermission } from './auth.js';
+import { changeOwnPassword, resetAdminPassword } from './credentials.js';
 import {
   adminIdParams,
   adminLoginBody,
   auditLogQuery,
+  changeOwnPasswordBody,
   createAdminUserBody,
+  resetAdminPasswordBody,
   updateAdminUserBody,
   type AdminLoginBody,
   type AuditLogQuery,
+  type ChangeOwnPasswordBody,
   type CreateAdminUserBody,
+  type ResetAdminPasswordBody,
   type UpdateAdminUserBody
 } from './schemas.js';
 import {
@@ -125,6 +130,19 @@ const adminApiLimit = rateLimit({
   legacyHeaders: false
 });
 
+/**
+ * Password changes and resets share one budget per signed-in administrator (not per IP), because both
+ * check that administrator's current password. It runs after authentication, so the key cannot be forged.
+ */
+const passwordLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  keyGenerator: (req) => getAdminContext(req).admin.id,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many password attempts. Please wait and try again.' } }
+});
+
 /** Uploads are costlier than ordinary calls; cap them separately. */
 const uploadLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -180,6 +198,21 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     const { admin } = getAdminContext(req);
     sendData(res, { admin });
+  })
+);
+
+adminRouter.post(
+  '/auth/password',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  passwordLimit,
+  validate('body', changeOwnPasswordBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    const { sessionsRevoked } = await changeOwnPassword(admin, req.body as ChangeOwnPasswordBody, req.ip ?? null);
+    clearAdminSessionCookie(res);
+    sendData(res, { changed: true, sessionsRevoked });
   })
 );
 
@@ -684,6 +717,21 @@ adminRouter.post(
     const { admin } = getAdminContext(req);
     const created = await createAdminUser(admin, req.body as CreateAdminUserBody, req.ip ? String(req.ip) : null);
     sendData(res, created, { status: 201 });
+  })
+);
+
+adminRouter.post(
+  '/users/:id/password',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('admins:manage'),
+  passwordLimit,
+  validate('params', adminIdParams),
+  validate('body', resetAdminPasswordBody),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    sendData(res, await resetAdminPassword(admin, String(req.params.id), req.body as ResetAdminPasswordBody, req.ip ?? null));
   })
 );
 

@@ -4,6 +4,7 @@ import pg from 'pg';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { recordAuditLog } from './audit.js';
+import { parseCliArgs, promptHidden, readPasswordFromStdin } from './cli.js';
 import { hashPassword, validatePasswordStrength } from './passwords.js';
 import { ADMIN_ROLES, type AdminRole } from './permissions.js';
 
@@ -20,76 +21,8 @@ import { ADMIN_ROLES, type AdminRole } from './permissions.js';
  * The very first administrator provisioned in an empty admin_users table ALWAYS receives `super_admin`.
  */
 
-function parseArgs(argv: string[]) {
-  const args: Record<string, string | boolean> = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    if (!token.startsWith('--')) continue;
-    const key = token.slice(2);
-    if (key === 'password' || key === 'pass') {
-      throw new Error('Do not pass passwords as CLI arguments. Use the interactive prompt, --password-stdin, or ADMIN_PROVISION_PASSWORD.');
-    }
-    const next = argv[i + 1];
-    if (next && !next.startsWith('--')) {
-      args[key] = next;
-      i += 1;
-    } else {
-      args[key] = true;
-    }
-  }
-  return args;
-}
-
-async function promptHidden(promptText: string): Promise<string> {
-  if (!stdin.isTTY) {
-    throw new Error('Interactive password prompt requires a TTY. Use --password-stdin or ADMIN_PROVISION_PASSWORD.');
-  }
-  stdout.write(promptText);
-  stdin.setRawMode(true);
-  stdin.resume();
-  stdin.setEncoding('utf8');
-
-  let value = '';
-  return new Promise((resolve, reject) => {
-    const onData = (chunk: string) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.removeListener('data', onData);
-          stdout.write('\n');
-          resolve(value);
-          return;
-        }
-        if (ch === '\u0003') {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.removeListener('data', onData);
-          stdout.write('\n');
-          reject(new Error('Provisioning cancelled.'));
-          return;
-        }
-        if (ch === '\u007f' || ch === '\b') {
-          if (value.length > 0) value = value.slice(0, -1);
-          continue;
-        }
-        value += ch;
-      }
-    };
-    stdin.on('data', onData);
-  });
-}
-
-async function readPasswordFromStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stdin) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks).toString('utf8').replace(/\r?\n$/, '');
-}
-
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCliArgs(process.argv.slice(2), 'Use the interactive prompt, --password-stdin, or ADMIN_PROVISION_PASSWORD.');
   const rawEmail = typeof args.email === 'string' ? args.email : '';
   const rawName = typeof args.name === 'string' ? args.name : '';
   const rawRole = typeof args.role === 'string' ? args.role : undefined;

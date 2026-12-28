@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currencySchema } from '../lib/currency.js';
 
 const slugSchema = z
   .string()
@@ -11,12 +12,6 @@ const moneyDecimalSchema = z
   .string()
   .trim()
   .regex(/^\d{1,13}(\.\d{1,4})?$/, 'Enter a valid non-negative decimal price (up to 4 decimal places).');
-
-const currencySchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{3}$/, 'Use a 3-letter ISO 4217 currency code (e.g. USD).');
 
 /*
  * Image sources must be same-site paths: either a bundled asset under /images/ or a file managed by

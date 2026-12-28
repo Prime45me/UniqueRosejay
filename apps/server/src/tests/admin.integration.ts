@@ -7,11 +7,12 @@
  * admin_sessions, admin_users before running). Refuses to run against non-*_test or protected DBs.
  */
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { runScript as runScriptWith } from './support.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
@@ -69,13 +70,8 @@ const env: NodeJS.ProcessEnv = {
 };
 const tsxCli = resolve(root, '../../node_modules/tsx/dist/cli.mjs');
 
-function runScript(script: string, args: string[] = [], extraEnv: Record<string, string> = {}) {
-  return spawnSync(process.execPath, [tsxCli, script, ...args], {
-    cwd: root,
-    env: { ...env, ...extraEnv },
-    encoding: 'utf8'
-  });
-}
+const runScript = (script: string, args: string[] = [], extraEnv: Record<string, string> = {}) =>
+  runScriptWith({ ...env, ...extraEnv }, script, args);
 
 class Browser {
   cookies = new Map<string, string>();
@@ -132,7 +128,7 @@ async function waitForServer(timeoutMs = 15000) {
 
 async function main() {
   // Apply migrations first.
-  const migrateResult = runScript('src/db/migrate.ts');
+  const migrateResult = await runScript('src/db/migrate.ts');
   if (migrateResult.status !== 0) {
     throw new Error(`Migration failed: ${migrateResult.stderr || migrateResult.stdout}`);
   }
@@ -162,26 +158,26 @@ async function main() {
 
     console.log('Provisioning CLI');
     await check('rejects --password CLI argument', async () => {
-      const r = runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super', '--password', 'Nope12345678', '--confirm']);
+      const r = await runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super', '--password', 'Nope12345678', '--confirm']);
       assert.notEqual(r.status, 0);
       assert.match(r.stderr, /CLI arguments/i);
     });
     await check('requires --confirm for non-interactive provisioning', async () => {
-      const r = runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super'], {
+      const r = await runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super'], {
         ADMIN_PROVISION_PASSWORD: superPassword
       });
       assert.notEqual(r.status, 0);
       assert.match(r.stderr, /--confirm/i);
     });
     await check('rejects weak passwords', async () => {
-      const r = runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super', '--confirm'], {
+      const r = await runScript('src/admin/provision.ts', ['--email', superEmail, '--name', 'Test Super', '--confirm'], {
         ADMIN_PROVISION_PASSWORD: 'weak'
       });
       assert.notEqual(r.status, 0);
       assert.match(r.stderr, /12 characters/i);
     });
     await check('first admin is forced to super_admin and password is scrypt-hashed', async () => {
-      const r = runScript(
+      const r = await runScript(
         'src/admin/provision.ts',
         ['--email', superEmail, '--name', 'Test Super', '--role', 'admin', '--confirm'],
         { ADMIN_PROVISION_PASSWORD: superPassword }
@@ -196,7 +192,7 @@ async function main() {
       assert.notEqual(rows[0].password_hash, superPassword);
     });
     await check('duplicate administrator email is rejected (case-insensitive)', async () => {
-      const r = runScript(
+      const r = await runScript(
         'src/admin/provision.ts',
         ['--email', superEmail.toUpperCase(), '--name', 'Duplicate', '--confirm'],
         { ADMIN_PROVISION_PASSWORD: superPassword }

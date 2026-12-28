@@ -165,7 +165,8 @@ export default function AdminProductDetailPage() {
           name: name.trim(),
           slug: slug.trim(),
           categoryId,
-          currency: currency.trim().toUpperCase(),
+          // Sent only when edited, so saving other fields never rewrites or re-validates an older stored code.
+          ...(currency.trim().toUpperCase() !== product.currency ? { currency: currency.trim().toUpperCase() } : {}),
           basePrice: basePrice.trim(),
           shortDescription: shortDesc.trim(),
           description: desc.trim(),
@@ -505,8 +506,16 @@ export default function AdminProductDetailPage() {
                   maxLength={3}
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                  aria-describedby="ep-cur-note"
                   className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian disabled:bg-admin-linen/50"
                 />
+                {product.currencyIsValid ? (
+                  <p id="ep-cur-note" className="mt-1 text-[11px] text-admin-muted">ISO 4217 code, for example GHS or USD.</p>
+                ) : (
+                  <p id="ep-cur-note" className="mt-1 text-[11px] text-admin-wine">
+                    {product.currency} is not a current ISO 4217 code. Correct it before publishing.
+                  </p>
+                )}
               </div>
               <div>
                 <label htmlFor="ep-price" className="block text-xs font-medium text-admin-charcoal">

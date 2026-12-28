@@ -85,7 +85,7 @@ npm run admin:provision --workspace apps/server -- --email you@your-domain.com -
 ```
 See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 
-## Current migration status (verified 2026-12-20)
+## Current migration status (verified 2026-12-27)
 
 The main database `uniquerosejay` remains at migrations `0001`–`0004`. The test database `uniquerosejay_test` additionally has `0005_order_fulfilment.sql` and `0006_customer_enquiries.sql` applied for isolated Phase 3E.5/3E.6 testing.
 
@@ -97,6 +97,7 @@ The main database `uniquerosejay` remains at migrations `0001`–`0004`. The tes
 | `0004_store_hardening.sql` | applied 2026-12-20 (Phase 3D) | applied |
 | `0005_order_fulfilment.sql` | not applied | applied on test database for Phase 3E.5 |
 | `0006_customer_enquiries.sql` | not applied | applied on test database for Phase 3E.6 |
+| `0007_iso_currencies.sql` | not applied | applied on test database for Phase 3E |
 
 Before `0004` was applied to `uniquerosejay`, a custom-format `pg_dump` backup was taken outside the repository and Desktop (`C:\Users\user\urj-db-backups\uniquerosejay-pre-0004-*.dump`) and verified with `pg_restore --list` (data for all 15 tables). Row counts were identical before and after the migration (9 products, 47 variants, total stock 199, 12 images, 0 orders, 1 administrator).
 
@@ -132,3 +133,20 @@ Additive customer-contact schema only. It was applied to `uniquerosejay_test` fo
 - `notification_outbox`: provider-independent event log with `PENDING`, `NOT_CONFIGURED`, `SENT` and `FAILED` states.
 - Indexes support status/date, email and event lookups.
 - Existing orders, products, inventory and fulfilment records are unchanged.
+
+## Migration 0007_iso_currencies (Phase 3E)
+
+Additive only. Applied to `uniquerosejay_test`; **not applied** to `uniquerosejay`.
+- `currencies`: the 155 current ISO 4217 national and regional codes, identical to `apps/server/src/lib/currency.ts` (a test compares them).
+- Foreign keys from `products.currency`, `orders.currency` and `order_items.currency`, created `NOT VALID`. New rows and currency changes are checked. Existing rows are not read, changed or rejected, and an existing row with an old invalid code can still be edited or archived while its currency stays the same.
+- The API enforces the same rule without this migration, so `0007` is a second line of defence rather than a prerequisite.
+
+Find invalid stored codes (read-only; needs `0007`):
+
+```sql
+SELECT 'products' AS source, id::text, currency FROM products WHERE currency NOT IN (SELECT code FROM currencies)
+UNION ALL SELECT 'orders', id::text, currency FROM orders WHERE currency NOT IN (SELECT code FROM currencies)
+UNION ALL SELECT 'order_items', id::text, currency FROM order_items WHERE currency NOT IN (SELECT code FROM currencies);
+```
+
+Known invalid value in `uniquerosejay` (2026-12-27): one unpublished draft product, slug `polo`, currency `GHC`. It was reported and deliberately not changed. An administrator must confirm the intended currency **and** price; the API refuses to publish it until then. After that, a later migration can run `VALIDATE CONSTRAINT`.

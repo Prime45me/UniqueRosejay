@@ -205,6 +205,7 @@ Run these only against a disposable `*_test` database:
 
 ```powershell
 npm run test:store-ops  --workspace apps/server   # Phase 3C operations
+npm run test:currency   --workspace apps/server   # Phase 3E: ISO 4217 validation in the API and the database
 npm run test:hardening  --workspace apps/server   # Phase 3D: media, idempotency, concurrency, restock-once, audit, RBAC
 ```
 

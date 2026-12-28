@@ -4,6 +4,13 @@
 **Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, uncommitted and not deployed; verified on `uniquerosejay_test`). `uniquerosejay` still has migrations `0001`–`0004` only.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`. Migrations `0005` and `0006` need approval before they are applied to `uniquerosejay`; enquiries cannot be saved there until then.
 
+## Phase 3E: admin security and currency validation (2026-12-27)
+
+- Administrators can change their own password, a `super_admin` can reset another administrator's, and `npm run admin:recover` recovers a locked-out `super_admin` from the server. Every change signs the account out everywhere and is audited. See `docs/ADMINISTRATION.md`.
+- Currency codes are checked against the current ISO 4217 list in the API, and in the database once `0007` is applied. `0007` is on `uniquerosejay_test` only and needs approval for `uniquerosejay`.
+- `uniquerosejay` holds one invalid value, not changed: draft product `polo` is stored as `GHC`.
+- Implemented on `phase-2-design-integration`; not committed or deployed.
+
 ## Production readiness (2026-12-23)
 
 - Public pages, policy drafts, enquiry form, production configuration and deployment guide completed. Policies are drafts that still need client and legal review.

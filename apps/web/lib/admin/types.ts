@@ -250,6 +250,8 @@ export interface AdminProductDetail {
   specifications: { label: string; value: string }[];
   options: { key: string; label: string; display: 'pill' | 'swatch'; values: { value: string; hex?: string }[] }[];
   currency: string;
+  /** False for a code saved before ISO 4217 validation, for example GHC. */
+  currencyIsValid: boolean;
   basePrice: string;
   isPublished: boolean;
   isFeatured: boolean;

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { pool } from '../db/client.js';
+import { isIsoCurrency } from '../lib/currency.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken, newToken, safeEqualHex } from '../lib/security.js';
 import { money, PUBLIC_PRODUCT } from './catalogue.js';
@@ -99,7 +100,8 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
 
     const currencies = new Set(lines.map((line) => line.currency));
     if (currencies.size !== 1) throw ApiError.conflict('Items priced in different currencies cannot be ordered together');
-    const currency = [...currencies][0];
+    const currency = [...currencies][0].trim();
+    if (!isIsoCurrency(currency)) throw ApiError.conflict('These items cannot be ordered online at the moment. Please contact us.');
 
     let reference = newReference();
     for (let attempt = 0; attempt < 3; attempt += 1) {

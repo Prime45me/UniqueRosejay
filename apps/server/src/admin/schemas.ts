@@ -37,6 +37,23 @@ export const updateAdminUserBody = z
     message: 'Provide at least one field to update.'
   });
 
+const currentPasswordSchema = z
+  .string({ error: 'Enter your current password.' })
+  .min(1, 'Enter your current password.')
+  .max(128, 'Password is too long.');
+
+/** Shared by the self-service change and the super_admin reset; both re-check the caller's own password. */
+const newPasswordFields = {
+  currentPassword: currentPasswordSchema,
+  newPassword: strongPasswordSchema,
+  confirmPassword: z.string({ error: 'Confirm the new password.' })
+};
+const passwordsMatch = (data: { newPassword: string; confirmPassword: string }) => data.newPassword === data.confirmPassword;
+const mismatch = { message: 'The new passwords do not match.', path: ['confirmPassword'] };
+
+export const changeOwnPasswordBody = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
+export const resetAdminPasswordBody = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
+
 export const adminIdParams = z.object({
   id: z.string().uuid('Invalid administrator identifier.')
 });
@@ -64,4 +81,6 @@ export const auditLogQuery = z
 export type AdminLoginBody = z.infer<typeof adminLoginBody>;
 export type CreateAdminUserBody = z.infer<typeof createAdminUserBody>;
 export type UpdateAdminUserBody = z.infer<typeof updateAdminUserBody>;
+export type ChangeOwnPasswordBody = z.infer<typeof changeOwnPasswordBody>;
+export type ResetAdminPasswordBody = z.infer<typeof resetAdminPasswordBody>;
 export type AuditLogQuery = z.infer<typeof auditLogQuery>;

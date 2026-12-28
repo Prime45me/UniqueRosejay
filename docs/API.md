@@ -36,6 +36,7 @@ While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `PO
 - Success: `{ "data": … , "meta"?: { … } }` (lists put pagination in `meta`: `page`, `pageSize`, `total`).
 - Error: `{ "error": { "code": "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "INTERNAL_ERROR", "message": "…", "details"?: [ { "path", "message" } ] } }`.
 - Money is `{ "amount": "245.0000", "currency": "XXX" }`, a decimal string plus an ISO 4217 code; never a float.
+- Currency codes sent to the API are trimmed, upper-cased and checked against the current ISO 4217 list (`apps/server/src/lib/currency.ts`). `ghs` becomes `GHS`; withdrawn (`GHC`), unknown, fund, metal, testing and no-currency codes return 400 with `path: "currency"`.
 - Dates are ISO 8601 (`YYYY-MM-DD` for stay dates; UTC timestamps otherwise).
 - Unknown `/api` routes return 404 in this envelope. Malformed JSON returns 400.
 - CORS: only origins listed in `CORS_ORIGINS` may send credentialed requests.

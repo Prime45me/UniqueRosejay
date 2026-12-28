@@ -136,6 +136,8 @@ Never run `db:seed:demo` or any `test:*` script against production. The demo see
 
 ### Migrations `0005` and `0006`
 
+`0007_iso_currencies.sql` (Phase 3E) is also pending and `db:migrate:prod` applies every pending file, so it runs in the same step. It is additive and safe with existing invalid currency values; see `docs/DATABASE.md`.
+
 Both only add things: no existing column, row, constraint or index is changed or removed. They were rehearsed on `uniquerosejay_test` in a rolled-back transaction, from the exact `0001`–`0004` structure of the main database, with existing orders in place.
 
 | | `0005_order_fulfilment.sql` | `0006_customer_enquiries.sql` |
@@ -149,7 +151,7 @@ They do not depend on each other, but the runner always applies them in number o
 
 1. Stop the API, or choose a quiet time: `0005` briefly locks `orders`.
 2. Back up and confirm the backup can be listed (step 2 above). Continue only if it can.
-3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006` pending.
+3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006`, `0007` pending.
 4. Run `db:migrate:prod`, then `db:status:prod` again: 0 pending.
 5. Start the new API and check `/api/health/ready`, one order in the admin area and one test enquiry.
 

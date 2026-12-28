@@ -45,6 +45,27 @@ npm run admin:provision --workspace apps/server -- --email you@your-domain.com -
 Remove-Item Env:ADMIN_PROVISION_PASSWORD
 ```
 
+## Passwords (Phase 3E)
+
+Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. No email is sent, and there is no public "forgot password" endpoint, because the platform has no verified email delivery.
+
+- **Change your own password** (`/admin/settings`, any role): needs the current password and the new one twice. You are signed out everywhere and sign in again.
+- **Reset another administrator's password** (`/admin/users`, `admins:manage`): the `super_admin` re-enters **their own** password, so an unattended or stolen session cannot take over accounts. Share the new password privately. Resetting does not reactivate an inactive account.
+- **Limits:** 12 attempts per 15 minutes per signed-in administrator, shared by both actions and independent of IP address. A wrong current password returns `400 CURRENT_PASSWORD_INCORRECT` and leaves the session signed in.
+- **Races:** changes hold a row lock, and sign-in re-checks the stored hash under the same lock, so a sign-in made with the old password cannot leave a session behind.
+
+### Recovering a locked-out super administrator
+
+First ask another `super_admin` to reset the password. If there is none, someone with server access and the database credentials runs this in an interactive terminal:
+
+```powershell
+npm run admin:recover --workspace apps/server -- --email you@your-domain.com
+```
+
+On a built deployment use `admin:recover:prod`. The command shows which database and account it will change, asks for the new password twice without displaying it, and requires the email address to be typed to confirm. It works only for an existing, **active** `super_admin`; it never creates, promotes or reactivates an account. Password arguments are rejected. For automation, pipe the password with `--password-stdin --confirm`.
+
+Audit actions: `admin.password.changed`, `admin.password.change_failed`, `admin.password.reset`, `admin.password.reset_failed`, `admin.password.recovered` (actor `cli:recover-super-admin`). They record who, whose account, the reason for a failure and the number of sessions revoked; never a password or hash.
+
 ## Roles & Permissions
 
 The policy below is unchanged through Phase 3D. Per-administrator permission overrides are not implemented.
@@ -67,6 +88,7 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `POST /api/admin/auth/login` | Public + Origin check + Login rate limit | Authenticate and set `urj_admin_session` cookie |
 | `POST /api/admin/auth/logout` | Origin check | Revoke active session in DB and clear cookie |
 | `GET /api/admin/auth/me` | Authenticated | Return active admin profile and permissions |
+| `POST /api/admin/auth/password` | Origin check + authenticated + password limit | Change your own password (`currentPassword`, `newPassword`, `confirmPassword`); revokes all your sessions and clears the cookie |
 | `GET /api/admin/overview` | `dashboard:read` | Live PostgreSQL Store metrics, recent orders, catalogue snapshot, division status, and audit feed (if `audit:read`) |
 | `GET /api/admin/store/summary` | `store:read` | Read-only Store products, orders, and fulfilment methods |
 | `GET /api/admin/store/categories` | `store:read` | Active shoppable categories for product assignment |
@@ -77,6 +99,7 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `GET /api/admin/users` | `admins:read` | List administrators with active session counts |
 | `POST /api/admin/users` | Origin check + `admins:manage` | Provision additional administrator (`admin` or `super_admin`) |
 | `PATCH /api/admin/users/:id` | Origin check + `admins:manage` | Update role, status, or full name (revokes sessions on deactivation) |
+| `POST /api/admin/users/:id/password` | Origin check + `admins:manage` + password limit | Reset another administrator's password (same body; `currentPassword` is the caller's own); revokes the target's sessions |
 | `GET /api/admin/audit-logs` | `audit:read` | Paginated audit log. Filters: `q` (search), `actorId`, `action`, `entityType`, `entityId`, `from`/`to` (dates, inclusive), `limit` (≤ 100), `offset`. Returns `meta.total`. Each entry includes `actorName`/`actorRole` when the account still exists. |
 | `GET /api/admin/audit-logs/facets` | `audit:read` | Actions and entity types that occur (with counts), and administrators who have entries. Used by the filter menus. |
 
@@ -96,7 +119,7 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 | `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations: product details, specifications, selectable options, media, inventory and stock history, and order workflow. See `docs/STORE_OPERATIONS.md`. |
 | `/admin/users` | Super Admin user management, provisioning modal, role/status confirmation dialogs, and the 25 most recent audit events (links to the full log) |
 | `/admin/audit` | Super Admin audit log (Phase 3D): search; filters by administrator, action, entity and date; 25-per-page paging; before/after detail per event; shareable filter URLs. Users without `audit:read` see a restricted-access message, and the API returns `403`. |
-| `/admin/settings` | Read-only security posture summary and active administrator permissions |
+| `/admin/settings` | Change your password, plus a read-only security posture summary and active administrator permissions |
 
 ## Environment Variables
 
@@ -121,6 +144,9 @@ Always run integration tests against a dedicated `*_test` database (never `uniqu
 # Admin integration suite (CLI provisioning, auth, RBAC, CSRF, revocation, audit hygiene)
 $env:TEST_DATABASE_URL = "postgresql://postgres:<password>@localhost:5001/uniquerosejay_test"
 npm run test:admin --workspace apps/server
+
+# Password change, reset, recovery command and audit integrity
+npm run test:password --workspace apps/server
 
 # Store regression suite
 npm run test:store --workspace apps/server

@@ -2,6 +2,7 @@
 
 import { Panel, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { PasswordForm } from '@/components/admin/PasswordForm';
 import { formatRole } from '@/lib/admin/format';
 
 export default function AdminSettingsPage() {
@@ -41,14 +42,29 @@ export default function AdminSettingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-admin-line bg-white px-6 py-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <StatusPill label="Read-only summary" tone="neutral" />
             {admin ? <StatusPill label={formatRole(admin.role)} tone="wine" /> : null}
           </div>
           <p className="mt-2 max-w-2xl text-sm text-admin-muted">
-            Verified security posture and enterprise configuration summary. Editable enterprise settings (currencies, tax policies, notification routing) are deferred until business rules are confirmed.
+            Change your password and review the security configuration. Editable enterprise settings (currencies, tax policies, notification routing) are deferred until business rules are confirmed.
           </p>
         </div>
       </div>
+
+      <Panel kicker="Your Account" title="Change password">
+        <div className="max-w-md p-5">
+          <p className="mb-4 text-xs leading-relaxed text-admin-muted">
+            Changing your password signs you out on every device, including this one. You then sign in with the new password.
+          </p>
+          <PasswordForm
+            endpoint="/api/admin/auth/password"
+            idPrefix="change-password"
+            newPasswordLabel="New password"
+            submitLabel="Change password"
+            // A full page load drops every piece of signed-in state held in memory.
+            onSuccess={() => window.location.assign('/admin/login?notice=password-changed')}
+          />
+        </div>
+      </Panel>
 
       <Panel kicker="Security Posture" title="Authentication & session controls">
         <ul className="divide-y divide-admin-line">

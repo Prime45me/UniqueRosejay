@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../db/client.js';
+import { isIsoCurrency } from '../lib/currency.js';
 import { ApiError } from '../lib/http.js';
 import { stockStatus } from '../store/catalogue.js';
 import { recordAuditLog } from './audit.js';
@@ -54,6 +55,9 @@ function mapPgError(err: unknown, context: string): never {
     throw ApiError.conflict(`Duplicate record conflict while ${context}.`);
   }
   if (pgErr.code === '23503') {
+    if (String(pgErr.constraint ?? '').includes('currency')) {
+      throw ApiError.badRequest('Use a current ISO 4217 currency code, for example GHS or USD.');
+    }
     throw ApiError.badRequest(`Invalid reference while ${context}.`);
   }
   if (pgErr.code === '23514') {
@@ -756,6 +760,7 @@ export async function getAdminProduct(id: string) {
     specifications: p.specifications,
     options: p.options,
     currency: p.currency.trim(),
+    currencyIsValid: isIsoCurrency(p.currency.trim()),
     basePrice: p.base_price,
     isPublished: p.is_published,
     isFeatured: p.is_featured,
@@ -1008,6 +1013,11 @@ export async function updateAdminProduct(
     if (input.isPublished === true && nextArchived) {
       throw ApiError.badRequest('Restore the archived product before publishing it.');
     }
+    // Older rows may hold a code saved before ISO 4217 validation. They stay editable, but cannot go on sale.
+    const nextCurrency = input.currency ?? prev.currency.trim();
+    if (nextPublished && !prev.is_published && !isIsoCurrency(nextCurrency)) {
+      throw ApiError.badRequest(`Correct the product’s currency before publishing it: ${nextCurrency} is not a current ISO 4217 code.`);
+    }
 
     await client.query(
       `UPDATE products SET
@@ -1041,7 +1051,7 @@ export async function updateAdminProduct(
         input.careNotes === undefined ? prev.care_notes : input.careNotes,
         JSON.stringify(input.specifications ?? prev.specifications),
         JSON.stringify(input.options ?? prev.options),
-        input.currency ?? prev.currency.trim(),
+        nextCurrency,
         input.basePrice ?? prev.base_price,
         nextPublished,
         input.isFeatured ?? prev.is_featured,
@@ -1064,7 +1074,7 @@ export async function updateAdminProduct(
       name: input.name ?? prev.name,
       slug: input.slug ?? prev.slug,
       basePrice: input.basePrice ?? prev.base_price,
-      currency: input.currency ?? prev.currency.trim(),
+      currency: nextCurrency,
       isPublished: nextPublished,
       isFeatured: input.isFeatured ?? prev.is_featured,
       archived: nextArchived
