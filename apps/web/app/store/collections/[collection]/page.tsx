@@ -6,6 +6,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { CategoryNav } from '@/components/store/CatalogueControls';
 import { LookbookGrid, LookbookNote } from '@/components/store/Lookbook';
 import { Container } from '@/components/ui/Container';
+import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import { Kicker } from '@/components/ui/Typography';
 import { categoryDirectory } from '@/lib/content';
 import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
@@ -56,6 +57,7 @@ export default async function CollectionPage({ params }: Params) {
             className="object-cover"
             style={{ objectPosition: collection.cover.focalPoint }}
           />
+          <ImageViewerTrigger images={[collection.cover]} />
         </div>
       </div>
 

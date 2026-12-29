@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { Icon } from '@/components/ui/Icon';
+import { ImageViewerTrigger, type ViewerImage } from '@/components/ui/ImageViewer';
 import type { SiteImage } from '@/lib/types';
 
 interface MediaProps {
@@ -15,6 +16,11 @@ interface MediaProps {
   placeholderLabel?: string;
   /** Optional second image revealed on hover (fashion lookbook cards). */
   hoverImage?: SiteImage;
+  /**
+   * Lets visitors open the image in the larger viewer. Pass `images` and `index` to browse a collection.
+   * Not for frames inside a link; links placed over the frame need `relative z-20`.
+   */
+  viewer?: true | { images?: ViewerImage[]; index?: number; note?: string };
   /** Overlay content (captions, gradients) positioned inside the frame. */
   children?: React.ReactNode;
 }
@@ -32,6 +38,7 @@ export function Media({
   imageClassName = '',
   placeholderLabel = 'Photograph not available',
   hoverImage,
+  viewer,
   children
 }: MediaProps) {
   return (
@@ -63,6 +70,13 @@ export function Media({
         <ImagePlaceholder label={placeholderLabel} />
       )}
       {children}
+      {image && viewer ? (
+        <ImageViewerTrigger
+          images={(viewer !== true && viewer.images) || [image]}
+          index={viewer === true ? 0 : viewer.index}
+          note={viewer === true ? undefined : viewer.note}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
+import type { ViewerImage } from '@/components/ui/ImageViewer';
 import { Media } from '@/components/ui/Media';
 import { COLLECTIONS, collectionHref, type LookbookItem } from '@/lib/store/collections';
 
@@ -28,7 +29,8 @@ export function CollectionTiles() {
   );
 }
 
-function LookbookCard({ item, priority }: { item: LookbookItem; priority: boolean }) {
+/** The photograph opens the image viewer; the rest of the card leads to an enquiry about the piece. */
+function LookbookCard({ item, priority, gallery, index }: { item: LookbookItem; priority: boolean; gallery: ViewerImage[]; index: number }) {
   const idea = item.source === 'style';
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-colors hover:border-ink-subtle">
@@ -37,6 +39,7 @@ function LookbookCard({ item, priority }: { item: LookbookItem; priority: boolea
         frameClassName="aspect-portrait border-b border-hairline"
         sizes="(min-width: 1024px) 300px, 50vw"
         priority={priority}
+        viewer={{ images: gallery, index }}
         imageClassName="transition-transform duration-700 ease-out group-hover:scale-[1.04]"
       >
         {idea ? <span className="absolute left-2 top-2 rounded-sm bg-canvas/95 px-2 py-1 text-caption font-medium text-ink">Style idea</span> : null}
@@ -59,11 +62,13 @@ function LookbookCard({ item, priority }: { item: LookbookItem; priority: boolea
 }
 
 export function LookbookGrid({ items, priority = false }: { items: LookbookItem[]; priority?: boolean }) {
+  const gallery = items.map((item) => ({ ...item.image, caption: item.source === 'style' ? `${item.name} (style idea)` : item.name }));
+
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
       {items.map((item, index) => (
         <li key={item.slug}>
-          <LookbookCard item={item} priority={priority && index < 4} />
+          <LookbookCard item={item} priority={priority && index < 4} gallery={gallery} index={index} />
         </li>
       ))}
     </ul>

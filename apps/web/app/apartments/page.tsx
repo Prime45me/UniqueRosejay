@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
-import { RepresentativeNote, ShowcaseCard } from '@/components/stays/ShowcaseCard';
+import { REPRESENTATIVE_NOTE, RepresentativeNote, ShowcaseCard } from '@/components/stays/ShowcaseCard';
 import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
 import { Kicker } from '@/components/ui/Typography';
@@ -25,6 +25,7 @@ export default async function ApartmentsPage() {
           frameClassName="aspect-[3/4] sm:aspect-[16/9] lg:aspect-[16/7]"
           sizes="(min-width: 1280px) 1216px, 100vw"
           priority
+          viewer={{ note: REPRESENTATIVE_NOTE }}
         >
           <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/20 to-transparent p-6 text-white sm:p-10 lg:p-14">
             <div className="max-w-3xl">

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
+import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import type { ApiImage } from '@/lib/store/types';
 
 /** Main image + thumbnail rail. Lookbook products use a tall 3:4 frame; appliances 4:3. */
@@ -30,6 +31,7 @@ export function ProductGallery({ images, name, portrait }: { images: ApiImage[];
             <span className="text-sm text-ink">Photograph not available</span>
           </div>
         )}
+        <ImageViewerTrigger images={images} index={active} onIndexChange={setActive} />
       </div>
 
       {images.length > 1 ? (

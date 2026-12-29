@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
-import { RepresentativeNote, ShowcaseRow } from '@/components/stays/ShowcaseCard';
+import { REPRESENTATIVE_NOTE, RepresentativeNote, ShowcaseRow } from '@/components/stays/ShowcaseCard';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
@@ -26,6 +26,7 @@ export default async function HotelsPage() {
           frameClassName="aspect-[3/4] sm:aspect-[16/9] lg:aspect-[16/7]"
           sizes="(min-width: 1280px) 1216px, 100vw"
           priority
+          viewer={{ note: REPRESENTATIVE_NOTE }}
         >
           <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/25 to-transparent p-6 text-canvas sm:p-10 lg:p-14">
             <div className="max-w-3xl">
@@ -36,7 +37,7 @@ export default async function HotelsPage() {
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
                 Hospitality shaped by a sense of place, thoughtful rooms and the moments in between.
               </p>
-              <ButtonLink href="#settings" variant="inverse" className="mt-6">
+              <ButtonLink href="#settings" variant="inverse" className="relative z-20 mt-6">
                 Explore Hotels
               </ButtonLink>
             </div>

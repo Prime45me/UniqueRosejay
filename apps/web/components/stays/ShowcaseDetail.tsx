@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
-import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { REPRESENTATIVE_NOTE, RepresentativeNote } from '@/components/stays/ShowcaseCard';
 import { ShowcaseGallery } from '@/components/stays/ShowcaseGallery';
 import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
@@ -27,6 +27,8 @@ export function ShowcaseDetail({
   aside?: ReactNode;
   enquiry: { title: string; text: string; cta: string };
 }) {
+  const spaceImages = showcase.spaces.map((space) => ({ ...space.image, caption: space.name }));
+
   return (
     <>
       <Container className="pt-5 lg:pt-7">
@@ -43,7 +45,7 @@ export function ShowcaseDetail({
             </li>
           </ol>
         </nav>
-        <ShowcaseGallery images={showcase.images} label={showcase.name}>
+        <ShowcaseGallery images={showcase.images} label={showcase.name} note={REPRESENTATIVE_NOTE}>
           <div className="pointer-events-none absolute inset-0 flex items-end bg-gradient-to-t from-black/85 via-black/20 to-transparent p-6 text-white sm:p-10 lg:p-14">
             <div className="max-w-3xl">
               <Kicker tone="light">{showcase.tagline}</Kicker>
@@ -74,6 +76,7 @@ export function ShowcaseDetail({
             image={showcase.aerial}
             frameClassName="aspect-[4/3] rounded-sm sm:aspect-[16/7]"
             sizes="(min-width: 1280px) 1216px, 100vw"
+            viewer={{ note: REPRESENTATIVE_NOTE }}
           />
         </Container>
       ) : null}
@@ -87,12 +90,13 @@ export function ShowcaseDetail({
             as="ul"
             className={`mt-8 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 ${showcase.spaces.length === 3 ? 'lg:grid-cols-3' : ''}`}
           >
-            {showcase.spaces.map((space) => (
+            {showcase.spaces.map((space, index) => (
               <li key={space.name}>
                 <Media
                   image={space.image}
                   frameClassName="aspect-[4/3] rounded-sm"
                   sizes="(min-width: 1024px) 590px, (min-width: 640px) 50vw, 100vw"
+                  viewer={{ images: spaceImages, index, note: REPRESENTATIVE_NOTE }}
                 />
                 <Kicker className="mt-4">{space.kicker}</Kicker>
                 <h3 className="mt-1 font-display text-2xl font-semibold text-ink">{space.name}</h3>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
-import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { REPRESENTATIVE_NOTE, RepresentativeNote } from '@/components/stays/ShowcaseCard';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { CollectionTiles } from '@/components/store/Lookbook';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
@@ -136,6 +136,7 @@ export default async function HomePage() {
               frameClassName="h-72 rounded-sm border border-hairline sm:h-96 lg:h-full lg:min-h-[440px]"
               sizes="(min-width: 1280px) 760px, (min-width: 1024px) 58vw, 100vw"
               priority
+              viewer
             />
           </div>
         </div>
@@ -230,6 +231,7 @@ export default async function HomePage() {
               image={IMAGES.editorialApplianceShowroom}
               frameClassName="aspect-wide rounded-sm border border-hairline bg-surface-elevated lg:col-span-7"
               sizes="(min-width: 1024px) 700px, 100vw"
+              viewer
             />
           </div>
 
@@ -272,7 +274,12 @@ export default async function HomePage() {
         <Reveal as="div" className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           {STAYS.map((stay) => (
             <article key={stay.href} className="flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated">
-              <Media image={stay.image} frameClassName="aspect-wide" sizes="(min-width: 1024px) 600px, 100vw" />
+              <Media
+                image={stay.image}
+                frameClassName="aspect-wide"
+                sizes="(min-width: 1024px) 600px, 100vw"
+                viewer={{ note: REPRESENTATIVE_NOTE }}
+              />
               <div className="flex flex-1 flex-col items-start justify-between p-6 sm:p-8">
                 <div>
                   <Kicker>{stay.kicker}</Kicker>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
-import { RepresentativeNote } from '@/components/stays/ShowcaseCard';
+import { REPRESENTATIVE_NOTE, RepresentativeNote } from '@/components/stays/ShowcaseCard';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Media } from '@/components/ui/Media';
@@ -66,6 +66,7 @@ export default function AboutPage() {
             frameClassName="aspect-[16/10] rounded-sm border border-hairline"
             sizes="(min-width: 1024px) 600px, 100vw"
             priority
+            viewer={{ note: REPRESENTATIVE_NOTE }}
           />
           <figcaption className="mt-2">
             <RepresentativeNote />

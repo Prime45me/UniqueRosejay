@@ -54,11 +54,14 @@ export function ShowcaseCard({ showcase, href }: { showcase: Showcase; href: str
   );
 }
 
+export const REPRESENTATIVE_NOTE = 'Photography is representative and does not show URJ properties.';
+
 /** The single, quiet disclosure that photography is not of a URJ property. */
 export function RepresentativeNote({ children }: { children?: React.ReactNode }) {
   return (
     <p className="text-xs leading-relaxed text-ink-subtle">
-      Photography is representative and does not show URJ properties.{children ? <> {children}</> : null}
+      {REPRESENTATIVE_NOTE}
+      {children ? <> {children}</> : null}
     </p>
   );
 }

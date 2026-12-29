@@ -4,9 +4,21 @@ import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { SiteImage } from '@/lib/types';
+import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import { ImagePlaceholder } from '@/components/ui/Media';
 
-export function ShowcaseGallery({ images, label, children }: { images: SiteImage[]; label: string; children?: ReactNode }) {
+export function ShowcaseGallery({
+  images,
+  label,
+  note,
+  children
+}: {
+  images: SiteImage[];
+  label: string;
+  /** Disclosure repeated in the enlarged view. */
+  note?: string;
+  children?: ReactNode;
+}) {
   const [active, setActive] = useState(0);
   const image = images[active];
 
@@ -28,6 +40,7 @@ export function ShowcaseGallery({ images, label, children }: { images: SiteImage
           <ImagePlaceholder label={`${label} photograph`} />
         )}
         {children}
+        <ImageViewerTrigger images={images} index={active} note={note} onIndexChange={setActive} />
       </div>
 
       {images.length > 1 ? (

@@ -9,6 +9,7 @@ import { StoreToolbar } from '@/components/store/StoreToolbar';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Icon } from '@/components/ui/Icon';
+import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import { Reveal } from '@/components/ui/Reveal';
 import { Kicker } from '@/components/ui/Typography';
 import { categoryDirectory } from '@/lib/content';
@@ -145,7 +146,10 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
             </div>
             <div className="relative h-52 bg-surface sm:h-60 lg:col-span-6 lg:h-auto lg:min-h-[16rem]">
               {banner ? (
-                <Image src={banner.src} alt={banner.alt} fill priority sizes="(min-width: 1024px) 640px, 100vw" className="object-cover" />
+                <>
+                  <Image src={banner.src} alt={banner.alt} fill priority sizes="(min-width: 1024px) 640px, 100vw" className="object-cover" />
+                  <ImageViewerTrigger images={[banner]} />
+                </>
               ) : null}
             </div>
           </div>
