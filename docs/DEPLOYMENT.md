@@ -136,7 +136,7 @@ Never run `db:seed:demo` or any `test:*` script against production. The demo see
 
 ### Migrations `0005` and `0006`
 
-`0007_iso_currencies.sql` (Phase 3E) is also pending and `db:migrate:prod` applies every pending file, so it runs in the same step. It is additive and safe with existing invalid currency values; see `docs/DATABASE.md`.
+These steps are for a database that does not have them yet; the local `uniquerosejay` database received `0005`–`0007` on 2026-12-29. `db:migrate:prod` applies every pending file, so `0007_iso_currencies.sql` (Phase 3E) runs in the same step. It is additive and safe with existing invalid currency values; see `docs/DATABASE.md`.
 
 Both only add things: no existing column, row, constraint or index is changed or removed. They were rehearsed on `uniquerosejay_test` in a rolled-back transaction, from the exact `0001`–`0004` structure of the main database, with existing orders in place.
 
@@ -162,7 +162,7 @@ They do not depend on each other, but the runner always applies them in number o
 
 ### The existing `uniquerosejay` database
 
-It currently holds only demonstration products and has migrations `0005` and `0006` **pending**. Until `0006` is applied, the enquiry form cannot save anything and tells the visitor so. Prefer a new, empty production database over promoting this one. If it is promoted, its demonstration products stay hidden from the public site, and two category group descriptions should be reworded in the admin area ("presented lookbook-style", "presented showroom-style").
+It currently holds only demonstration products and has migrations `0001`–`0007` applied. Prefer a new, empty production database over promoting this one. If it is promoted, its demonstration products stay hidden from the public site, and two category group descriptions should be reworded in the admin area ("presented lookbook-style", "presented showroom-style").
 
 ## Verification checklist
 

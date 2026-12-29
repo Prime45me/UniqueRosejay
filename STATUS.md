@@ -1,8 +1,8 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, uncommitted and not deployed; verified on `uniquerosejay_test`). `uniquerosejay` still has migrations `0001`–`0004` only.
-**Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`. Migrations `0005` and `0006` need approval before they are applied to `uniquerosejay`; enquiries cannot be saved there until then.
+**Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, committed but not merged to `main` or deployed; verified on `uniquerosejay_test`). Both local databases have migrations `0001`–`0007`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
+**Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
 
 ## Customer basket and checkout (2026-12-29)
 
@@ -13,15 +13,15 @@
 ## Phase 3E.7: administrator operational experience (2026-12-29)
 
 - The admin dashboard shows order stages, payment queues, stock warnings and recent Store activity; every figure opens the matching records. Orders and inventory have more filters, and a Reports page adds date-range summaries and CSV exports. See `docs/STORE_OPERATIONS.md`.
-- No migration was added. The order detail page still needs `0005`, which is not applied to `uniquerosejay`.
+- No migration was added. The order detail page needs `0005`, applied to `uniquerosejay` on 2026-12-29.
 - No revenue is reported, because no payment can be verified.
 - Implemented on `phase-2-design-integration`; not merged to `main` or deployed.
 
 ## Phase 3E: admin security and currency validation (2026-12-27)
 
 - Administrators can change their own password, a `super_admin` can reset another administrator's, and `npm run admin:recover` recovers a locked-out `super_admin` from the server. Every change signs the account out everywhere and is audited. See `docs/ADMINISTRATION.md`.
-- Currency codes are checked against the current ISO 4217 list in the API, and in the database once `0007` is applied. `0007` is on `uniquerosejay_test` only and needs approval for `uniquerosejay`.
-- `uniquerosejay` holds one invalid value, not changed: draft product `polo` is stored as `GHC`.
+- Currency codes are checked against the current ISO 4217 list in the API, and in the database by `0007`, applied to `uniquerosejay` on 2026-12-29.
+- No invalid currency remains in `uniquerosejay` (checked 2026-12-29); product `polo`, earlier stored as `GHC`, is now `USD`.
 - Implemented on `phase-2-design-integration`; not committed or deployed.
 
 ## Production readiness (2026-12-23)
@@ -31,7 +31,7 @@
 - Tests on `uniquerosejay_test`: Store 26, Admin 16, Store operations 20, Enquiries 7, Hardening 33, Production 9; 111 of 111 passed. Hardening first failed once with `ECONNRESET`; the test helper blocked its own process and was corrected.
 - React error #418 fixed. Cause: a bug in the React version bundled with Next.js 15.5, triggered site-wide when page content was not ready as React started inside `<main>`. `components/layout/PageSlot.tsx` avoids it; see `docs/DEPLOYMENT.md`.
 - Cloudinary image storage added (`MEDIA_PROVIDER=cloudinary`), tested against a local stand-in only. Default stays local disk; no existing image was moved.
-- Migration checksums now ignore line endings, so a Linux checkout is not refused. `0005` and `0006` were rehearsed on the test database and still need approval for `uniquerosejay`.
+- Migration checksums now ignore line endings, so a Linux checkout is not refused. `0005` and `0006` were rehearsed on the test database, then applied to `uniquerosejay` on 2026-12-29.
 - Not checked in a browser: the open-ordering flow, the read-only `admin` account, image upload, and admin on tablet and mobile. The full browser check was not repeated after the #418 fix.
 
 ## Client-confirmed direction
