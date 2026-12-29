@@ -2,8 +2,16 @@ import type { PoolClient } from 'pg';
 import { pool } from '../db/client.js';
 import { isIsoCurrency } from '../lib/currency.js';
 import { ApiError } from '../lib/http.js';
-import { stockStatus } from '../store/catalogue.js';
+import { stockStatus, stockStatusSql } from '../store/catalogue.js';
 import { recordAuditLog } from './audit.js';
+import {
+  AWAITING_PAYMENT_SQL,
+  PAID_TO_PROCESS_SQL,
+  dateRangeSql,
+  hasFulfilmentTracking,
+  orderStageSql,
+  type OrderStage
+} from './orderStages.js';
 import { deleteManagedImage, storeProductImage, validateImageUpload } from './media.js';
 import type { AuthenticatedAdmin } from './auth.js';
 import type {
@@ -571,6 +579,12 @@ export async function listAdminProducts(q: AdminProductListQuery) {
     where.push(`(c.slug = ${p} OR g.slug = ${p})`);
   }
 
+  if (q.stockStatus !== 'all') {
+    if (q.status !== 'archived') where.push('p.archived_at IS NULL');
+    where.push(`(SELECT ${stockStatusSql('COALESCE(sum(av.stock_quantity), 0)')}
+                   FROM product_variants av WHERE av.product_id = p.id AND av.is_active) = ${add(q.stockStatus)}`);
+  }
+
   if (q.q) {
     const like = add(`%${escapeLike(q.q)}%`);
     where.push(`(
@@ -603,6 +617,7 @@ export async function listAdminProducts(q: AdminProductListQuery) {
     variant_count: number;
     active_variant_count: number;
     stock_units: number;
+    active_stock_units: number;
     image_src: string | null;
     image_alt: string | null;
     updated_at: Date;
@@ -615,6 +630,7 @@ export async function listAdminProducts(q: AdminProductListQuery) {
        count(v.id)::int AS variant_count,
        count(v.id) FILTER (WHERE v.is_active)::int AS active_variant_count,
        COALESCE(sum(v.stock_quantity), 0)::int AS stock_units,
+       COALESCE(sum(v.stock_quantity) FILTER (WHERE v.is_active), 0)::int AS active_stock_units,
        img.src AS image_src,
        img.alt AS image_alt,
        p.updated_at,
@@ -654,7 +670,8 @@ export async function listAdminProducts(q: AdminProductListQuery) {
       variantCount: r.variant_count,
       activeVariantCount: r.active_variant_count,
       stockUnits: r.stock_units,
-      stockStatus: stockStatus(r.stock_units),
+      // What customers can buy: units held by inactive variants do not count.
+      stockStatus: stockStatus(r.active_stock_units),
       image: r.image_src ? { src: r.image_src, alt: r.image_alt ?? r.name } : null,
       updatedAt: r.updated_at.toISOString()
     })),
@@ -1687,9 +1704,8 @@ export async function listAdminInventory(q: InventoryListQuery) {
     const p = add(q.category);
     where.push(`(c.slug = ${p} OR g.slug = ${p})`);
   }
-  if (q.stockStatus === 'in_stock') where.push('v.stock_quantity > 3');
-  else if (q.stockStatus === 'low_stock') where.push('v.stock_quantity BETWEEN 1 AND 3');
-  else if (q.stockStatus === 'out_of_stock') where.push('v.stock_quantity = 0');
+  if (q.variantStatus !== 'all') where.push(q.variantStatus === 'active' ? 'v.is_active' : 'NOT v.is_active');
+  if (q.stockStatus !== 'all') where.push(`${stockStatusSql('v.stock_quantity')} = ${add(q.stockStatus)}`);
 
   if (q.q) {
     const like = add(`%${escapeLike(q.q)}%`);
@@ -2030,10 +2046,21 @@ export async function listAdminOrders(q: AdminOrderListQuery) {
     return `$${params.length}`;
   };
 
+  const tracking = await hasFulfilmentTracking();
+  const stage = orderStageSql(tracking);
+
   if (q.status !== 'all') where.push(`o.status = ${add(q.status)}`);
+  if (q.stage === 'awaiting_payment') where.push(AWAITING_PAYMENT_SQL);
+  else if (q.stage === 'paid_to_process') where.push(PAID_TO_PROCESS_SQL);
+  else if (q.stage !== 'all') where.push(`(${stage}) = ${add(q.stage)}`);
+  if (q.payment !== 'all') where.push(`o.payment_status = ${add(q.payment)}`);
+  where.push(...dateRangeSql('o.created_at', q, add));
   if (q.q) {
     const like = add(`%${escapeLike(q.q)}%`);
-    where.push(`(o.reference ILIKE ${like} OR o.contact_name ILIKE ${like} OR o.contact_email ILIKE ${like})`);
+    where.push(`(
+      o.reference ILIKE ${like} OR o.contact_name ILIKE ${like} OR o.contact_email ILIKE ${like} OR o.contact_phone ILIKE ${like}
+      OR EXISTS (SELECT 1 FROM order_items si WHERE si.order_id = o.id AND (si.sku ILIKE ${like} OR si.product_name ILIKE ${like}))
+    )`);
   }
 
   const filterSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -2054,6 +2081,11 @@ export async function listAdminOrders(q: AdminOrderListQuery) {
     country_code: string | null;
     contains_demo_items: boolean;
     item_count: number;
+    items_summary: string | null;
+    stage: OrderStage;
+    handover_at: Date | null;
+    fulfilment_charge: string | null;
+    tax_amount: string | null;
     created_at: Date;
     updated_at: Date;
     total: number;
@@ -2072,6 +2104,11 @@ export async function listAdminOrders(q: AdminOrderListQuery) {
        o.country_code,
        o.contains_demo_items,
        COALESCE(sum(oi.quantity), 0)::int AS item_count,
+       string_agg(oi.quantity || ' x ' || oi.product_name || ' (' || oi.sku || ')', '; ' ORDER BY oi.created_at, oi.id) AS items_summary,
+       ${stage} AS stage,
+       ${tracking ? 'o.handover_at' : 'NULL::timestamptz'} AS handover_at,
+       o.fulfilment_charge::text,
+       o.tax_amount::text,
        o.created_at,
        o.updated_at,
        count(*) OVER ()::int AS total
@@ -2080,7 +2117,7 @@ export async function listAdminOrders(q: AdminOrderListQuery) {
      LEFT JOIN order_items oi ON oi.order_id = o.id
      ${filterSql}
      GROUP BY o.id, f.label
-     ORDER BY o.created_at DESC
+     ORDER BY o.created_at DESC, o.id
      LIMIT ${limitParam} OFFSET ${offsetParam}`,
     params
   );
@@ -2101,6 +2138,11 @@ export async function listAdminOrders(q: AdminOrderListQuery) {
       countryCode: r.country_code,
       containsDemoItems: r.contains_demo_items,
       itemCount: r.item_count,
+      itemsSummary: r.items_summary,
+      stage: r.stage,
+      handoverAt: r.handover_at?.toISOString() ?? null,
+      fulfilmentCharge: r.fulfilment_charge,
+      taxAmount: r.tax_amount,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString()
     })),

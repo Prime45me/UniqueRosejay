@@ -1,4 +1,4 @@
-import type { AdminRole } from './types';
+import type { AdminActivityEntry, AdminRole, OrderStage } from './types';
 
 export function formatMoney(amount: string, currency: string): string {
   const numeric = Number(amount);
@@ -80,7 +80,10 @@ export function formatAuditAction(action: string): string {
     'variant.created': 'Variant created',
     'variant.updated': 'Variant updated',
     'inventory.adjusted': 'Stock adjusted',
-    'order.status_changed': 'Order status updated'
+    'order.status_changed': 'Order status updated',
+    'order.fulfilment_note_updated': 'Fulfilment note updated',
+    'order.handover_recorded': 'Order handover recorded',
+    'report.exported': 'Store records exported'
   };
   return labels[action] ?? action;
 }
@@ -93,7 +96,8 @@ export function formatEntityType(entity: string): string {
     product_image: 'Product image',
     product_variant: 'Variant',
     order: 'Order',
-    settings: 'Settings'
+    settings: 'Settings',
+    report: 'Report'
   };
   return map[entity] ?? entity.replace(/_/g, ' ');
 }
@@ -134,6 +138,32 @@ export function formatOrderStatus(status: string): string {
     CANCELLED: 'Cancelled'
   };
   return map[status] ?? status;
+}
+
+/** Every order is in exactly one of these. Defined by the API (orderStages.ts). */
+export const ORDER_STAGE_OPTIONS: { value: OrderStage; label: string }[] = [
+  { value: 'new', label: 'New' },
+  { value: 'preparing', label: 'Preparing' },
+  { value: 'handed_over', label: 'Handed over' },
+  { value: 'fulfilled', label: 'Fulfilled' },
+  { value: 'cancelled', label: 'Cancelled' }
+];
+
+export function formatOrderStage(stage: OrderStage): string {
+  return ORDER_STAGE_OPTIONS.find((option) => option.value === stage)?.label ?? stage;
+}
+
+export function orderStageTone(stage: OrderStage): 'pending' | 'neutral' | 'wine' | 'positive' | 'negative' {
+  return ({ new: 'pending', preparing: 'wine', handed_over: 'neutral', fulfilled: 'positive', cancelled: 'negative' } as const)[stage];
+}
+
+export function formatActivity(entry: AdminActivityEntry): string {
+  if (entry.type === 'handover') return `Handover recorded for ${entry.orderReference}`;
+  if (entry.type === 'stock') {
+    const units = entry.delta ?? 0;
+    return `${entry.sku}: ${units > 0 ? '+' : ''}${units} unit${Math.abs(units) === 1 ? '' : 's'}${entry.orderReference ? ` from ${entry.orderReference}` : ''}`;
+  }
+  return entry.status === 'PENDING_REVIEW' ? `New order ${entry.orderReference}` : `${entry.orderReference}: ${formatOrderStatus(entry.status ?? '')}`;
 }
 
 export function formatPaymentStatus(status: string): string {

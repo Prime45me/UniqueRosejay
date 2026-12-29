@@ -15,12 +15,17 @@ import { MAX_LINE_QUANTITY, type ProductListQuery } from './schemas.js';
 export const PUBLIC_PRODUCT = env.STORE_SHOW_DEMO_PRODUCTS ? 'true' : 'NOT p.is_demo';
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
-const LOW_STOCK_THRESHOLD = 3;
+/** Units at or below which stock counts as low. The one definition used by the Store and administration. */
+export const LOW_STOCK_THRESHOLD = 3;
 
 export function stockStatus(quantity: number): StockStatus {
   if (quantity <= 0) return 'out_of_stock';
   return quantity <= LOW_STOCK_THRESHOLD ? 'low_stock' : 'in_stock';
 }
+
+/** The same rule as stockStatus(), for use inside a query. `quantity` must be trusted SQL. */
+export const stockStatusSql = (quantity: string) =>
+  `CASE WHEN ${quantity} <= 0 THEN 'out_of_stock' WHEN ${quantity} <= ${LOW_STOCK_THRESHOLD} THEN 'low_stock' ELSE 'in_stock' END`;
 
 export const money = (amount: string, currency: string) => ({ amount, currency: currency.trim() });
 

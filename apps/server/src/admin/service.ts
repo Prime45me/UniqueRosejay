@@ -1,7 +1,10 @@
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
+import { LOW_STOCK_THRESHOLD } from '../store/catalogue.js';
 import { recordAuditLog, redactAuditMetadata } from './audit.js';
 import type { AuthenticatedAdmin } from './auth.js';
+import { hasFulfilmentTracking, orderStageSql, type OrderStage } from './orderStages.js';
+import { getOrderPipeline, getRecentStoreActivity, getStockAlerts, getStockLevels } from './reports.js';
 import { hashPassword } from './passwords.js';
 import { hasPermission, type AdminRole, type AdminStatus } from './permissions.js';
 import type { AuditLogQuery, CreateAdminUserBody, UpdateAdminUserBody } from './schemas.js';
@@ -12,7 +15,8 @@ import type { AuditLogQuery, CreateAdminUserBody, UpdateAdminUserBody } from './
  */
 
 export async function getAdminOverview(actor: AuthenticatedAdmin) {
-  const [productStats, variantStats, categoryStats, orderStats, currencyTotals, recentOrders, catalogueSnapshot, cartStats, fulfilmentStats] =
+  const stage = orderStageSql(await hasFulfilmentTracking());
+  const [productStats, stock, categoryStats, orders, recentOrders, stockAlerts, recentActivity, cartStats, fulfilmentStats] =
     await Promise.all([
       pool.query<{ total: number; published: number; drafts: number; archived: number; demo_count: number }>(`
         SELECT
@@ -23,15 +27,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
           count(*) FILTER (WHERE is_demo)::int AS demo_count
         FROM products
       `),
-      pool.query<{ total: number; in_stock: number; low_stock: number; out_of_stock: number; total_units: number }>(`
-        SELECT
-          count(*)::int AS total,
-          count(*) FILTER (WHERE stock_quantity > 3)::int AS in_stock,
-          count(*) FILTER (WHERE stock_quantity BETWEEN 1 AND 3)::int AS low_stock,
-          count(*) FILTER (WHERE stock_quantity = 0)::int AS out_of_stock,
-          COALESCE(sum(stock_quantity), 0)::int AS total_units
-        FROM product_variants
-      `),
+      getStockLevels(),
       pool.query<{ groups: number; leaf: number }>(`
         SELECT
           count(*) FILTER (WHERE parent_id IS NULL)::int AS groups,
@@ -39,37 +35,12 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
         FROM product_categories
         WHERE is_active
       `),
-      pool.query<{
-        total: number;
-        pending_review: number;
-        confirmed: number;
-        fulfilled: number;
-        cancelled: number;
-        demo_orders: number;
-      }>(`
-        SELECT
-          count(*)::int AS total,
-          count(*) FILTER (WHERE status = 'PENDING_REVIEW')::int AS pending_review,
-          count(*) FILTER (WHERE status = 'CONFIRMED')::int AS confirmed,
-          count(*) FILTER (WHERE status = 'FULFILLED')::int AS fulfilled,
-          count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
-          count(*) FILTER (WHERE contains_demo_items)::int AS demo_orders
-        FROM orders
-      `),
-      pool.query<{ currency: string; subtotal: string; order_count: number; all_demo: boolean }>(`
-        SELECT
-          currency,
-          sum(items_subtotal)::text AS subtotal,
-          count(*)::int AS order_count,
-          bool_and(contains_demo_items) AS all_demo
-        FROM orders
-        GROUP BY currency
-        ORDER BY currency
-      `),
+      getOrderPipeline(),
       pool.query<{
         reference: string;
         contact_name: string;
         status: string;
+        stage: OrderStage;
         payment_status: string;
         currency: string;
         items_subtotal: string;
@@ -83,6 +54,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
           o.reference,
           o.contact_name,
           o.status,
+          ${stage} AS stage,
           o.payment_status,
           o.currency,
           o.items_subtotal::text,
@@ -97,36 +69,8 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
         ORDER BY o.created_at DESC
         LIMIT 8
       `),
-      pool.query<{
-        id: string;
-        slug: string;
-        name: string;
-        category_name: string;
-        currency: string;
-        base_price: string;
-        is_published: boolean;
-        is_demo: boolean;
-        variant_count: number;
-        stock_units: number;
-      }>(`
-        SELECT
-          p.id,
-          p.slug,
-          p.name,
-          c.name AS category_name,
-          p.currency,
-          p.base_price::text,
-          p.is_published,
-          p.is_demo,
-          count(v.id)::int AS variant_count,
-          COALESCE(sum(v.stock_quantity), 0)::int AS stock_units
-        FROM products p
-        JOIN product_categories c ON c.id = p.category_id
-        LEFT JOIN product_variants v ON v.product_id = p.id
-        GROUP BY p.id, c.name
-        ORDER BY p.is_published DESC, p.sort_order ASC, p.name ASC
-        LIMIT 6
-      `),
+      getStockAlerts(),
+      getRecentStoreActivity(),
       pool.query<{ active_carts: number; carts_with_items: number }>(`
         SELECT
           count(*) FILTER (WHERE expires_at > now())::int AS active_carts,
@@ -164,7 +108,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
         action: row.action,
         entityType: row.entity_type,
         entityId: row.entity_id,
-        metadata: row.metadata,
+        metadata: redactAuditMetadata(row.metadata),
         createdAt: row.created_at.toISOString()
       }))
     : [];
@@ -178,13 +122,9 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
         archived: productStats.rows[0].archived,
         demoCount: productStats.rows[0].demo_count
       },
-      variants: {
-        total: variantStats.rows[0].total,
-        inStock: variantStats.rows[0].in_stock,
-        lowStock: variantStats.rows[0].low_stock,
-        outOfStock: variantStats.rows[0].out_of_stock,
-        totalUnits: variantStats.rows[0].total_units
-      },
+      variants: stock.variants,
+      productStock: stock.products,
+      lowStockThreshold: LOW_STOCK_THRESHOLD,
       categories: categoryStats.rows[0],
       carts: {
         activeCarts: cartStats.rows[0].active_carts,
@@ -192,24 +132,22 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       },
       fulfilmentMethodsEnabled: fulfilmentStats.rows[0].enabled,
       orders: {
-        total: orderStats.rows[0].total,
-        pendingReview: orderStats.rows[0].pending_review,
-        confirmed: orderStats.rows[0].confirmed,
-        fulfilled: orderStats.rows[0].fulfilled,
-        cancelled: orderStats.rows[0].cancelled,
-        demoOrders: orderStats.rows[0].demo_orders,
-        requestedSubtotalsByCurrency: currencyTotals.rows.map((r) => ({
-          currency: r.currency,
-          amount: r.subtotal,
-          orderCount: r.order_count,
-          containsOnlyDemo: r.all_demo
-        }))
+        total: orders.total,
+        new: orders.new,
+        awaitingPayment: orders.awaiting_payment,
+        paidToProcess: orders.paid_to_process,
+        preparing: orders.preparing,
+        handedOver: orders.handed_over,
+        fulfilled: orders.fulfilled,
+        cancelled: orders.cancelled,
+        demoOrders: orders.demo
       }
     },
     recentOrders: recentOrders.rows.map((row) => ({
       reference: row.reference,
       contactName: row.contact_name,
       status: row.status,
+      stage: row.stage,
       paymentStatus: row.payment_status,
       currency: row.currency,
       itemsSubtotal: row.items_subtotal,
@@ -219,18 +157,8 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       itemCount: row.item_count,
       createdAt: row.created_at.toISOString()
     })),
-    catalogueSnapshot: catalogueSnapshot.rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      categoryName: row.category_name,
-      currency: row.currency,
-      basePrice: row.base_price,
-      isPublished: row.is_published,
-      isDemo: row.is_demo,
-      variantCount: row.variant_count,
-      stockUnits: row.stock_units
-    })),
+    stockAlerts,
+    recentActivity,
     divisions: [
       {
         key: 'store',

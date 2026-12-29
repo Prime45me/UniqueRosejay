@@ -89,7 +89,7 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `POST /api/admin/auth/logout` | Origin check | Revoke active session in DB and clear cookie |
 | `GET /api/admin/auth/me` | Authenticated | Return active admin profile and permissions |
 | `POST /api/admin/auth/password` | Origin check + authenticated + password limit | Change your own password (`currentPassword`, `newPassword`, `confirmPassword`); revokes all your sessions and clears the cookie |
-| `GET /api/admin/overview` | `dashboard:read` | Live PostgreSQL Store metrics, recent orders, catalogue snapshot, division status, and audit feed (if `audit:read`) |
+| `GET /api/admin/overview` | `dashboard:read` | Order stages and payment queues, stock levels and warnings, recent orders, recent Store activity, division status, and audit feed (if `audit:read`) |
 | `GET /api/admin/store/summary` | `store:read` | Read-only Store products, orders, and fulfilment methods |
 | `GET /api/admin/store/categories` | `store:read` | Active shoppable categories for product assignment |
 | `GET /api/admin/store/categories/tree` | `store:read` | Full group and subcategory hierarchy, including inactive categories |
@@ -117,6 +117,7 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 | `/admin/hotels` | Honest showcase-only status placeholder |
 | `/admin/apartments` | Honest showcase-only status placeholder |
 | `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations: product details, specifications, selectable options, media, inventory and stock history, and order workflow. See `docs/STORE_OPERATIONS.md`. |
+| `/admin/store/reports` | Order, product and stock summaries for a date range, and CSV exports (Phase 3E.7) |
 | `/admin/users` | Super Admin user management, provisioning modal, role/status confirmation dialogs, and the 25 most recent audit events (links to the full log) |
 | `/admin/audit` | Super Admin audit log (Phase 3D): search; filters by administrator, action, entity and date; 25-per-page paging; before/after detail per event; shareable filter URLs. Users without `audit:read` see a restricted-access message, and the API returns `403`. |
 | `/admin/settings` | Change your password, plus a read-only security posture summary and active administrator permissions |
@@ -154,4 +155,7 @@ npm run test:store --workspace apps/server
 # Store operations (Phase 3C) and Store hardening (Phase 3D)
 npm run test:store-ops --workspace apps/server
 npm run test:hardening --workspace apps/server
+
+# Dashboard figures, reports and CSV exports (Phase 3E.7)
+npm run test:reports --workspace apps/server
 ```

@@ -1,4 +1,4 @@
-import express, { Router, type Request } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
 import { requireAllowedOrigin } from '../lib/security.js';
@@ -55,6 +55,7 @@ import {
   updateAdminProduct,
   updateAdminVariant
 } from './storeOps.js';
+import { exportInventory, exportOrders, exportProducts, getStoreReport } from './reports.js';
 import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
   addProductImageBody,
@@ -68,9 +69,11 @@ import {
   createVariantBody,
   imageParams,
   inventoryListQuery,
+  orderExportQuery,
   reorderImagesBody,
   reorderCategoriesBody,
   replaceImageQuery,
+  reportQuery,
   updateImageBody,
   uploadImageQuery,
   stockAdjustmentQuery,
@@ -91,6 +94,8 @@ import {
   type CreateCategoryBody,
   type CreateVariantBody,
   type InventoryListQuery,
+  type OrderExportQuery,
+  type ReportQuery,
   type ReorderImagesBody,
   type ReorderCategoriesBody,
   type ReplaceImageQuery,
@@ -141,6 +146,16 @@ const passwordLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many password attempts. Please wait and try again.' } }
+});
+
+/** Exports read whole tables and are audited one by one, so each administrator has a separate, small budget. */
+const exportLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => getAdminContext(req).admin.id,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many exports. Please wait and try again.' } }
 });
 
 /** Uploads are costlier than ordinary calls; cap them separately. */
@@ -588,6 +603,55 @@ adminRouter.get(
   asyncHandler(async (req, res) => {
     sendData(res, await getAdminOrder(String(req.params.reference)));
   })
+);
+
+// ---- Reports & exports (Phase 3E.7) ---------------------------------------------------------
+
+adminRouter.get(
+  '/store/reports/summary',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  requirePermission('orders:read'),
+  validate('query', reportQuery),
+  asyncHandler(async (req, res) => sendData(res, await getStoreReport(query<ReportQuery>(req))))
+);
+
+const sendCsv = (res: Response, file: { filename: string; csv: string }) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+  res.send(file.csv);
+};
+
+adminRouter.get(
+  '/store/exports/orders',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:read'),
+  exportLimit,
+  validate('query', orderExportQuery),
+  // Customer contact details also need orders:manage; exportOrders checks it.
+  asyncHandler(async (req, res) => sendCsv(res, await exportOrders(getAdminContext(req).admin, query<OrderExportQuery>(req), req.ip ?? null)))
+);
+
+adminRouter.get(
+  '/store/exports/inventory',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  exportLimit,
+  validate('query', inventoryListQuery),
+  asyncHandler(async (req, res) => sendCsv(res, await exportInventory(getAdminContext(req).admin, query<InventoryListQuery>(req), req.ip ?? null)))
+);
+
+adminRouter.get(
+  '/store/exports/products',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:read'),
+  exportLimit,
+  validate('query', adminProductListQuery),
+  asyncHandler(async (req, res) => sendCsv(res, await exportProducts(getAdminContext(req).admin, query<AdminProductListQuery>(req), req.ip ?? null)))
 );
 
 adminRouter.get(

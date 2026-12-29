@@ -22,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Products', href: '/admin/store', icon: 'bag', group: 'workspace' },
   { label: 'Inventory', href: '/admin/store/inventory', icon: 'dashboard', group: 'workspace' },
   { label: 'Orders', href: '/admin/store/orders', icon: 'clock', group: 'workspace' },
+  { label: 'Reports', href: '/admin/store/reports', icon: 'history', group: 'workspace' },
   { label: 'Enquiries', href: '/admin/enquiries', icon: 'mail', group: 'workspace', permission: 'orders:read' },
   { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace', badge: 'Showcase' },
   { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Showcase' },
@@ -35,6 +36,7 @@ function pageMeta(pathname: string): { section: string; title: string } {
   if (pathname.startsWith('/admin/store/inventory')) return { section: 'Store', title: 'Inventory' };
   if (pathname.startsWith('/admin/store/orders/')) return { section: 'Store · Orders', title: 'Order detail' };
   if (pathname.startsWith('/admin/store/orders')) return { section: 'Store', title: 'Orders' };
+  if (pathname.startsWith('/admin/store/reports')) return { section: 'Store', title: 'Reports' };
   if (pathname.startsWith('/admin/store/products/')) return { section: 'Store · Products', title: 'Product detail' };
   if (pathname.startsWith('/admin/store')) return { section: 'Store', title: 'Products' };
   if (pathname.startsWith('/admin/enquiries/')) return { section: 'Workspace', title: 'Enquiry detail' };

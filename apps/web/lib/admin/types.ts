@@ -49,13 +49,6 @@ export interface OffsetMeta {
   offset: number;
 }
 
-export interface CurrencySubtotal {
-  currency: string;
-  amount: string;
-  orderCount: number;
-  containsOnlyDemo: boolean;
-}
-
 export interface AdminOrderSummary {
   reference: string;
   contactName: string;
@@ -94,6 +87,29 @@ export interface AdminDivisionStatus {
   summary: string;
 }
 
+export interface AdminStockAlert {
+  variantId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  optionValues: Record<string, string>;
+  stockQuantity: number;
+  stockStatus: 'low_stock' | 'out_of_stock';
+  isPublished: boolean;
+}
+
+export interface AdminActivityEntry {
+  id: string;
+  type: 'order_status' | 'handover' | 'stock';
+  orderReference: string | null;
+  status: string | null;
+  sku: string | null;
+  productId: string | null;
+  delta: number | null;
+  actorLabel: string;
+  createdAt: string;
+}
+
 export interface AdminOverviewData {
   store: {
     products: {
@@ -109,6 +125,8 @@ export interface AdminOverviewData {
       outOfStock: number;
       totalUnits: number;
     };
+    productStock: { lowStock: number; outOfStock: number };
+    lowStockThreshold: number;
     categories: {
       groups: number;
       leaf: number;
@@ -120,16 +138,19 @@ export interface AdminOverviewData {
     fulfilmentMethodsEnabled: number;
     orders: {
       total: number;
-      pendingReview: number;
-      confirmed: number;
+      new: number;
+      awaitingPayment: number;
+      paidToProcess: number;
+      preparing: number;
+      handedOver: number;
       fulfilled: number;
       cancelled: number;
       demoOrders: number;
-      requestedSubtotalsByCurrency: CurrencySubtotal[];
     };
   };
-  recentOrders: AdminOrderSummary[];
-  catalogueSnapshot: AdminProductSnapshot[];
+  recentOrders: (AdminOrderSummary & { stage: OrderStage })[];
+  stockAlerts: AdminStockAlert[];
+  recentActivity: AdminActivityEntry[];
   divisions: AdminDivisionStatus[];
   auditAccess: boolean;
   recentAudit: AdminAuditEntry[];
@@ -300,6 +321,35 @@ export interface AdminStockAdjustment {
 
 export type OrderStatus = 'PENDING_REVIEW' | 'CONFIRMED' | 'FULFILLED' | 'CANCELLED';
 
+export type OrderStage = 'new' | 'preparing' | 'handed_over' | 'fulfilled' | 'cancelled';
+
+export interface AdminStoreReport {
+  range: { from: string | null; to: string | null; timeZone: string };
+  orders: {
+    total: number;
+    byStage: Record<OrderStage, number>;
+    byPaymentStatus: { paymentStatus: string; count: number }[];
+    requestedValues: {
+      currency: string;
+      isDemo: boolean;
+      orderCount: number;
+      amount: string;
+      cancelledCount: number;
+      cancelledAmount: string;
+    }[];
+    verifiedRevenue: null;
+  };
+  topProducts: { productId: string; name: string; isDemo: boolean; units: number; orders: number }[];
+  stockMovements: { reason: string; entries: number; added: number; removed: number }[];
+  inventory: {
+    catalogue: { published: number; drafts: number; archived: number };
+    variants: { total: number; inStock: number; lowStock: number; outOfStock: number; totalUnits: number };
+    products: { lowStock: number; outOfStock: number };
+    lowStockThreshold: number;
+  };
+  generatedAt: string;
+}
+
 export interface AdminOrderListItem {
   reference: string;
   contactName: string;
@@ -314,6 +364,11 @@ export interface AdminOrderListItem {
   countryCode: string | null;
   containsDemoItems: boolean;
   itemCount: number;
+  itemsSummary: string | null;
+  stage: OrderStage;
+  handoverAt: string | null;
+  fulfilmentCharge: string | null;
+  taxAmount: string | null;
   createdAt: string;
   updatedAt: string;
 }

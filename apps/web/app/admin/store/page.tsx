@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ConfirmDialog, EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { ExportButton } from '@/components/admin/ExportButton';
 import { ProductAttributesEditor } from '@/components/admin/ProductAttributesEditor';
 import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Icon } from '@/components/ui/Icon';
@@ -31,7 +32,9 @@ export default function AdminStoreProductsPage() {
   const [searchInput, setSearchInput] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
+  const [stockFilter, setStockFilter] = useState<'all' | AdminProductListItem['stockStatus']>('all');
   const [page, setPage] = useState(1);
+  const [ready, setReady] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +64,13 @@ export default function AdminStoreProductsPage() {
   const [formImgAlt, setFormImgAlt] = useState('');
 
   useEffect(() => {
+    // Deep links from the dashboard and reports, e.g. ?stockStatus=low_stock.
+    const sp = new URLSearchParams(window.location.search);
+    const stock = sp.get('stockStatus');
+    if (stock === 'in_stock' || stock === 'low_stock' || stock === 'out_of_stock') setStockFilter(stock);
+    const state = sp.get('status');
+    if (state === 'published' || state === 'draft' || state === 'archived') setStatus(state);
+    setReady(true);
     fetch('/api/admin/store/categories', { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => r.json())
       .then((body: { data?: AdminCategoryOption[] }) => {
@@ -73,11 +83,13 @@ export default function AdminStoreProductsPage() {
   }, []);
 
   const load = useCallback(async () => {
+    if (!ready) return;
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
         status,
+        stockStatus: stockFilter,
         page: String(page),
         pageSize: '12'
       });
@@ -104,7 +116,7 @@ export default function AdminStoreProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [category, page, q, status]);
+  }, [category, page, q, ready, status, stockFilter]);
 
   useEffect(() => {
     void load();
@@ -328,7 +340,22 @@ export default function AdminStoreProductsPage() {
               <option value="archived">Archived</option>
             </select>
 
-            {(q || category || status !== 'all') ? (
+            <select
+              aria-label="Filter by stock level"
+              value={stockFilter}
+              onChange={(e) => {
+                setStockFilter(e.target.value as typeof stockFilter);
+                setPage(1);
+              }}
+              className="rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
+            >
+              <option value="all">All stock levels</option>
+              <option value="out_of_stock">Out of stock (0)</option>
+              <option value="low_stock">Low stock (1–3)</option>
+              <option value="in_stock">In stock (4+)</option>
+            </select>
+
+            {(q || category || status !== 'all' || stockFilter !== 'all') ? (
               <button
                 type="button"
                 onClick={() => {
@@ -336,6 +363,7 @@ export default function AdminStoreProductsPage() {
                   setSearchInput('');
                   setCategory('');
                   setStatus('all');
+                  setStockFilter('all');
                   setPage(1);
                 }}
                 className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-wine hover:underline"
@@ -343,6 +371,11 @@ export default function AdminStoreProductsPage() {
                 Reset
               </button>
             ) : null}
+            <ExportButton
+              kind="products"
+              params={{ q, category, status, stockStatus: stockFilter }}
+              onError={(text) => setFeedback({ tone: 'negative', text })}
+            />
           </div>
         </div>
 
@@ -427,15 +460,23 @@ export default function AdminStoreProductsPage() {
                       <td className="whitespace-nowrap px-3 py-3.5 text-right">
                         <span
                           className={`font-mono tabular-nums ${
-                            p.stockUnits === 0
+                            p.stockStatus === 'out_of_stock'
                               ? 'text-admin-wine'
-                              : p.stockUnits <= 3
+                              : p.stockStatus === 'low_stock'
                                 ? 'text-amber-800'
                                 : 'text-admin-charcoal'
                           }`}
                         >
                           {p.stockUnits}
                         </span>
+                        {p.stockStatus !== 'in_stock' ? (
+                          <Link
+                            href={`/admin/store/inventory?q=${encodeURIComponent(p.slug)}`}
+                            className="mt-0.5 block text-[10px] text-admin-muted underline decoration-admin-line underline-offset-2 hover:text-admin-wine"
+                          >
+                            {p.stockStatus === 'out_of_stock' ? 'Out of stock' : 'Low stock'}
+                          </Link>
+                        ) : null}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
                         {formatMoney(p.basePrice, p.currency)}

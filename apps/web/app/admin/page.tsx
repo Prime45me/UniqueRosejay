@@ -4,25 +4,22 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { StatTile } from '@/components/admin/StatTile';
 import { Icon } from '@/components/ui/Icon';
 import {
   firstName,
+  formatActivity,
   formatAuditAction,
   formatDateShort,
   formatDateTime,
   formatMoney,
-  formatOrderStatus,
+  formatOptionValues,
+  formatOrderStage,
   formatPaymentStatus,
-  formatRole
+  formatRole,
+  orderStageTone
 } from '@/lib/admin/format';
 import type { AdminOverviewData } from '@/lib/admin/types';
-
-function orderStatusTone(status: string): 'pending' | 'positive' | 'negative' | 'neutral' {
-  if (status === 'PENDING_REVIEW') return 'pending';
-  if (status === 'CONFIRMED' || status === 'FULFILLED') return 'positive';
-  if (status === 'CANCELLED') return 'negative';
-  return 'neutral';
-}
 
 export default function AdminOverviewPage() {
   const { admin } = useAdmin();
@@ -97,7 +94,9 @@ export default function AdminOverviewPage() {
     );
   }
 
-  const { store, recentOrders, catalogueSnapshot, divisions, auditAccess, recentAudit } = data;
+  const { store, recentOrders, stockAlerts, recentActivity, divisions, auditAccess, recentAudit } = data;
+  const { orders } = store;
+  const variantLink = (level: string) => `/admin/store/inventory?stockStatus=${level}&variantStatus=active`;
 
   return (
     <div className="space-y-7">
@@ -117,7 +116,8 @@ export default function AdminOverviewPage() {
             Welcome back, {admin ? firstName(admin.fullName) : 'Administrator'}
           </h2>
           <p className="mt-1.5 max-w-2xl text-sm text-admin-muted">
-            Live snapshot of PostgreSQL-backed Store activity and division readiness. Demonstration catalogue records are explicitly labelled; Hotels and Apartments remain showcase only.
+            {store.products.published} published product{store.products.published === 1 ? '' : 's'}, {store.products.drafts} draft. Select any figure to open the matching records.
+            {orders.demoOrders > 0 ? ` ${orders.demoOrders} order${orders.demoOrders === 1 ? ' contains' : 's contain'} demonstration items.` : ''}
           </p>
         </div>
 
@@ -133,61 +133,30 @@ export default function AdminOverviewPage() {
         </div>
       </section>
 
-      {/* Honest KPI strip derived strictly from PostgreSQL */}
-      <section aria-label="Store metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-sm border border-admin-line bg-white p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">Published Products</p>
-          <p className="mt-3 font-mono text-[30px] font-medium leading-none tabular-nums text-admin-obsidian">
-            {store.products.published}
-          </p>
-          <p className="mt-2.5 text-xs text-admin-muted">
-            {store.products.drafts} draft · {store.categories.leaf} categories ({store.categories.groups} groups)
-          </p>
+      <section aria-labelledby="orders-heading">
+        <h2 id="orders-heading" className="font-display text-xl font-semibold text-admin-obsidian">Orders</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatTile label="New" value={orders.new} hint="Waiting for review" href="/admin/store/orders?stage=new" attention />
+          <StatTile label="Awaiting payment" value={orders.awaitingPayment} hint="Payment requested, not recorded" href="/admin/store/orders?stage=awaiting_payment" attention />
+          <StatTile label="Paid to process" value={orders.paidToProcess} hint="Recorded as paid, still open" href="/admin/store/orders?stage=paid_to_process" attention />
+          <StatTile label="Preparing" value={orders.preparing} hint="Confirmed, not handed over" href="/admin/store/orders?stage=preparing" />
+          <StatTile label="Handed over" value={orders.handedOver} hint="Handover recorded, still open" href="/admin/store/orders?stage=handed_over" />
+          <StatTile label="Fulfilled" value={orders.fulfilled} hint="Completed by an administrator" href="/admin/store/orders?stage=fulfilled" />
+          <StatTile label="Cancelled" value={orders.cancelled} hint="Cancelled orders" href="/admin/store/orders?stage=cancelled" />
+          <StatTile label="Total orders" value={orders.total} hint="All orders ever placed" href="/admin/store/orders" />
         </div>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-admin-muted">
+          The two payment figures overlap with the stages. Courier delivery and failed checkouts are not recorded by the system, so they are not counted.
+        </p>
+      </section>
 
-        <div className="rounded-sm border border-admin-line bg-white p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">Order Requests</p>
-          <p className="mt-3 font-mono text-[30px] font-medium leading-none tabular-nums text-admin-obsidian">
-            {store.orders.total}
-          </p>
-          <p className="mt-2.5 text-xs text-admin-muted">
-            {store.orders.pendingReview} pending review · {store.orders.demoOrders} demo
-          </p>
-        </div>
-
-        <div className="rounded-sm border border-admin-line bg-white p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">Variant Stock Units</p>
-          <p className="mt-3 font-mono text-[30px] font-medium leading-none tabular-nums text-admin-obsidian">
-            {store.variants.totalUnits}
-          </p>
-          <p className="mt-2.5 text-xs text-admin-muted">
-            {store.variants.lowStock} low stock · {store.variants.outOfStock} out of stock
-          </p>
-        </div>
-
-        <div className="rounded-sm border border-admin-line bg-white p-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">
-            Requested Subtotal
-          </p>
-          {store.orders.requestedSubtotalsByCurrency.length === 0 ? (
-            <>
-              <p className="mt-3 font-mono text-[30px] font-medium leading-none tabular-nums text-admin-subtle">—</p>
-              <p className="mt-2.5 text-xs text-admin-muted">No order requests submitted yet</p>
-            </>
-          ) : (
-            <>
-              <div className="mt-3 space-y-1">
-                {store.orders.requestedSubtotalsByCurrency.map((row) => (
-                  <p key={row.currency} className="font-mono text-[26px] font-medium leading-none tabular-nums text-admin-obsidian">
-                    {formatMoney(row.amount, row.currency)}
-                  </p>
-                ))}
-              </div>
-              <p className="mt-2.5 text-xs text-admin-muted">
-                Unpaid request value (no live payments)
-              </p>
-            </>
-          )}
+      <section aria-labelledby="stock-heading">
+        <h2 id="stock-heading" className="font-display text-xl font-semibold text-admin-obsidian">Stock</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <StatTile label="Out of stock variants" value={store.variants.outOfStock} hint={`Of ${store.variants.total} active variants`} href={variantLink('out_of_stock')} attention />
+          <StatTile label="Low stock variants" value={store.variants.lowStock} hint={`1 to ${store.lowStockThreshold} units left`} href={variantLink('low_stock')} attention />
+          <StatTile label="Out of stock products" value={store.productStock.outOfStock} hint="No units in any active variant" href="/admin/store?stockStatus=out_of_stock" attention />
+          <StatTile label="Low stock products" value={store.productStock.lowStock} hint={`1 to ${store.lowStockThreshold} units in total`} href="/admin/store?stockStatus=low_stock" attention />
         </div>
       </section>
 
@@ -198,10 +167,10 @@ export default function AdminOverviewPage() {
           title="Recent order requests"
           action={
             <Link
-              href="/admin/store"
+              href="/admin/store/orders"
               className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-admin-charcoal hover:text-admin-wine"
             >
-              Open Store view
+              All orders
               <Icon name="arrow-right" className="h-3 w-3" />
             </Link>
           }
@@ -214,15 +183,14 @@ export default function AdminOverviewPage() {
             />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[560px] border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-admin-line bg-admin-linen/45 font-mono text-[10px] uppercase tracking-[0.15em] text-admin-muted">
                     <th className="whitespace-nowrap px-4 py-3 font-medium">Reference</th>
                     <th className="whitespace-nowrap px-3 py-3 font-medium">Customer</th>
-                    <th className="whitespace-nowrap px-3 py-3 font-medium">Status</th>
+                    <th className="whitespace-nowrap px-3 py-3 font-medium">Stage</th>
                     <th className="whitespace-nowrap px-3 py-3 font-medium">Payment</th>
-                    <th className="whitespace-nowrap px-3 py-3 text-right font-medium">Subtotal</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Date</th>
+                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Subtotal</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-admin-line">
@@ -240,6 +208,7 @@ export default function AdminOverviewPage() {
                             Demo
                           </span>
                         ) : null}
+                        <p className="mt-0.5 font-mono text-[11px] text-admin-muted">{formatDateShort(order.createdAt)}</p>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5">
                         <p className="font-medium text-admin-obsidian">{order.contactName}</p>
@@ -249,16 +218,13 @@ export default function AdminOverviewPage() {
                         </p>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5">
-                        <StatusPill label={formatOrderStatus(order.status)} tone={orderStatusTone(order.status)} />
+                        <StatusPill label={formatOrderStage(order.stage)} tone={orderStageTone(order.stage)} />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-admin-muted">
                         {formatPaymentStatus(order.paymentStatus)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
+                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono tabular-nums text-admin-obsidian">
                         {formatMoney(order.itemsSubtotal, order.currency)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono text-[11px] text-admin-muted">
-                        {formatDateShort(order.createdAt)}
                       </td>
                     </tr>
                   ))}
@@ -268,6 +234,78 @@ export default function AdminOverviewPage() {
           )}
         </Panel>
 
+        <Panel kicker="Store Activity" title="Latest events">
+          {recentActivity.length === 0 ? (
+            <EmptyState icon="history" title="No activity yet" description="New orders, status changes, handovers and stock adjustments will appear here." />
+          ) : (
+            <ul className="divide-y divide-admin-line">
+              {recentActivity.map((entry) => (
+                <li key={entry.id} className="flex items-start justify-between gap-4 px-5 py-3 text-xs">
+                  <div className="min-w-0">
+                    <Link
+                      href={entry.type === 'stock' ? `/admin/store/inventory?q=${encodeURIComponent(entry.sku ?? '')}` : `/admin/store/orders/${entry.orderReference}`}
+                      className="break-words font-medium text-admin-obsidian hover:text-admin-wine"
+                    >
+                      {formatActivity(entry)}
+                    </Link>
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-admin-muted">{entry.actorLabel === 'system' ? 'Store checkout' : entry.actorLabel}</p>
+                  </div>
+                  <time dateTime={entry.createdAt} className="shrink-0 font-mono text-[10px] text-admin-muted">
+                    {formatDateTime(entry.createdAt)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      <Panel
+        kicker="Inventory"
+        title="Needs restocking"
+        action={
+          <Link
+            href="/admin/store/inventory"
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-admin-charcoal hover:text-admin-wine"
+          >
+            All inventory
+            <Icon name="arrow-right" className="h-3 w-3" />
+          </Link>
+        }
+      >
+        {stockAlerts.length === 0 ? (
+          <EmptyState
+            icon="bag"
+            title={store.variants.total === 0 ? 'No active variants' : 'Nothing is low or out of stock'}
+            description={store.variants.total === 0 ? 'Add products and variants to track stock.' : `Every active variant has more than ${store.lowStockThreshold} units.`}
+          />
+        ) : (
+          <ul className="grid lg:grid-cols-2">
+            {stockAlerts.map((alert) => (
+              <li key={alert.variantId} className="flex items-center justify-between gap-4 border-b border-admin-line px-5 py-3 text-xs">
+                <div className="min-w-0">
+                  <Link href={`/admin/store/products/${alert.productId}`} className="font-medium text-admin-obsidian hover:text-admin-wine">
+                    {alert.productName}
+                  </Link>
+                  <p className="mt-0.5 text-[11px] text-admin-muted">
+                    {formatOptionValues(alert.optionValues)} ·{' '}
+                    <Link href={`/admin/store/inventory?q=${encodeURIComponent(alert.sku)}`} className="font-mono underline decoration-admin-line underline-offset-2 hover:text-admin-wine">
+                      {alert.sku}
+                    </Link>
+                    {alert.isPublished ? '' : ' · Draft'}
+                  </p>
+                </div>
+                <StatusPill
+                  label={alert.stockQuantity === 0 ? 'Out of stock' : `${alert.stockQuantity} left`}
+                  tone={alert.stockQuantity === 0 ? 'negative' : 'pending'}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <div className="grid min-w-0 gap-6 xl:grid-cols-2">
         {/* Business divisions */}
         <Panel kicker="Enterprise Scope" title="Business divisions">
           <div className="divide-y divide-admin-line">
@@ -303,69 +341,6 @@ export default function AdminOverviewPage() {
               );
             })}
           </div>
-        </Panel>
-      </div>
-
-      {/* Bottom grid: Catalogue snapshot + Audit / Shortcuts */}
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[1.25fr_1fr]">
-        <Panel
-          kicker="Catalogue"
-          title="Product snapshot"
-          action={
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">
-              {store.carts.cartsWithItems} non-empty cart{store.carts.cartsWithItems === 1 ? '' : 's'}
-            </span>
-          }
-        >
-          {catalogueSnapshot.length === 0 ? (
-            <EmptyState
-              icon="image"
-              title="No products in database"
-              description="Populate the catalogue before managing Store inventory."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-admin-line bg-admin-linen/45 font-mono text-[10px] uppercase tracking-[0.15em] text-admin-muted">
-                    <th className="px-5 py-2.5 font-medium">Product</th>
-                    <th className="px-4 py-2.5 font-medium">State</th>
-                    <th className="px-4 py-2.5 text-right font-medium">Units</th>
-                    <th className="px-5 py-2.5 text-right font-medium">Base price</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-admin-line">
-                  {catalogueSnapshot.map((prod) => (
-                    <tr key={prod.id} className="hover:bg-admin-linen/25">
-                      <td className="px-5 py-3">
-                        <Link
-                          href={`/admin/store/products/${prod.id}`}
-                          className="font-medium text-admin-obsidian hover:text-admin-wine"
-                        >
-                          {prod.name}
-                        </Link>
-                        <p className="text-[11px] text-admin-muted">
-                          {prod.categoryName} · {prod.variantCount} variant{prod.variantCount === 1 ? '' : 's'}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusPill
-                          label={prod.isPublished ? 'Published' : 'Draft'}
-                          tone={prod.isPublished ? 'positive' : 'neutral'}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-admin-charcoal">
-                        {prod.stockUnits}
-                      </td>
-                      <td className="px-5 py-3 text-right font-mono tabular-nums text-admin-obsidian">
-                        {formatMoney(prod.basePrice, prod.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
         </Panel>
 
         <Panel

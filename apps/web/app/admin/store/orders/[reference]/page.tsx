@@ -246,6 +246,7 @@ export default function AdminOrderDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill label={formatOrderStatus(order.status)} tone={orderTone(order.status)} />
             <StatusPill label={formatPaymentStatus(order.paymentStatus)} tone="neutral" />
+            {order.internalFulfilment.handoverStatus === 'RECORDED' ? <StatusPill label="Handover recorded" tone="neutral" /> : null}
             {order.containsDemoItems ? <StatusPill label="Demo items" tone="pending" /> : null}
           </div>
           <h2 className="mt-2 font-mono text-2xl font-semibold text-admin-obsidian">{order.reference}</h2>
@@ -367,11 +368,15 @@ export default function AdminOrderDetailPage() {
               </div>
               <div className="px-5 py-3.5">
                 <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Email</dt>
-                <dd className="mt-1 font-mono text-admin-charcoal">{order.contact.email}</dd>
+                <dd className="mt-1 break-all font-mono text-admin-charcoal">
+                  <a href={`mailto:${order.contact.email}`} className="hover:text-admin-wine hover:underline">{order.contact.email}</a>
+                </dd>
               </div>
               <div className="px-5 py-3.5">
                 <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Phone</dt>
-                <dd className="mt-1 font-mono text-admin-charcoal">{order.contact.phone}</dd>
+                <dd className="mt-1 font-mono text-admin-charcoal">
+                  <a href={`tel:${order.contact.phone.replace(/[^+\d]/g, '')}`} className="hover:text-admin-wine hover:underline">{order.contact.phone}</a>
+                </dd>
               </div>
               <div className="px-5 py-3.5">
                 <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Fulfilment</dt>

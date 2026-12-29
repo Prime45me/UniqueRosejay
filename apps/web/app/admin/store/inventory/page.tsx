@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ExportButton } from '@/components/admin/ExportButton';
 import { AdminDialog, FeedbackBanner, apiErrorMessage } from '@/components/admin/AdminDialog';
 import { EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
 import { StockHistoryPanel } from '@/components/admin/StockHistoryPanel';
@@ -45,7 +46,9 @@ export default function AdminInventoryPage() {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
+  const [variantFilter, setVariantFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [page, setPage] = useState(1);
+  const [ready, setReady] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,15 +66,16 @@ export default function AdminInventoryPage() {
   const [requestId, setRequestId] = useState('');
 
   useEffect(() => {
-    // Pick up optional ?q=... link from Product Detail
-    if (typeof window !== 'undefined') {
-      const sp = new URLSearchParams(window.location.search);
-      const initialQ = sp.get('q');
-      if (initialQ) {
-        setSearchInput(initialQ);
-        setQ(initialQ);
-      }
-    }
+    // Deep links from product pages, the dashboard and reports, e.g. ?stockStatus=low_stock&variantStatus=active.
+    const sp = new URLSearchParams(window.location.search);
+    const initialQ = sp.get('q') ?? '';
+    setSearchInput(initialQ);
+    setQ(initialQ);
+    const stock = sp.get('stockStatus');
+    if (stock === 'in_stock' || stock === 'low_stock' || stock === 'out_of_stock') setStockFilter(stock);
+    const variant = sp.get('variantStatus');
+    if (variant === 'active' || variant === 'inactive') setVariantFilter(variant);
+    setReady(true);
     fetch('/api/admin/store/categories', { credentials: 'same-origin', cache: 'no-store' })
       .then((r) => r.json())
       .then((body: { data?: AdminCategoryOption[] }) => {
@@ -81,11 +85,13 @@ export default function AdminInventoryPage() {
   }, []);
 
   const load = useCallback(async () => {
+    if (!ready) return;
     setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
         stockStatus: stockFilter,
+        variantStatus: variantFilter,
         page: String(page),
         pageSize: '20'
       });
@@ -111,7 +117,7 @@ export default function AdminInventoryPage() {
     } finally {
       setLoading(false);
     }
-  }, [category, page, q, stockFilter]);
+  }, [category, page, q, ready, stockFilter, variantFilter]);
 
   useEffect(() => {
     void load();
@@ -252,6 +258,40 @@ export default function AdminInventoryPage() {
               <option value="low_stock">Low stock (1–3)</option>
               <option value="in_stock">In stock (4+)</option>
             </select>
+            <select
+              aria-label="Filter by variant status"
+              value={variantFilter}
+              onChange={(e) => {
+                setVariantFilter(e.target.value as 'all' | 'active' | 'inactive');
+                setPage(1);
+              }}
+              className="rounded-sm border border-admin-line bg-white px-3 py-2 text-xs text-admin-obsidian"
+            >
+              <option value="all">Active and inactive</option>
+              <option value="active">Active only</option>
+              <option value="inactive">Inactive only</option>
+            </select>
+            {q || category || stockFilter !== 'all' || variantFilter !== 'all' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ('');
+                  setSearchInput('');
+                  setCategory('');
+                  setStockFilter('all');
+                  setVariantFilter('all');
+                  setPage(1);
+                }}
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-wine hover:underline"
+              >
+                Reset
+              </button>
+            ) : null}
+            <ExportButton
+              kind="inventory"
+              params={{ q, category, stockStatus: stockFilter, variantStatus: variantFilter }}
+              onError={(text) => setFeedback({ tone: 'negative', text })}
+            />
           </div>
         </div>
 
@@ -297,7 +337,11 @@ export default function AdminInventoryPage() {
                       {formatMoney(item.effectivePrice, item.currency)}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
-                      <StatusPill label={stockLabel(item.stockStatus)} tone={stockTone(item.stockStatus)} />
+                      <div className="flex items-center gap-1.5">
+                        <StatusPill label={stockLabel(item.stockStatus)} tone={stockTone(item.stockStatus)} />
+                        {!item.isActive ? <StatusPill label="Inactive" /> : null}
+                        {!item.isPublished ? <StatusPill label="Draft" /> : null}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-sm font-medium tabular-nums text-admin-obsidian">
                       {item.stockQuantity}

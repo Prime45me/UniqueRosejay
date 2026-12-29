@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ORDER_STAGES } from './orderStages.js';
 import { currencySchema } from '../lib/currency.js';
 
 const slugSchema = z
@@ -191,6 +192,8 @@ export const adminProductListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   category: slugSchema.optional(),
   status: z.enum(['all', 'published', 'draft', 'archived']).default('all'),
+  /** Based on active variants; archived products are left out unless `status` asks for them. */
+  stockStatus: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock']).default('all'),
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(12)
 });
@@ -362,6 +365,7 @@ export const inventoryListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   category: slugSchema.optional(),
   stockStatus: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock']).default('all'),
+  variantStatus: z.enum(['all', 'active', 'inactive']).default('all'),
   includeArchived: z.enum(['true', 'false']).default('false'),
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20)
@@ -392,12 +396,28 @@ export const stockAdjustmentQuery = z.object({
 export const ORDER_STATUSES = ['PENDING_REVIEW', 'CONFIRMED', 'FULFILLED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const adminOrderListQuery = z.object({
+export const PAYMENT_STATUSES = ['NOT_REQUESTED', 'AWAITING_PAYMENT', 'PAID', 'REFUNDED'] as const;
+
+const dateRange = { from: isoDate.optional(), to: isoDate.optional() };
+const rangeInOrder = (value: { from?: string; to?: string }) => !value.from || !value.to || value.from <= value.to;
+const rangeError = { message: 'The start date must be on or before the end date.', path: ['from'] };
+
+const orderFilters = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.enum(['all', ...ORDER_STATUSES]).default('all'),
+  /** Operational stage (orderStages.ts), or one of the two payment work queues. */
+  stage: z.enum(['all', ...ORDER_STAGES, 'awaiting_payment', 'paid_to_process']).default('all'),
+  payment: z.enum(['all', ...PAYMENT_STATUSES]).default('all'),
+  ...dateRange,
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(15)
 });
+
+export const adminOrderListQuery = orderFilters.refine(rangeInOrder, rangeError);
+export const orderExportQuery = orderFilters
+  .extend({ includeCustomer: z.enum(['true', 'false']).default('false') })
+  .refine(rangeInOrder, rangeError);
+export const reportQuery = z.object(dateRange).refine(rangeInOrder, rangeError);
 
 export const updateOrderStatusBody = z.object({
   status: z.enum(ORDER_STATUSES),
@@ -451,6 +471,8 @@ export type InventoryListQuery = z.infer<typeof inventoryListQuery>;
 export type AdjustStockBody = z.infer<typeof adjustStockBody>;
 export type StockAdjustmentQuery = z.infer<typeof stockAdjustmentQuery>;
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuery>;
+export type OrderExportQuery = z.infer<typeof orderExportQuery>;
+export type ReportQuery = z.infer<typeof reportQuery>;
 export type UpdateOrderStatusBody = z.infer<typeof updateOrderStatusBody>;
 export type UpdateOrderFulfilmentBody = z.infer<typeof updateOrderFulfilmentBody>;
 export type RecordOrderHandoverBody = z.infer<typeof recordOrderHandoverBody>;

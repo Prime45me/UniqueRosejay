@@ -7,7 +7,8 @@ const TABS = [
   { label: 'Products', href: '/admin/store' },
   { label: 'Categories', href: '/admin/store/categories' },
   { label: 'Inventory', href: '/admin/store/inventory' },
-  { label: 'Orders', href: '/admin/store/orders' }
+  { label: 'Orders', href: '/admin/store/orders' },
+  { label: 'Reports', href: '/admin/store/reports' }
 ];
 
 export function StoreSubNav() {

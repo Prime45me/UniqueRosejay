@@ -4,6 +4,13 @@
 **Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, uncommitted and not deployed; verified on `uniquerosejay_test`). `uniquerosejay` still has migrations `0001`–`0004` only.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`. Migrations `0005` and `0006` need approval before they are applied to `uniquerosejay`; enquiries cannot be saved there until then.
 
+## Phase 3E.7: administrator operational experience (2026-12-29)
+
+- The admin dashboard shows order stages, payment queues, stock warnings and recent Store activity; every figure opens the matching records. Orders and inventory have more filters, and a Reports page adds date-range summaries and CSV exports. See `docs/STORE_OPERATIONS.md`.
+- No migration was added. The order detail page still needs `0005`, which is not applied to `uniquerosejay`.
+- No revenue is reported, because no payment can be verified.
+- Implemented on `phase-2-design-integration`; not merged to `main` or deployed.
+
 ## Phase 3E: admin security and currency validation (2026-12-27)
 
 - Administrators can change their own password, a `super_admin` can reset another administrator's, and `npm run admin:recover` recovers a locked-out `super_admin` from the server. Every change signs the account out everywhere and is audited. See `docs/ADMINISTRATION.md`.

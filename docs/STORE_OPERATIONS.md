@@ -1,4 +1,4 @@
-# Store Operations (Phase 3C, 3D + 3E.5)
+# Store Operations (Phase 3C, 3D, 3E.5 + 3E.7)
 
 How URJ administrators manage the Store catalogue, product media, inventory and order requests, and how the backend keeps those operations safe. This document describes only what is implemented.
 
@@ -164,6 +164,44 @@ The following public policy routes contain first-draft wording that still needs 
 - `/returns-policy`
 - `/cancellation-policy`
 
+## Dashboard, reports and exports (Phase 3E.7)
+
+Code: `apps/server/src/admin/orderStages.ts`, `reports.ts`, `apps/server/src/lib/csv.ts`; UI at `/admin`, `/admin/store/orders`, `/admin/store/inventory`, `/admin/store/reports`.
+
+### Order stages
+
+A stage is worked out from what an order already records. Nothing new is stored, and the workflow is unchanged. Every order is in exactly one stage.
+
+| Stage | Recorded data |
+|---|---|
+| New | `PENDING_REVIEW` |
+| Preparing | `CONFIRMED`, no handover recorded |
+| Handed over | `CONFIRMED`, handover recorded |
+| Fulfilled | `FULFILLED` |
+| Cancelled | `CANCELLED` |
+
+Two payment queues overlap the stages: **Awaiting payment** (`AWAITING_PAYMENT`, not cancelled) and **Paid to process** (`PAID`, still `PENDING_REVIEW` or `CONFIRMED`). No screen or API sets a payment status yet, so both stay at zero until payments are built.
+
+The system does not record courier dispatch, proof of delivery or failed orders (a checkout that fails saves no order), so none of these is counted.
+
+### Stock warnings
+
+- Low stock is 1 to 3 units and out of stock is 0. `LOW_STOCK_THRESHOLD` in `store/catalogue.ts` is the only definition; the public Store uses the same one.
+- Warnings cover active variants of products that are not archived. A product's level is the total of its active variants.
+
+### Reports
+
+- Dates are whole days in UTC, both ends included. They apply to orders and stock movements; inventory figures are always the current position.
+- **Requested value** is the item total of orders that are not cancelled, per currency, with demonstration orders listed separately. It is not revenue. No payment can be verified, so `verifiedRevenue` is always `null`.
+
+### CSV exports
+
+- An export holds every row that matches the filters, not only the page on screen. Above 10,000 rows it is refused, never cut short.
+- Order exports leave out customer names, emails and phone numbers. A `super_admin` (`orders:manage`) can include them with `includeCustomer=true`; any other account gets `403`. Addresses and notes are never exported.
+- Text that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab) gets a leading apostrophe. Phone numbers such as `+44…` therefore start with `'`.
+- Each export is written to the audit log (`report.exported`) with its filters and row count. Search text is not stored, because it may be a customer's name.
+- Limit: 30 exports per administrator in 15 minutes.
+
 ## Audit log
 
 The audit log is at `/admin/audit` and requires `audit:read`, so it is available to `super_admin` only.
@@ -191,10 +229,13 @@ The audit log is at `/admin/audit` and requires `audit:read`, so it is available
 | DELETE | `/products/:id/images/:imageId` | `store:manage` | returns `fileRemoved` |
 | POST | `/products/:id/variants` | `store:manage` | |
 | PATCH | `/products/:id/variants/:variantId` | `store:manage` | |
-| GET | `/inventory` | `store:read` | |
+| GET | `/inventory` | `store:read` | filters: `q`, `category`, `stockStatus`, `variantStatus`, `includeArchived` |
 | POST | `/inventory/adjust` | `store:manage` | `{ variantId, mode: delta\|set, value, reason, note?, requestId? }` |
 | GET | `/inventory/adjustments` | `store:read` | filters listed above |
-| GET | `/orders`, `/orders/:reference` | `orders:read` | detail includes `stockRestoration` |
+| GET | `/orders`, `/orders/:reference` | `orders:read` | list filters: `q` (reference, customer, phone, SKU, product), `status`, `stage`, `payment`, `from`, `to`; detail includes `stockRestoration` |
+| GET | `/reports/summary` | `store:read` + `orders:read` | `from`, `to` |
+| GET | `/exports/orders` | `orders:read` | CSV; the list filters, plus `includeCustomer` (`orders:manage`) |
+| GET | `/exports/inventory`, `/exports/products` | `store:read` | CSV; the matching list's filters |
 | POST | `/orders/:reference/status` | `orders:manage` | `{ status, note?, restockItems? }`. `restockItems` is accepted only with `CANCELLED`. |
 
 Errors use the standard envelope, `{ error: { code, message, details? } }`. A request body that is too large returns `413 PAYLOAD_TOO_LARGE`. A malformed body returns `400`.
@@ -206,6 +247,7 @@ Run these only against a disposable `*_test` database:
 ```powershell
 npm run test:store-ops  --workspace apps/server   # Phase 3C operations
 npm run test:currency   --workspace apps/server   # Phase 3E: ISO 4217 validation in the API and the database
+npm run test:reports    --workspace apps/server   # Phase 3E.7: dashboard figures, filters, reports, CSV exports
 npm run test:hardening  --workspace apps/server   # Phase 3D: media, idempotency, concurrency, restock-once, audit, RBAC
 ```
 
