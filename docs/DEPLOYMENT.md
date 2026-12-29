@@ -84,7 +84,7 @@ Set these in the host's secret/configuration store. Do not upload `.env`.
 | `CLOUDINARY_FOLDER` | API | Optional; default `urj/products`. Do not change it once images exist | Existing Cloudinary images are not found |
 | `MEDIA_STORAGE_DIR` | API | Only for `local`: absolute path on a persistent volume | API logs a warning; images may be lost on redeploy |
 | `STORE_SHOW_DEMO_PRODUCTS` | API | unset or `false` | API refuses to start if `true` |
-| `STORE_ORDERS_ENABLED` | API | `false` until URJ approves ordering | `true` opens the bag and order requests |
+| `STORE_ORDERS_ENABLED` | API | `false` until URJ approves ordering | `true` opens the basket and order requests |
 | `API_ORIGIN` | website, **build and start** | Internal API origin, for example `http://127.0.0.1:4000` | Build and start fail if missing |
 | `NEXT_PUBLIC_SITE_URL` | website, build | Public `https://` origin | No sitemap, canonical base or share image |
 | `NEXT_PUBLIC_DISPLAY_LOCALE` | website, build | Optional, for example `en-GB` | Neutral English formatting |
@@ -187,7 +187,7 @@ It currently holds only demonstration products and has migrations `0005` and `00
 
 ## Opening online orders
 
-Ordering is closed by default: products show **Enquire about this product**, and the API refuses bag additions and orders. Before setting `STORE_ORDERS_ENABLED=true`, complete the Store section of `docs/CLIENT_REQUIREMENTS.md`, enter genuine products in the admin area, and enable the approved rows in `fulfilment_methods`. A new database has none, and checkout stays closed until one is enabled. No online payment exists: orders are requests that URJ confirms.
+Ordering is closed by default: products show **Enquire about this product**, and the API refuses basket additions and orders. Before setting `STORE_ORDERS_ENABLED=true`, complete the Store section of `docs/CLIENT_REQUIREMENTS.md`, enter genuine products in the admin area, and enable the approved rows in `fulfilment_methods`. A new database has none, and checkout stays closed until one is enabled. No online payment exists: orders are requests that URJ confirms.
 
 ## Known framework issue
 

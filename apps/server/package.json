@@ -21,6 +21,7 @@
     "admin:provision": "tsx src/admin/provision.ts",
     "admin:recover": "tsx src/admin/recover.ts",
     "test:store": "tsx src/tests/store.integration.ts",
+    "test:basket": "tsx src/tests/basket.integration.ts",
     "test:admin": "tsx src/tests/admin.integration.ts",
     "test:password": "tsx src/tests/adminPassword.integration.ts",
     "test:reports": "tsx src/tests/reports.integration.ts",

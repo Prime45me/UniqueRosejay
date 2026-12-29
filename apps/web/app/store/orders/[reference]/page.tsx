@@ -42,6 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
 
   const status = STATUS_TEXT[order.status];
   const submitted = formatDateTime(order.createdAt);
+  const pending = order.status === 'PENDING_REVIEW';
 
   return (
     <Container className="py-12 lg:py-16">
@@ -53,8 +54,14 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
           <Kicker className="mt-5">Order request received</Kicker>
           <h1 className="mt-2 text-4xl font-semibold text-ink sm:text-5xl">Thank you, {order.contact.name.split(' ')[0]}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-muted">
-            Your request has been recorded. It is <strong className="text-ink">not yet a confirmed purchase</strong> and no payment has been
-            taken. URJ will contact you at {order.contact.email}.
+            {pending ? (
+              <>
+                Your request has been recorded. It is <strong className="text-ink">not yet a confirmed purchase</strong> and no payment
+                has been taken. URJ will contact you at {order.contact.email}.
+              </>
+            ) : (
+              status.detail
+            )}
           </p>
         </div>
 
@@ -76,8 +83,28 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
           </div>
         </dl>
         <p className="mt-3 text-center text-xs text-ink-muted">
-          {status.detail} Submitted {submitted}.
+          {pending ? `${status.detail} ` : ''}Submitted {submitted}.
         </p>
+
+        {pending ? (
+          <section aria-labelledby="next-heading" className="mt-10 rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8">
+            <h2 id="next-heading" className="text-2xl font-semibold text-ink">
+              What happens next
+            </h2>
+            <ol className="mt-4 space-y-3 text-sm leading-relaxed text-ink-muted">
+              {[
+                'URJ reviews your request and checks that every item is available.',
+                `URJ contacts you by email or phone to agree ${order.fulfilment.label.toLowerCase()}, any charges and taxes, and how to pay.`,
+                'Your order is confirmed only after you have agreed those details. You do not need to pay anything now.'
+              ].map((step, index) => (
+                <li key={step} className="flex gap-3">
+                  <span className="font-mono text-xs leading-relaxed text-accent">{index + 1}</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
 
         <section aria-labelledby="items-heading" className="mt-10 rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8">
           <h2 id="items-heading" className="text-2xl font-semibold text-ink">
@@ -143,6 +170,12 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
             ) : (
               <p className="mt-3 text-ink-muted">Collection details will be arranged with you.</p>
             )}
+            {order.notes ? (
+              <>
+                <h3 className="mt-5 font-sans text-xs font-semibold uppercase tracking-wider text-ink">Your instructions</h3>
+                <p className="mt-2 whitespace-pre-line break-words text-ink-muted">{order.notes}</p>
+              </>
+            ) : null}
           </div>
           <div className="rounded-sm border border-hairline bg-surface-elevated p-6 text-sm">
             <h2 className="font-sans text-xs font-semibold uppercase tracking-wider text-ink">Contact</h2>

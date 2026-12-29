@@ -26,7 +26,12 @@ export const MAX_LINE_QUANTITY = 10;
 
 export const addCartItemBody = z.object({
   variantId: z.uuid(),
-  quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY).default(1)
+  quantity: z.number().int().min(1).max(MAX_LINE_QUANTITY).default(1),
+  /**
+   * add: adds to what the basket already holds (Add to Basket).
+   * ensure: the basket ends up with at least this many, so repeating the request changes nothing (Buy Now).
+   */
+  mode: z.enum(['add', 'ensure']).default('add')
 });
 
 export const cartItemParams = z.object({ itemId: z.uuid() });
@@ -76,7 +81,9 @@ export const createOrderBody = z.object({
   }),
   fulfilmentMethod: z.string().regex(/^[a-z0-9_]+$/).max(40),
   address: addressSchema.optional(),
-  notes: optionalText(2000)
+  notes: optionalText(2000),
+  /** The subtotal the customer was shown. It is only compared with the server's own total, never used as a price. */
+  expectedSubtotal: z.object({ amount: z.string().regex(/^\d{1,15}(\.\d{1,4})?$/), currency: z.string().regex(/^[A-Z]{3}$/) }).optional()
 });
 export type CreateOrderBody = z.infer<typeof createOrderBody>;
 

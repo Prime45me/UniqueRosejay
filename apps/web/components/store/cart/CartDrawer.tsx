@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { BasketEmpty } from '@/components/store/cart/BasketEmpty';
 import { CartLine } from '@/components/store/cart/CartLine';
 import { useCart } from '@/components/store/cart/CartProvider';
 import { buttonClasses } from '@/components/ui/Button';
@@ -10,7 +11,7 @@ import { Drawer } from '@/components/ui/Drawer';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney } from '@/lib/store/format';
 
-/** Slide-over bag built on the shared Drawer (focus management, Escape, scroll lock, motion). */
+/** Slide-over basket built on the shared Drawer (focus management, Escape, scroll lock, motion). */
 export function CartDrawer() {
   const { cart, status, isOpen, close, refresh } = useCart();
   const pathname = usePathname();
@@ -25,10 +26,10 @@ export function CartDrawer() {
     <Drawer
       open={isOpen}
       onClose={close}
-      onOpen={() => void refresh()} // re-validate prices and stock whenever the bag is opened
+      onOpen={() => void refresh()} // re-validate prices and stock whenever the basket is opened
       title={
         <>
-          Your bag
+          Your basket
           {cart?.itemCount ? <span className="ml-2 font-sans text-sm font-normal text-ink-muted">({cart.itemCount})</span> : null}
         </>
       }
@@ -66,13 +67,18 @@ export function CartDrawer() {
                 Continue to checkout
               </span>
             )}
+            {pathname !== '/store/checkout' ? (
+              <Link href="/store/basket" onClick={close} className={buttonClasses('secondary', 'mt-2 w-full')}>
+                View basket
+              </Link>
+            ) : null}
             <p className="mt-3 text-center text-caption text-ink-subtle">No payment is taken at checkout.</p>
           </>
         ) : null
       }
     >
       {status === 'loading' && !cart ? (
-        <div className="space-y-4 py-6" aria-label="Loading bag">
+        <div className="space-y-4 py-6" aria-label="Loading basket">
           {[0, 1].map((index) => (
             <div key={index} className="flex animate-pulse gap-4">
               <div className="h-24 w-20 rounded-sm bg-surface" />
@@ -86,20 +92,13 @@ export function CartDrawer() {
       ) : status === 'error' && !cart ? (
         <div className="py-16 text-center">
           <Icon name="alert" className="mx-auto h-6 w-6 text-status-negative" />
-          <p className="mt-3 text-sm font-semibold text-ink">We couldn&rsquo;t load your bag</p>
+          <p className="mt-3 text-sm font-semibold text-ink">We couldn&rsquo;t load your basket</p>
           <button type="button" onClick={() => void refresh()} className={buttonClasses('secondary', 'mt-5')}>
             Try again
           </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="py-16 text-center">
-          <Icon name="bag" className="mx-auto h-7 w-7 text-accent" />
-          <p className="mt-4 font-display text-2xl font-semibold text-ink">Your bag is empty</p>
-          <p className="mx-auto mt-2 max-w-xs text-sm text-ink-muted">Pieces you add from the Store will appear here.</p>
-          <Link href="/store" onClick={close} className={buttonClasses('primary', 'mt-6')}>
-            Browse the Store
-          </Link>
-        </div>
+        <BasketEmpty onNavigate={close} className="py-16" />
       ) : (
         <ul className="divide-y divide-hairline">
           {items.map((item) => (

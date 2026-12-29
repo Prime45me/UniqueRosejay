@@ -9,16 +9,16 @@ import { Select } from '@/components/ui/Select';
 import { formatMoney, optionLabel, STOCK_LABEL } from '@/lib/store/format';
 import type { CartIssue, CartItem } from '@/lib/store/types';
 
-const ISSUE_TEXT: Record<CartIssue, string> = {
-  unavailable: 'No longer available. Please remove it.',
-  out_of_stock: 'Now out of stock. Remove it or choose another option.',
-  insufficient_stock: 'Fewer units are available than requested. Reduce the quantity.',
-  currency_mismatch: 'Priced in a different currency from the rest of your bag.'
+const ISSUE_TEXT: Record<CartIssue, (item: CartItem) => string> = {
+  unavailable: () => 'No longer available. Please remove it.',
+  out_of_stock: (item) => `Now out of stock. Remove it${item.variantChoices.length > 1 ? ' or choose another option' : ' to continue'}.`,
+  insufficient_stock: (item) => `Only ${item.maxQuantity} available. Reduce the quantity to continue.`,
+  currency_mismatch: () => 'Priced in a different currency from the rest of your basket.'
 };
 
-/** One bag line: image, options (switchable), quantity stepper, remove, server-computed total. */
+/** One basket line: image, options (switchable), quantity stepper, remove, server-computed total. */
 export function CartLine({ item, compact = false, readOnly = false }: { item: CartItem; compact?: boolean; readOnly?: boolean }) {
-  const { updateItem, removeItem, close } = useCart();
+  const { updateItem, removeItem, close, previousPrices } = useCart();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,6 +35,8 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
   };
 
   const hasChoices = item.options.length > 0 && item.variantChoices.length > 1;
+  const sellable = !item.issues.includes('unavailable') && !item.issues.includes('out_of_stock');
+  const previousPrice = previousPrices[item.variant.id];
   const portrait = item.product.presentationMode === 'fashion' || item.product.presentationMode === 'beauty';
 
   return (
@@ -80,7 +82,7 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
             <Select
               size="sm"
               value={item.variant.id}
-              disabled={busy}
+              disabled={busy || item.issues.includes('unavailable')}
               onChange={(event) => run(() => updateItem(item.id, { variantId: event.target.value }))}
               className="w-full max-w-[16rem]"
             >
@@ -105,8 +107,9 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
               <button
                 type="button"
                 aria-label="Decrease quantity"
-                disabled={busy || item.quantity <= 1}
-                onClick={() => run(() => updateItem(item.id, { quantity: item.quantity - 1 }))}
+                disabled={busy || !sellable || item.quantity <= 1}
+                // Steps straight to what is available when stock has dropped below the requested quantity.
+                onClick={() => run(() => updateItem(item.id, { quantity: Math.min(item.quantity - 1, item.maxQuantity) }))}
                 className="inline-flex h-9 w-9 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
               >
                 <Icon name="minus" className="h-3.5 w-3.5" />
@@ -117,7 +120,7 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
               <button
                 type="button"
                 aria-label="Increase quantity"
-                disabled={busy || item.quantity >= item.maxQuantity}
+                disabled={busy || !sellable || item.quantity >= item.maxQuantity}
                 onClick={() => run(() => updateItem(item.id, { quantity: item.quantity + 1 }))}
                 className="inline-flex h-9 w-9 items-center justify-center text-ink-muted hover:text-ink disabled:opacity-40"
               >
@@ -130,7 +133,8 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
               type="button"
               disabled={busy}
               onClick={() => run(() => removeItem(item.id))}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-status-negative disabled:opacity-40"
+              aria-label={`Remove ${item.product.name}`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-status-negative disabled:opacity-40"
             >
               <Icon name="trash" className="h-3.5 w-3.5" />
               Remove
@@ -138,11 +142,22 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
           ) : null}
         </div>
 
+        {!compact && !readOnly ? (
+          <p className="mt-2 text-xs text-ink-muted">
+            <span className="font-mono tabular-nums">{formatMoney(item.unitPrice)}</span> each
+          </p>
+        ) : null}
+        {previousPrice ? (
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-status-pending">
+            <Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            Price changed from {formatMoney(previousPrice)} to {formatMoney(item.unitPrice)} each.
+          </p>
+        ) : null}
         {!compact && item.product.isDemo ? <p className="mt-2 text-caption text-ink-subtle">Demo item</p> : null}
         {item.issues.map((issue) => (
           <p key={issue} className="mt-2 flex items-start gap-1.5 text-xs text-status-negative">
             <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {ISSUE_TEXT[issue]}
+            {ISSUE_TEXT[issue](item)}
           </p>
         ))}
         {error ? (

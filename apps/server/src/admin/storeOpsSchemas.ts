@@ -9,6 +9,9 @@ const slugSchema = z
   .max(120, 'Slug is too long.')
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and single hyphens only.');
 
+/** A product page lives at /store/<slug>, so a product cannot take the address of a Store page. */
+const productSlugSchema = slugSchema.refine((slug) => !['basket', 'checkout'].includes(slug), 'This address is used by a Store page. Choose another slug.');
+
 const moneyDecimalSchema = z
   .string()
   .trim()
@@ -201,7 +204,7 @@ export const adminProductListQuery = z.object({
 export const createProductBody = z.object({
   categoryId: z.string().uuid('Select a category.'),
   name: z.string().trim().min(2, 'Product name is required.').max(200),
-  slug: slugSchema,
+  slug: productSlugSchema,
   shortDescription: z.string().trim().max(400).default(''),
   description: z.string().trim().max(5000).default(''),
   editorialNote: nullableOptionalText(600),
@@ -238,7 +241,7 @@ export const updateProductBody = z
   .object({
     categoryId: z.string().uuid().optional(),
     name: z.string().trim().min(2).max(200).optional(),
-    slug: slugSchema.optional(),
+    slug: productSlugSchema.optional(),
     shortDescription: z.string().trim().max(400).optional(),
     description: z.string().trim().max(5000).optional(),
     editorialNote: nullableOptionalText(600),

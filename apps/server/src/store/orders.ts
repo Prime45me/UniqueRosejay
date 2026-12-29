@@ -19,6 +19,9 @@ import type { CreateOrderBody } from './schemas.js';
  *    record status history, then empty the cart.
  *  - Concurrent orders for the last unit serialise on the variant row lock; the loser receives 409.
  *  - A client-generated idempotency key makes retries safe: a repeated key returns the same order.
+ *    The cart is locked before the key is looked up, so a simultaneous repeat waits and then finds the order.
+ *  - Prices always come from the database. If the total differs from the one the customer was shown,
+ *    nothing is created and the basket is kept for review.
  */
 
 const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
@@ -37,6 +40,8 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
   try {
     await client.query('BEGIN');
 
+    if (cartId) await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [cartId]);
+
     // Idempotent replay: return the existing order and rotate its access token for this client.
     const replay = await client.query<{ id: string; reference: string }>(
       'SELECT id, reference FROM orders WHERE idempotency_key = $1 FOR UPDATE',
@@ -48,8 +53,7 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
       return { reference: replay.rows[0].reference, accessToken, replayed: true };
     }
 
-    if (!cartId) throw ApiError.badRequest('Your bag is empty');
-    await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [cartId]);
+    if (!cartId) throw ApiError.badRequest('Your basket is empty');
 
     const method = await client.query<{ code: string; requires_address: boolean }>(
       'SELECT code, requires_address FROM fulfilment_methods WHERE code = $1 AND is_enabled',
@@ -80,7 +84,7 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
           FOR UPDATE OF v`,
       [cartId]
     );
-    if (lines.length === 0) throw ApiError.badRequest('Your bag is empty');
+    if (lines.length === 0) throw ApiError.badRequest('Your basket is empty');
 
     const problems = lines.flatMap((line) => {
       if (!line.purchasable) return [{ variantId: line.variant_id, reason: 'unavailable', message: `${line.name} is no longer available` }];
@@ -96,7 +100,7 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
       }
       return [];
     });
-    if (problems.length) throw ApiError.conflict('Some items in your bag are no longer available as requested', problems);
+    if (problems.length) throw ApiError.conflict('Some items in your basket are no longer available as requested', problems);
 
     const currencies = new Set(lines.map((line) => line.currency));
     if (currencies.size !== 1) throw ApiError.conflict('Items priced in different currencies cannot be ordered together');
@@ -155,6 +159,16 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
         ORDER BY ci.created_at`,
       [orderId, cartId]
     );
+
+    // A price could change between the two statements above, so the subtotal is taken from the recorded lines.
+    const { rows: totals } = await client.query<{ matches: boolean }>(
+      `UPDATE orders SET items_subtotal = (SELECT sum(line_total) FROM order_items WHERE order_id = $1)
+        WHERE id = $1 RETURNING ($2::numeric IS NULL OR (items_subtotal = $2::numeric AND currency = $3)) AS matches`,
+      [orderId, body.expectedSubtotal?.amount ?? null, body.expectedSubtotal?.currency ?? null]
+    );
+    if (!totals[0].matches) {
+      throw ApiError.conflict('The total for your basket has changed. Please check it and submit again.', { reason: 'total_changed' });
+    }
 
     // Reserve stock. The CHECK (stock_quantity >= 0) constraint is a final guard.
     await client.query(

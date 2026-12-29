@@ -6,7 +6,7 @@ import { PRIMARY_NAV } from '@/lib/site';
 
 /**
  * Strict three-zone header from the design: wordmark — single-line navigation — one primary action
- * ("Bag (N)", which opens the cart drawer, or "Enquire" while online ordering is closed).
+ * ("Basket (N)", which opens the basket drawer, or "Enquire" while online ordering is closed).
  */
 export function SiteHeader() {
   return (

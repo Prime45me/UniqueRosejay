@@ -1,6 +1,6 @@
 /**
  * True when the website is published without the URJ API (FRONTEND_ONLY=true at build time).
- * The Store then shows its local sections, and enquiries, the bag, checkout and admin are switched off
+ * The Store then shows its local sections, and enquiries, the basket, checkout and admin are switched off
  * instead of failing. next.config.mjs inlines the value, so client components can read it too.
  */
 export const FRONTEND_ONLY = process.env.FRONTEND_ONLY === 'true';

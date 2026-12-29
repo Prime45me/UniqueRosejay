@@ -47,7 +47,7 @@ const EMPTY = {
   issues: [] as string[]
 };
 
-/** Adding to the bag and submitting orders are refused until URJ opens ordering. */
+/** Adding to the basket and submitting orders are refused until URJ opens ordering. */
 export function assertOrderingEnabled() {
   if (!env.STORE_ORDERS_ENABLED) {
     throw new ApiError(403, 'ORDERING_CLOSED', 'Online ordering is not available. Please send an enquiry instead.');
@@ -137,10 +137,11 @@ async function loadVariant(variantId: string, db: Db) {
   return variant;
 }
 
-function assertStock(requested: number, stock: number) {
+function assertStock(requested: number, stock: number, inBasket = 0) {
   if (stock <= 0) throw ApiError.conflict('This option is out of stock', { reason: 'out_of_stock' });
   if (requested > stock) {
-    throw ApiError.conflict(`Only ${stock} of this option can be added`, { reason: 'insufficient_stock', available: stock });
+    const message = inBasket > 0 ? `Only ${stock} available, and your basket already has ${inBasket}` : `Only ${stock} of this option available`;
+    throw ApiError.conflict(message, { reason: 'insufficient_stock', available: stock });
   }
   if (requested > MAX_LINE_QUANTITY) {
     throw ApiError.conflict(`A maximum of ${MAX_LINE_QUANTITY} of one option can be ordered at a time`, { reason: 'line_limit' });
@@ -154,11 +155,11 @@ async function assertSingleCurrency(cartId: string, currency: string, db: Db, ig
     [cartId, ignoreItemId ?? null]
   );
   if (rows.some((row) => row.currency !== currency)) {
-    throw ApiError.conflict('Items priced in different currencies cannot share a bag', { reason: 'currency_mismatch' });
+    throw ApiError.conflict('Items priced in different currencies cannot share a basket', { reason: 'currency_mismatch' });
   }
 }
 
-export async function addItem(cartId: string, variantId: string, quantity: number) {
+export async function addItem(cartId: string, variantId: string, quantity: number, mode: 'add' | 'ensure' = 'add') {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -170,8 +171,9 @@ export async function addItem(cartId: string, variantId: string, quantity: numbe
       'SELECT quantity FROM cart_items WHERE cart_id = $1 AND variant_id = $2',
       [cartId, variantId]
     );
-    const nextQuantity = (existing.rows[0]?.quantity ?? 0) + quantity;
-    assertStock(nextQuantity, variant.stock_quantity);
+    const inBasket = existing.rows[0]?.quantity ?? 0;
+    const nextQuantity = mode === 'ensure' ? Math.max(inBasket, quantity) : inBasket + quantity;
+    assertStock(nextQuantity, variant.stock_quantity, inBasket);
 
     await client.query(
       `INSERT INTO cart_items (cart_id, variant_id, quantity) VALUES ($1, $2, $3)
@@ -192,18 +194,20 @@ export async function updateItem(cartId: string, itemId: string, change: { quant
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Every basket change locks the cart first, as createOrder does, so an order never sees a line change part-way.
+    await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [cartId]);
     const { rows } = await client.query<{ variant_id: string; quantity: number; product_id: string }>(
       `SELECT ci.variant_id, ci.quantity, v.product_id FROM cart_items ci JOIN product_variants v ON v.id = ci.variant_id
         WHERE ci.id = $1 AND ci.cart_id = $2 FOR UPDATE OF ci`,
       [itemId, cartId]
     );
     const item = rows[0];
-    if (!item) throw ApiError.notFound('Bag item not found');
+    if (!item) throw ApiError.notFound('This item is no longer in your basket');
 
     const targetVariantId = change.variantId ?? item.variant_id;
     const quantity = change.quantity ?? item.quantity;
     const variant = await loadVariant(targetVariantId, client);
-    if (variant.product_id !== item.product_id) throw ApiError.badRequest('A bag item can only switch to another option of the same product');
+    if (variant.product_id !== item.product_id) throw ApiError.badRequest('A basket item can only switch to another option of the same product');
 
     if (targetVariantId === item.variant_id) {
       assertStock(quantity, variant.stock_quantity);
@@ -234,6 +238,10 @@ export async function updateItem(cartId: string, itemId: string, change: { quant
 }
 
 export async function removeItem(cartId: string, itemId: string) {
-  const { rowCount } = await pool.query('DELETE FROM cart_items WHERE id = $1 AND cart_id = $2', [itemId, cartId]);
-  if (!rowCount) throw ApiError.notFound('Bag item not found');
+  const { rowCount } = await pool.query(
+    `WITH cart AS MATERIALIZED (SELECT id FROM carts WHERE id = $2 FOR UPDATE)
+     DELETE FROM cart_items ci USING cart WHERE ci.id = $1 AND ci.cart_id = cart.id`,
+    [itemId, cartId]
+  );
+  if (!rowCount) throw ApiError.notFound('This item is no longer in your basket');
 }

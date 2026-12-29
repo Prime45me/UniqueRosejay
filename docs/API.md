@@ -54,10 +54,10 @@ Browsers reach these routes through the Next.js `/api` proxy, so cookies are fir
 | GET | `/api/store/products/:slug` | Variants (price, stock status, max quantity), images, options, specifications, related products. Unpublished → 404 |
 | GET | `/api/store/fulfilment-methods` | Enabled methods only (configuration) |
 | GET | `/api/store/cart` | Server-priced cart with per-line issues and `canCheckout`. Never creates a cart |
-| POST | `/api/store/cart/items` | `{ variantId, quantity }`. Creates the `urj_cart` HttpOnly cookie on first use |
+| POST | `/api/store/cart/items` | `{ variantId, quantity, mode? }`. `mode: "add"` (default) adds to the line; `mode: "ensure"` (Buy Now) makes sure at least `quantity` is there, so repeating it changes nothing. Creates the `urj_cart` HttpOnly cookie on first use; every change renews it for 30 days |
 | PATCH | `/api/store/cart/items/:itemId` | `{ quantity?, variantId? }`. Variant switch must stay within the same product; merges duplicate lines |
 | DELETE | `/api/store/cart/items/:itemId` | |
-| POST | `/api/store/orders` | `{ idempotencyKey, contact, fulfilmentMethod, address?, notes? }`. Creates an order **request**. Sets `urj_order_<REF>` cookie |
+| POST | `/api/store/orders` | `{ idempotencyKey, contact, fulfilmentMethod, address?, notes?, expectedSubtotal? }`. Creates an order **request**. `expectedSubtotal` is the total the customer was shown; if it differs from the server's, nothing is created (409, `reason: "total_changed"`). Sets `urj_order_<REF>` cookie |
 | GET | `/api/store/orders/:reference` | Only with that order's access cookie; otherwise 404 |
 
 Rules: prices and totals are computed only by PostgreSQL; client-sent prices are ignored. Stock is checked on add, update and order. The line quantity limit is 10. Mutations reject foreign `Origin` headers. Rate limits per visitor: browse 1500, cart 300, orders 10 per 15 minutes. Errors use the standard envelope; stock conflicts return 409 with `details`.

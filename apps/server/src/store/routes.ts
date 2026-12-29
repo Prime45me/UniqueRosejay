@@ -43,6 +43,8 @@ const param = (req: Request, name: string) => String(req.params[name]);
 async function resolveCart(req: Request, res: Response, create: boolean) {
   const token = readCookie(req, CART_COOKIE);
   const existing = await findCartId(token);
+  // A change extends the cart for 30 days in the database, so the browser's copy of the token is extended too.
+  if (existing && token && req.method !== 'GET') res.cookie(CART_COOKIE, token, cookieOptions(CART_COOKIE_DAYS));
   if (existing || !create) return existing;
   const fresh = newToken();
   const cartId = await createCart(fresh);
@@ -113,7 +115,7 @@ storeRouter.post(
   asyncHandler(async (req, res) => {
     assertOrderingEnabled();
     const cartId = (await resolveCart(req, res, true)) as string;
-    await addItem(cartId, req.body.variantId, req.body.quantity);
+    await addItem(cartId, req.body.variantId, req.body.quantity, req.body.mode);
     sendData(res, await viewCart(cartId), { status: 201 });
   })
 );

@@ -56,7 +56,7 @@ const envSchema = z
     CLOUDINARY_TEST_ORIGIN: z.string().optional(),
     /** Shows is_demo products on the public Store. For local design work only; refused in production. */
     STORE_SHOW_DEMO_PRODUCTS: flag,
-    /** Opens the bag and order requests. Leave false until URJ has approved its commercial terms. */
+    /** Opens the basket and order requests. Leave false until URJ has approved its commercial terms. */
     STORE_ORDERS_ENABLED: flag
   })
   .superRefine((value, ctx) => {

@@ -10,7 +10,7 @@ import { MAX_LINE_QUANTITY, type ProductListQuery } from './schemas.js';
 
 /**
  * SQL condition on products `p`: demonstration records are not URJ inventory, so the public catalogue,
- * bag and order requests ignore them unless STORE_SHOW_DEMO_PRODUCTS is on (never in production).
+ * basket and order requests ignore them unless STORE_SHOW_DEMO_PRODUCTS is on (never in production).
  */
 export const PUBLIC_PRODUCT = env.STORE_SHOW_DEMO_PRODUCTS ? 'true' : 'NOT p.is_demo';
 

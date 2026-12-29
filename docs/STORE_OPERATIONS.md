@@ -100,6 +100,22 @@ An orphan is a stored file that no `product_images.src` references. Files newer 
   - Paging with `limit` and `offset`.
   - Rows linked to an order include its `orderReference`.
 
+## Customer basket and checkout
+
+| Action | Result |
+|---|---|
+| **Add to basket** | Adds the chosen option and quantity, then opens `/store/basket` |
+| **Buy now** | Makes sure at least that quantity is in the basket, then opens `/store/checkout`. Other basket items stay and are part of the order. Repeating it adds nothing |
+| **Basket** (header) | Opens a side panel with the same basket; it is also used to edit the basket during checkout without losing typed details |
+| **Submit order request** | Creates the order and opens `/store/orders/<reference>`. No payment is taken |
+
+- The basket lives on the server for 30 days after its last change. The browser holds only an opaque cookie.
+- The browser also remembers the prices it last showed (local storage, never sent to the API). This is how the basket can say "Price changed from … to …" or "Your basket has expired".
+- If the total changed after the customer last saw it, the order is refused once, the new prices are shown, and the customer submits again.
+- The basket is emptied only in the same transaction that creates the order. Any failure keeps the basket and the stock as they were.
+- If the connection drops during submission, sending again returns the first order; it does not create a second one.
+- `basket` and `checkout` cannot be used as product addresses.
+
 ## Orders
 
 ### How stock behaves
@@ -246,6 +262,7 @@ Run these only against a disposable `*_test` database:
 
 ```powershell
 npm run test:store-ops  --workspace apps/server   # Phase 3C operations
+npm run test:basket     --workspace apps/server   # Basket, Buy Now, checkout, concurrency, admin results
 npm run test:currency   --workspace apps/server   # Phase 3E: ISO 4217 validation in the API and the database
 npm run test:reports    --workspace apps/server   # Phase 3E.7: dashboard figures, filters, reports, CSV exports
 npm run test:hardening  --workspace apps/server   # Phase 3D: media, idempotency, concurrency, restock-once, audit, RBAC

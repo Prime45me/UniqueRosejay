@@ -102,7 +102,7 @@ const SECTIONS: PolicySection[] = [
       <>
         <p>This website uses cookies only where they are needed for something you have asked it to do:</p>
         <ul>
-          <li>remembering the contents of your Store bag, where online ordering is offered;</li>
+          <li>remembering the contents of your Store basket and the prices you last saw, where online ordering is offered;</li>
           <li>letting your browser open the confirmation page of an order you submitted;</li>
           <li>keeping authorised staff signed in to the administration area.</li>
         </ul>
