@@ -13,7 +13,8 @@ export function ShowcaseGallery({
   note,
   children
 }: {
-  images: SiteImage[];
+  /** `caption` marks one photograph, e.g. as illustrative, on the page and in the enlarged view. */
+  images: (SiteImage & { caption?: string })[];
   label: string;
   /** Disclosure repeated in the enlarged view. */
   note?: string;
@@ -40,6 +41,11 @@ export function ShowcaseGallery({
           <ImagePlaceholder label={`${label} photograph`} />
         )}
         {children}
+        {image?.caption ? (
+          <span className="pointer-events-none absolute left-3 top-3 rounded-sm bg-canvas/90 px-2 py-1 text-caption font-medium text-ink">
+            {image.caption}
+          </span>
+        ) : null}
         <ImageViewerTrigger images={images} index={active} note={note} onIndexChange={setActive} />
       </div>
 

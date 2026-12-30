@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import { adminRouter } from './admin/routes.js';
 import { env } from './config/env.js';
 import { pool } from './db/client.js';
+import { hotelReservationRouter, hotelRouter } from './hotels/routes.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
 import { healthRouter } from './routes/health.js';
 import { mediaRouter } from './routes/media.js';
@@ -38,15 +39,17 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
-// The Store and Admin routers apply their own per-route limits; everything else keeps the default.
+// The Store, Hotels and Admin routers apply their own per-route limits; everything else keeps the default.
 app.use('/api', (req, res, next) =>
-  req.path.startsWith('/store/') || req.path.startsWith('/admin/') || req.path.startsWith('/media/') || req.path === '/health'
+  /^\/(store|hotels|hotel-reservations|admin|media)(\/|$)/.test(req.path) || req.path === '/health'
     ? next()
     : apiLimiter(req, res, next)
 );
 app.use('/api', healthRouter);
 app.use('/api/media', mediaRouter);
 app.use('/api/store', storeRouter);
+app.use('/api/hotels', hotelRouter);
+app.use('/api/hotel-reservations', hotelReservationRouter);
 app.use('/api/admin', adminRouter);
 
 app.get('/', (_req, res) => {

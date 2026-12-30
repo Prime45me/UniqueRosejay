@@ -27,8 +27,13 @@ interface Options {
   forwardCookies?: string[];
 }
 
-export async function storeGet<T, M = undefined>(path: string, options: Options = {}): Promise<{ data: T; meta: M }> {
-  if (FRONTEND_ONLY) throw new StoreApiError(404, 'NOT_AVAILABLE', 'The Store service is not part of this deployment.');
+export function storeGet<T, M = undefined>(path: string, options: Options = {}): Promise<{ data: T; meta: M }> {
+  return apiGet<T, M>(`/store${path}`, options);
+}
+
+/** GET from any public API route, e.g. "/hotels". */
+export async function apiGet<T, M = undefined>(path: string, options: Options = {}): Promise<{ data: T; meta: M }> {
+  if (FRONTEND_ONLY) throw new StoreApiError(404, 'NOT_AVAILABLE', 'This service is not part of this deployment.');
   const incoming = await headers();
   const forwarded = incoming.get('x-forwarded-for') ?? incoming.get('x-real-ip') ?? undefined;
   const requestHeaders: Record<string, string> = { accept: 'application/json' };
@@ -47,18 +52,18 @@ export async function storeGet<T, M = undefined>(path: string, options: Options 
 
   let response: Response;
   try {
-    response = await fetch(`${API_ORIGIN}/api/store${path}`, {
+    response = await fetch(`${API_ORIGIN}/api${path}`, {
       headers: requestHeaders,
       cache: 'no-store',
       signal: AbortSignal.timeout(8000)
     });
   } catch {
-    throw new StoreApiError(503, 'UNAVAILABLE', 'The Store service is not reachable right now.');
+    throw new StoreApiError(503, 'UNAVAILABLE', 'The service is not reachable right now.');
   }
 
   const body = (await response.json().catch(() => null)) as ({ data: T; meta: M } & Partial<ApiErrorBody>) | null;
   if (!response.ok || !body) {
-    throw new StoreApiError(response.status, body?.error?.code ?? 'ERROR', body?.error?.message ?? 'The Store request failed.');
+    throw new StoreApiError(response.status, body?.error?.code ?? 'ERROR', body?.error?.message ?? 'The request failed.');
   }
   return body;
 }

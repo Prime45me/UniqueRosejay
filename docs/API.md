@@ -11,6 +11,18 @@ Browsers call the API through the website at `/api/*`. The Next.js server forwar
 
 While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `POST /api/store/orders` return `403 ORDERING_CLOSED` and `GET /api/store/fulfilment-methods` returns an empty list. Demonstration products are excluded from every public Store route unless `STORE_SHOW_DEMO_PRODUCTS=true`, which production refuses.
 
+### Hotels (see `HOTELS_OPERATIONS.md`)
+
+- `GET /api/hotels` — published hotels; `meta.reservationsOpen`
+- `GET /api/hotels/:slug` — one published hotel with images, accommodation categories and facilities
+- `POST /api/hotel-reservations` — send a reservation request (`idempotencyKey`, `hotelSlug`, `roomTypeId?`, `checkIn`, `checkOut`, `guests`, `contact`, `specialRequests?`); `201`, or `200` for a repeat
+- `GET /api/hotel-reservations/:reference` — the request, only with the access cookie set when it was sent
+- `GET|POST /api/admin/hotels`, `GET|PATCH /api/admin/hotels/:id`
+- `POST /api/admin/hotels/:id/room-types`, `PATCH|DELETE /api/admin/hotels/:id/room-types/:roomTypeId`
+- `POST /api/admin/hotels/:id/images`, `POST …/images/upload`, `PATCH …/images/order`, `PATCH|DELETE …/images/:imageId`
+- `GET /api/admin/hotel-reservations` (`q`, `status`, `hotelId`, `from`, `to`, `page`, `pageSize`), `GET|PATCH /api/admin/hotel-reservations/:id`
+- `GET /api/admin/notifications` — counts of new reservation requests and enquiries
+
 ## Planned endpoints
 
 - `GET /api/products`
@@ -18,8 +30,6 @@ While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `PO
 - `POST /api/cart`
 - `GET /api/cart`
 - `POST /api/orders`
-- `GET /api/hotels`
-- `POST /api/hotel-reservations`
 - `GET /api/apartments`
 - `POST /api/apartment-reservations`
 - `POST /api/auth/login`

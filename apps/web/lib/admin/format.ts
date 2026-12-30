@@ -1,4 +1,4 @@
-import type { AdminActivityEntry, AdminRole, OrderStage } from './types';
+import type { AdminActivityEntry, AdminRole, OrderStage, ReservationStatus } from './types';
 
 export function formatMoney(amount: string, currency: string): string {
   const numeric = Number(amount);
@@ -84,6 +84,20 @@ export function formatAuditAction(action: string): string {
     'order.status_changed': 'Order status updated',
     'order.fulfilment_note_updated': 'Fulfilment note updated',
     'order.handover_recorded': 'Order handover recorded',
+    'hotel.created': 'Hotel created',
+    'hotel.updated': 'Hotel details updated',
+    'hotel.published': 'Hotel published',
+    'hotel.unpublished': 'Hotel unpublished',
+    'hotel.room_type_created': 'Room category added',
+    'hotel.room_type_updated': 'Room category updated',
+    'hotel.room_type_deleted': 'Room category deleted',
+    'hotel.image_added': 'Hotel image added',
+    'hotel.image_uploaded': 'Hotel image uploaded',
+    'hotel.image_updated': 'Hotel image details updated',
+    'hotel.image_removed': 'Hotel image removed',
+    'hotel.images_reordered': 'Hotel images reordered',
+    'reservation.status_changed': 'Reservation status updated',
+    'reservation.notes_updated': 'Reservation notes updated',
     'report.exported': 'Store records exported'
   };
   return labels[action] ?? action;
@@ -97,6 +111,10 @@ export function formatEntityType(entity: string): string {
     product_image: 'Product image',
     product_variant: 'Variant',
     order: 'Order',
+    hotel: 'Hotel',
+    hotel_room_type: 'Room category',
+    hotel_image: 'Hotel image',
+    hotel_reservation: 'Reservation request',
     settings: 'Settings',
     report: 'Report'
   };
@@ -179,4 +197,30 @@ export function formatPaymentStatus(status: string): string {
 
 export function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] || fullName;
+}
+
+/** One entry per non-empty line. */
+export function linesToList(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export const RESERVATION_STATUS_OPTIONS: { value: ReservationStatus; label: string; tone: 'pending' | 'wine' | 'positive' | 'negative' | 'neutral' }[] = [
+  { value: 'REQUESTED', label: 'New request', tone: 'pending' },
+  { value: 'IN_REVIEW', label: 'In review', tone: 'wine' },
+  { value: 'CONFIRMED', label: 'Confirmed', tone: 'positive' },
+  { value: 'DECLINED', label: 'Declined', tone: 'negative' },
+  { value: 'CANCELLED', label: 'Cancelled', tone: 'neutral' }
+];
+const reservationStatus = (status: ReservationStatus) => RESERVATION_STATUS_OPTIONS.find((option) => option.value === status)!;
+export const reservationStatusLabel = (status: ReservationStatus) => reservationStatus(status).label;
+export const reservationStatusTone = (status: ReservationStatus) => reservationStatus(status).tone;
+
+/** Stay dates are calendar days, so they are never shifted into the reader's time zone. */
+export function formatStay(checkIn: string, checkOut: string): string {
+  const day = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const nights = Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000);
+  return `${day.format(new Date(checkIn))} to ${day.format(new Date(checkOut))} (${nights} night${nights === 1 ? '' : 's'})`;
 }

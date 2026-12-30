@@ -57,7 +57,9 @@ const envSchema = z
     /** Shows is_demo products on the public Store. For local design work only; refused in production. */
     STORE_SHOW_DEMO_PRODUCTS: flag,
     /** Opens the basket and order requests. Leave false until URJ has approved its commercial terms. */
-    STORE_ORDERS_ENABLED: flag
+    STORE_ORDERS_ENABLED: flag,
+    /** Opens hotel reservation requests. Leave false until URJ has approved its reservation rules. */
+    HOTEL_RESERVATIONS_ENABLED: flag
   })
   .superRefine((value, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });

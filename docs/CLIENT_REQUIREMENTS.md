@@ -45,7 +45,25 @@ Then follow "Opening online orders" in `docs/DEPLOYMENT.md`.
 
 ## Hotels
 
-Current copy describes a style of stay and uses representative photographs. To present real hotels: names, locations, photographs (including drone photography: set `aerial` in `lib/demo/stays.ts`), rooms, facilities, dining, events, contact details, and how bookings will be handled.
+Until a real hotel is published in the admin area, the public page describes a style of stay with representative photographs. Real hotels and reservation requests are managed in the admin area (`docs/HOTELS_OPERATIONS.md`). Requests stay closed until URJ decides the rules below.
+
+To publish a hotel, for each one:
+
+- Verified name, location and description
+- Accommodation categories, with the most guests each takes
+- Facilities and services that exist today
+- Photographs of the property; the drone photography is still pending
+
+Before requests open (`HOTEL_RESERVATIONS_ENABLED`):
+
+- Who answers requests, how quickly, and by which channel
+- Whether staff confirm every stay (assumed), and whether a request holds a room meanwhile (assumed: it does not)
+- Rates, taxes, deposit, payment, cancellation and refund terms, and how guests receive them
+- Where room availability is recorded
+- Shortest and longest stay, guest limits, children, and how far ahead guests may ask
+- Check-in and check-out times, and the time zone that decides "today" (UTC is used now)
+- An email or SMS provider, if guests or staff should be notified
+- How long guest details are kept
 
 ## Apartments
 

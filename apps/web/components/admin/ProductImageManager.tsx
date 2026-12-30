@@ -26,18 +26,23 @@ function formatBytes(bytes: number) {
 }
 
 export function ProductImageManager({
-  productId,
+  basePath,
+  subject = 'product',
   images,
   canManage,
   onChanged,
   onFeedback
 }: {
-  productId: string;
+  /** API address of the record that owns the images, e.g. /api/admin/hotels/<id>. */
+  basePath: string;
+  /** Hotel images are also marked as illustrative or genuine, and are not replaced in place. */
+  subject?: 'product' | 'hotel';
   images: AdminProductImage[];
   canManage: boolean;
   onChanged: () => Promise<void>;
   onFeedback: (feedback: Feedback) => void;
 }) {
+  const isHotel = subject === 'hotel';
   const ordered = [...images].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 
   // Upload form
@@ -45,6 +50,7 @@ export function ProductImageManager({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [alt, setAlt] = useState('');
+  const [genuine, setGenuine] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -52,12 +58,14 @@ export function ProductImageManager({
   const [showPathForm, setShowPathForm] = useState(false);
   const [pathSrc, setPathSrc] = useState('');
   const [pathAlt, setPathAlt] = useState('');
+  const [pathGenuine, setPathGenuine] = useState(false);
   const [pathError, setPathError] = useState<string | null>(null);
 
   // Per-image actions
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminProductImage | null>(null);
   const [editAlt, setEditAlt] = useState('');
+  const [editGenuine, setEditGenuine] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AdminProductImage | null>(null);
   const [replaceTarget, setReplaceTarget] = useState<AdminProductImage | null>(null);
@@ -76,6 +84,7 @@ export function ProductImageManager({
   const resetUpload = () => {
     setFile(null);
     setAlt('');
+    setGenuine(false);
     setUploadError(null);
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -104,8 +113,8 @@ export function ProductImageManager({
     setUploading(true);
     setUploadError(null);
     try {
-      const params = new URLSearchParams({ alt: alt.trim() });
-      const result = await sendFile(`/api/admin/store/products/${productId}/images/upload?${params.toString()}`, 'POST', file);
+      const params = new URLSearchParams({ alt: alt.trim(), ...(isHotel ? { isIllustrative: String(!genuine) } : {}) });
+      const result = await sendFile(`${basePath}/images/upload?${params.toString()}`, 'POST', file);
       if (!result.ok) {
         setUploadError(apiErrorMessage(result.json, 'The upload failed. Nothing was changed.'));
         return;
@@ -123,11 +132,11 @@ export function ProductImageManager({
   const handleAddPath = async (e: FormEvent) => {
     e.preventDefault();
     setPathError(null);
-    const res = await fetch(`/api/admin/store/products/${productId}/images`, {
+    const res = await fetch(`${basePath}/images`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ src: pathSrc.trim(), alt: pathAlt.trim(), sortOrder: Math.min(ordered.length, 999) })
+      body: JSON.stringify({ src: pathSrc.trim(), alt: pathAlt.trim(), ...(isHotel ? { isIllustrative: !pathGenuine } : { sortOrder: Math.min(ordered.length, 999) }) })
     }).catch(() => null);
     if (!res) {
       setPathError('Could not reach the server.');
@@ -140,6 +149,7 @@ export function ProductImageManager({
     }
     setPathSrc('');
     setPathAlt('');
+    setPathGenuine(false);
     setShowPathForm(false);
     onFeedback({ tone: 'positive', text: 'Image attached.' });
     await onChanged();
@@ -152,7 +162,7 @@ export function ProductImageManager({
     [next[index], next[swap]] = [next[swap], next[index]];
     setBusyId(ordered[index].id);
     try {
-      const res = await fetch(`/api/admin/store/products/${productId}/images/order`, {
+      const res = await fetch(`${basePath}/images/order`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
@@ -179,11 +189,11 @@ export function ProductImageManager({
     }
     setBusyId(editing.id);
     try {
-      const res = await fetch(`/api/admin/store/products/${productId}/images/${editing.id}`, {
+      const res = await fetch(`${basePath}/images/${editing.id}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ alt: editAlt.trim() })
+        body: JSON.stringify({ alt: editAlt.trim(), ...(isHotel ? { isIllustrative: !editGenuine } : {}) })
       });
       const body = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
@@ -209,7 +219,7 @@ export function ProductImageManager({
     }
     setBusyId(target.id);
     try {
-      const result = await sendFile(`/api/admin/store/products/${productId}/images/${target.id}/file`, 'PUT', picked);
+      const result = await sendFile(`${basePath}/images/${target.id}/file`, 'PUT', picked);
       if (!result.ok) {
         onFeedback({ tone: 'negative', text: `${apiErrorMessage(result.json, 'Replacement failed.')} The existing photograph was kept.` });
         return;
@@ -228,19 +238,30 @@ export function ProductImageManager({
     if (!removing) return;
     setBusyId(removing.id);
     try {
-      const res = await fetch(`/api/admin/store/products/${productId}/images/${removing.id}`, { method: 'DELETE', credentials: 'same-origin' });
+      const res = await fetch(`${basePath}/images/${removing.id}`, { method: 'DELETE', credentials: 'same-origin' });
       const body = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
         onFeedback({ tone: 'negative', text: apiErrorMessage(body, 'Could not remove the image.') });
         return;
       }
-      onFeedback({ tone: 'positive', text: 'Image removed from the product.' });
+      onFeedback({ tone: 'positive', text: `Image removed from the ${subject}.` });
       setRemoving(null);
       await onChanged();
     } finally {
       setBusyId(null);
     }
   };
+
+  const genuineBox = (id: string, checked: boolean, onChange: (checked: boolean) => void) =>
+    isHotel ? (
+      <label htmlFor={id} className="flex items-start gap-2 text-xs leading-relaxed text-admin-charcoal">
+        <input id={id} type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span>
+          This photograph shows this hotel
+          <span className="block text-[11px] text-admin-subtle">Leave unticked for representative images. Guests then see an &ldquo;Illustrative image&rdquo; label.</span>
+        </span>
+      </label>
+    ) : null;
 
   const iconButton =
     'rounded-sm p-1.5 text-admin-charcoal hover:bg-admin-linen focus:outline-none focus-visible:ring-2 focus-visible:ring-admin-obsidian/30 disabled:opacity-30';
@@ -252,12 +273,12 @@ export function ProductImageManager({
           <div className="rounded-sm border border-dashed border-admin-line px-4 py-6 text-center">
             <p className="text-xs font-medium text-admin-obsidian">No photographs attached yet</p>
             <p className="mt-1 text-[11px] text-admin-muted">
-              The public Store shows a neutral placeholder until an image is added.
+              {isHotel ? 'The hotel page' : 'The public Store'} shows a neutral placeholder until an image is added.
               {canManage ? ' Upload one below.' : ''}
             </p>
           </div>
         ) : (
-          <ol className="space-y-2.5" aria-label="Product images in display order">
+          <ol className="space-y-2.5" aria-label="Images in display order">
             {ordered.map((img, index) => (
               <li key={img.id} className="flex items-center gap-3 rounded-sm border border-admin-line p-2.5" aria-busy={busyId === img.id}>
                 <Thumb src={img.src} alt={img.alt} className="h-14 w-14 shrink-0 rounded-sm border border-admin-line" />
@@ -265,6 +286,9 @@ export function ProductImageManager({
                   <div className="flex items-center gap-1.5">
                     {index === 0 ? (
                       <span className="rounded-sm bg-admin-obsidian px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white">Primary</span>
+                    ) : null}
+                    {isHotel && img.isIllustrative ? (
+                      <span className="shrink-0 rounded-sm border border-admin-line bg-admin-linen px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-admin-charcoal">Illustrative</span>
                     ) : null}
                     <p className="truncate text-xs font-medium text-admin-obsidian">{img.alt}</p>
                   </div>
@@ -293,24 +317,27 @@ export function ProductImageManager({
                       onClick={() => {
                         setEditing(img);
                         setEditAlt(img.alt);
+                        setEditGenuine(img.isIllustrative === false);
                         setEditError(null);
                       }}
-                      aria-label={`Edit alt text for image ${index + 1}`}
+                      aria-label={`Edit details of image ${index + 1}`}
                     >
                       <Icon name="edit" className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      className={iconButton}
-                      disabled={busyId !== null}
-                      onClick={() => {
-                        setReplaceTarget(img);
-                        replaceRef.current?.click();
-                      }}
-                      aria-label={`Replace file for image ${index + 1}`}
-                    >
-                      <Icon name="refresh" className="h-3.5 w-3.5" />
-                    </button>
+                    {isHotel ? null : (
+                      <button
+                        type="button"
+                        className={iconButton}
+                        disabled={busyId !== null}
+                        onClick={() => {
+                          setReplaceTarget(img);
+                          replaceRef.current?.click();
+                        }}
+                        aria-label={`Replace file for image ${index + 1}`}
+                      >
+                        <Icon name="refresh" className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       className={`${iconButton} text-admin-wine hover:bg-admin-wine/5`}
@@ -387,6 +414,7 @@ export function ProductImageManager({
                   className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
                 />
               </div>
+              {genuineBox('img-upload-genuine', genuine, setGenuine)}
               <div className="flex gap-2">
                 <button
                   type="submit"
@@ -435,6 +463,7 @@ export function ProductImageManager({
                     placeholder="Descriptive alt text"
                     className="w-full rounded-sm border border-admin-line px-3 py-2 text-xs text-admin-obsidian"
                   />
+                  {genuineBox('img-path-genuine', pathGenuine, setPathGenuine)}
                   <button type="submit" className="w-full rounded-sm border border-admin-line bg-admin-linen/70 px-3 py-2 text-xs font-medium text-admin-obsidian hover:bg-admin-linen">
                     Attach site image
                   </button>
@@ -471,6 +500,7 @@ export function ProductImageManager({
             />
             <p className="mt-1 text-[11px] text-admin-subtle">Read aloud by screen readers and shown if the image cannot load.</p>
           </div>
+          {genuineBox('edit-genuine', editGenuine, setEditGenuine)}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => setEditing(null)} className="rounded-sm border border-admin-line px-4 py-2 text-xs font-medium text-admin-charcoal hover:bg-admin-linen">
               Cancel
@@ -487,8 +517,8 @@ export function ProductImageManager({
         title="Remove this image?"
         description={
           removing?.src.startsWith('/api/media/')
-            ? 'The photograph will be detached from the product and the uploaded file deleted. This cannot be undone.'
-            : 'The image will be detached from the product. The site asset itself is not deleted.'
+            ? `The photograph will be detached from the ${subject} and the uploaded file deleted. This cannot be undone.`
+            : `The image will be detached from the ${subject}. The site asset itself is not deleted.`
         }
         confirmLabel="Remove image"
         destructive

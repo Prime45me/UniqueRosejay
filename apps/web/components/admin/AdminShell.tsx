@@ -24,7 +24,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Orders', href: '/admin/store/orders', icon: 'clock', group: 'workspace' },
   { label: 'Reports', href: '/admin/store/reports', icon: 'history', group: 'workspace' },
   { label: 'Enquiries', href: '/admin/enquiries', icon: 'mail', group: 'workspace', permission: 'orders:read' },
-  { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace', badge: 'Showcase' },
+  { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace' },
   { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Showcase' },
   { label: 'Users & access', href: '/admin/users', icon: 'users', group: 'administration', permission: 'admins:read' },
   { label: 'Audit log', href: '/admin/audit', icon: 'history', group: 'administration', permission: 'audit:read' },
@@ -41,6 +41,9 @@ function pageMeta(pathname: string): { section: string; title: string } {
   if (pathname.startsWith('/admin/store')) return { section: 'Store', title: 'Products' };
   if (pathname.startsWith('/admin/enquiries/')) return { section: 'Workspace', title: 'Enquiry detail' };
   if (pathname.startsWith('/admin/enquiries')) return { section: 'Workspace', title: 'Enquiries' };
+  if (pathname.startsWith('/admin/hotels/reservations/')) return { section: 'Hotels · Requests', title: 'Reservation request' };
+  if (pathname.startsWith('/admin/hotels/reservations')) return { section: 'Hotels', title: 'Reservation requests' };
+  if (pathname.startsWith('/admin/hotels/')) return { section: 'Hotels', title: 'Hotel detail' };
   if (pathname.startsWith('/admin/hotels')) return { section: 'Workspace', title: 'Hotels' };
   if (pathname.startsWith('/admin/apartments')) return { section: 'Workspace', title: 'Apartments' };
   if (pathname.startsWith('/admin/users')) return { section: 'Administration', title: 'Users & access' };
@@ -60,6 +63,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  /** Null until loaded, or when the counts cannot be loaded. */
+  const [waiting, setWaiting] = useState<{ newReservationRequests: number; newEnquiries: number } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -119,6 +124,22 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  // Counts are refreshed on every page change and each time the panel opens. Nothing is pushed.
+  const adminId = admin?.id;
+  useEffect(() => {
+    if (!adminId) return;
+    let current = true;
+    fetch('/api/admin/notifications', { credentials: 'same-origin', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((body) => {
+        if (current) setWaiting(body?.data ?? null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [adminId, pathname, notifOpen]);
+
   const commandResults = useMemo(() => {
     const q = commandQuery.trim().toLowerCase();
     const targets = [
@@ -149,6 +170,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   const meta = pageMeta(pathname);
+  const waitingItems = [
+    { count: waiting?.newReservationRequests ?? 0, label: 'New reservation requests', href: '/admin/hotels/reservations' },
+    { count: waiting?.newEnquiries ?? 0, label: 'New enquiries', href: '/admin/enquiries' }
+  ].filter((item) => item.count > 0);
+  const waitingTotal = waitingItems.reduce((sum, item) => sum + item.count, 0);
   const workspaceItems = NAV_ITEMS.filter((i) => i.group === 'workspace');
   const adminItems = NAV_ITEMS.filter((i) => i.group === 'administration');
 
@@ -356,28 +382,40 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </kbd>
             </button>
 
-            {/* Notifications (honestly marked not yet connected) */}
+            {/* Work waiting for an answer. In-app only: no email or SMS is sent. */}
             <div ref={notifRef} className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((o) => !o)}
-                aria-label="Notifications (not yet connected)"
+                aria-label={waitingTotal ? `Notifications, ${waitingTotal} waiting` : 'Notifications'}
                 aria-expanded={notifOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-sm border border-admin-line text-admin-charcoal transition-colors hover:bg-admin-linen"
+                className="relative flex h-9 w-9 items-center justify-center rounded-sm border border-admin-line text-admin-charcoal transition-colors hover:bg-admin-linen"
               >
                 <Icon name="bell" className="h-4 w-4" />
+                {waitingTotal ? (
+                  <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-admin-wine px-1 text-center font-mono text-[10px] leading-[18px] text-white" aria-hidden>
+                    {waitingTotal > 99 ? '99+' : waitingTotal}
+                  </span>
+                ) : null}
               </button>
               {notifOpen ? (
                 <div className="absolute right-0 mt-2 w-72 rounded-sm border border-admin-line bg-white p-4 shadow-lg">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-admin-obsidian">Notifications</p>
-                    <span className="rounded-sm bg-admin-linen px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-admin-muted">
-                      Not connected
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-admin-muted">
-                    Real-time operational notifications and email alerts are not yet configured for this environment.
-                  </p>
+                  <p className="text-xs font-semibold text-admin-obsidian">Waiting for an answer</p>
+                  {waitingItems.length ? (
+                    <ul className="mt-2 divide-y divide-admin-line border-y border-admin-line">
+                      {waitingItems.map((item) => (
+                        <li key={item.href}>
+                          <Link href={item.href} className="flex items-center justify-between py-2.5 text-xs text-admin-charcoal hover:text-admin-wine">
+                            {item.label}
+                            <span className="font-mono font-medium text-admin-obsidian">{item.count}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-admin-muted">{waiting ? 'No new reservation requests or enquiries.' : 'Could not load the latest counts.'}</p>
+                  )}
+                  <p className="mt-2 text-[11px] leading-relaxed text-admin-subtle">Email and SMS alerts are not set up, so check here.</p>
                 </div>
               ) : null}
             </div>

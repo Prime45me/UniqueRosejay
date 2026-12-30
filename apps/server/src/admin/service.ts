@@ -3,6 +3,7 @@ import { ApiError } from '../lib/http.js';
 import { LOW_STOCK_THRESHOLD } from '../store/catalogue.js';
 import { recordAuditLog, redactAuditMetadata } from './audit.js';
 import type { AuthenticatedAdmin } from './auth.js';
+import { getHotelCounts } from './hotels.js';
 import { hasFulfilmentTracking, orderStageSql, type OrderStage } from './orderStages.js';
 import { getOrderPipeline, getRecentStoreActivity, getStockAlerts, getStockLevels } from './reports.js';
 import { hashPassword } from './passwords.js';
@@ -16,7 +17,7 @@ import type { AuditLogQuery, CreateAdminUserBody, UpdateAdminUserBody } from './
 
 export async function getAdminOverview(actor: AuthenticatedAdmin) {
   const stage = orderStageSql(await hasFulfilmentTracking());
-  const [productStats, stock, categoryStats, orders, recentOrders, stockAlerts, recentActivity, cartStats, fulfilmentStats] =
+  const [productStats, stock, categoryStats, orders, recentOrders, stockAlerts, recentActivity, cartStats, fulfilmentStats, hotels] =
     await Promise.all([
       pool.query<{ total: number; published: number; drafts: number; archived: number; demo_count: number }>(`
         SELECT
@@ -82,7 +83,8 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       `),
       pool.query<{ enabled: number }>(`
         SELECT count(*)::int AS enabled FROM fulfilment_methods WHERE is_enabled
-      `)
+      `),
+      getHotelCounts()
     ]);
 
   const canReadAudit = hasPermission(actor.role, 'audit:read');
@@ -170,9 +172,11 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       {
         key: 'hotels',
         name: 'Hotels',
-        operationalStatus: 'showcase_only',
-        label: 'Showcase only',
-        summary: 'Public editorial showcase is live. Reservation schema and booking operations are not yet built.'
+        operationalStatus: hotels?.published ? 'listings_live' : 'showcase_only',
+        label: hotels?.published ? 'Hotel listings live' : 'Showcase only',
+        summary: !hotels
+          ? 'Public editorial showcase is live. Hotels management needs migration 0008 on this database.'
+          : `${hotels.published} published, ${hotels.drafts} draft. ${hotels.newRequests} new and ${hotels.inReview} in review. Reservation requests are ${hotels.reservationsOpen ? 'open' : 'closed'}.`
       },
       {
         key: 'apartments',
@@ -186,6 +190,17 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
     recentAudit,
     generatedAt: new Date().toISOString()
   };
+}
+
+/** What is waiting for an answer, limited to the areas this administrator may read. In-app only: nothing is sent. */
+export async function getAdminNotifications(actor: AuthenticatedAdmin) {
+  const [hotels, enquiries] = await Promise.all([
+    hasPermission(actor.role, 'hotels:read') ? getHotelCounts() : null,
+    hasPermission(actor.role, 'orders:read')
+      ? pool.query<{ n: number }>("SELECT count(*)::int AS n FROM customer_enquiries WHERE status = 'NEW'")
+      : null
+  ]);
+  return { newReservationRequests: hotels?.newRequests ?? 0, newEnquiries: enquiries?.rows[0].n ?? 0 };
 }
 
 export async function getAdminStoreSummary() {

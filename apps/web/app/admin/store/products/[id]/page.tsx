@@ -701,7 +701,7 @@ export default function AdminProductDetailPage() {
 
         {/* Product images */}
         <ProductImageManager
-          productId={product.id}
+          basePath={`/api/admin/store/products/${product.id}`}
           images={product.images}
           canManage={canManage}
           onChanged={refreshImages}

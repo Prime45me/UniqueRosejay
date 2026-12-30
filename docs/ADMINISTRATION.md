@@ -9,7 +9,7 @@ Unique RoseJay Enterprises (URJ) includes a protected, audited administration pl
 - **Password strength policy:** Minimum 12 characters (max 128), requiring uppercase, lowercase, and numeric characters.
 - **Sessions (`apps/server/src/admin/auth.ts`):** Opaque 256-bit random tokens (`newToken()`) stored strictly as SHA-256 hashes in `admin_sessions`. Delivered via an `HttpOnly`, `SameSite=Lax`, `Secure` (in production), `Path=/` cookie (`urj_admin_session`) with a 12-hour TTL. Logout revokes the row server-side (`revoked_at = now()`) and clears the cookie. Deactivating or suspending an account immediately revokes all active sessions.
 - **CSRF & brute-force protection:** Reuses the existing `requireAllowedOrigin` Origin-allowlist middleware on all state-changing admin routes (`POST`/`PATCH`/`PUT`/`DELETE`). Since Phase 3D it also rejects any request the browser marks `Sec-Fetch-Site: cross-site`. This is paired with a dedicated login rate limiter (`12` attempts / 15 minutes per IP) and `Cache-Control: no-store`.
-- **RBAC foundation (`apps/server/src/admin/permissions.ts`):** Route handlers check explicit capability permissions (`dashboard:read`, `store:read`, `store:manage`, `orders:read`, `orders:manage`, `hotels:read`, `apartments:read`, `admins:read`, `admins:manage`, `audit:read`, `settings:read`, `settings:manage`) mapped from roles rather than hardcoding role strings inside route logic.
+- **RBAC foundation (`apps/server/src/admin/permissions.ts`):** Route handlers check explicit capability permissions (`dashboard:read`, `store:read`, `store:manage`, `orders:read`, `orders:manage`, `hotels:read`, `hotels:manage`, `apartments:read`, `admins:read`, `admins:manage`, `audit:read`, `settings:read`, `settings:manage`) mapped from roles rather than hardcoding role strings inside route logic.
 - **Audit logging (`apps/server/src/admin/audit.ts`):** Append-only `admin_audit_logs` records sign-ins, failed sign-ins, sign-outs, provisioning, role changes, status changes and profile updates. Since Phase 3C/3D it also records Store operations: product and variant changes, image uploads, replacements, edits, reordering and removal, inventory adjustments, and order status changes with stock restoration.
   - **On write:** sensitive keys matching `password`, `secret`, `token`, `cookie`, `authorization` or `hash` are recursively stripped.
   - **On read (Phase 3D, `redactAuditMetadata`):** the API also redacts keys covering card or bank details and customer email, phone and address, so older entries never expose them either.
@@ -68,12 +68,12 @@ Audit actions: `admin.password.changed`, `admin.password.change_failed`, `admin.
 
 ## Roles & Permissions
 
-The policy below is unchanged through Phase 3D. Per-administrator permission overrides are not implemented.
+Phase 4A added `hotels:manage`, held only by `super_admin`. The roles and what `admin` may do are unchanged. Per-administrator permission overrides are not implemented.
 
 | Role | Permissions |
 |---|---|
 | `admin` | `dashboard:read`, `store:read`, `orders:read`, `hotels:read`, `apartments:read` |
-| `super_admin` | All permissions, including `store:manage`, `orders:manage`, `admins:read`, `admins:manage`, `audit:read`, `settings:read`, `settings:manage` |
+| `super_admin` | All permissions, including `store:manage`, `orders:manage`, `hotels:manage`, `admins:read`, `admins:manage`, `audit:read`, `settings:read`, `settings:manage` |
 
 Guardrails:
 - Self-demotion and self-deactivation are blocked.
@@ -114,7 +114,8 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 | `/admin/store` | Store product catalogue with product creation and publication/archive controls |
 | `/admin/store/categories` | Hierarchical category management, activation, and ordering (Super Administrator) |
 | `/admin/enquiries`, `/admin/enquiries/[id]` | Customer enquiry inbox, status management, internal-only notes, status history and notification-outbox visibility. Ordinary admin accounts are read-only, which includes reading internal notes; super_admin manages enquiries. Access uses the `orders:read` and `orders:manage` permissions. |
-| `/admin/hotels` | Honest showcase-only status placeholder |
+| `/admin/hotels`, `/admin/hotels/[id]` | Hotel listings: details, publishing, accommodation categories and photographs. See `docs/HOTELS_OPERATIONS.md`. |
+| `/admin/hotels/reservations`, `/admin/hotels/reservations/[id]` | Reservation requests: search, filters, status changes, internal notes and history |
 | `/admin/apartments` | Honest showcase-only status placeholder |
 | `/admin/store/products/[id]`, `/admin/store/inventory`, `/admin/store/orders`, `/admin/store/orders/[reference]` | Store operations: product details, specifications, selectable options, media, inventory and stock history, and order workflow. See `docs/STORE_OPERATIONS.md`. |
 | `/admin/store/reports` | Order, product and stock summaries for a date range, and CSV exports (Phase 3E.7) |

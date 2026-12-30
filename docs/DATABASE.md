@@ -15,7 +15,9 @@ The project is configured around PostgreSQL and a modular schema that supports t
 - order_items
 - hotels
 - hotel_room_types
+- hotel_images
 - hotel_reservations
+- hotel_reservation_status_history
 - apartments
 - apartment_reservations
 - payments
@@ -87,7 +89,7 @@ See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 
 ## Current migration status (verified 2026-12-29)
 
-Both databases have migrations `0001`–`0007`. `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29, after a `pg_dump` backup; existing records were identical before and after.
+Both databases have migrations `0001`–`0008`. `0008` was applied to `uniquerosejay` on 2026-12-30 and `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29, after a `pg_dump` backup; existing records were identical before and after.
 
 | Migration | `uniquerosejay` | `uniquerosejay_test` |
 |---|---|---|
@@ -150,3 +152,10 @@ UNION ALL SELECT 'order_items', id::text, currency FROM order_items WHERE curren
 ```
 
 No product in `uniquerosejay` has an invalid currency, and there are no orders (checked 2026-12-29). Product `polo`, reported on 2026-12-27 with currency `GHC`, has since been changed to `USD`. A later migration can now run `VALIDATE CONSTRAINT`.
+
+## Hotels (migration `0008_hotels.sql`)
+
+- `hotels` has `hotel_room_types` and `hotel_images`; `hotel_reservations` has `hotel_reservation_status_history`. All foreign keys restrict deletion.
+- A composite foreign key keeps a request's category within its hotel. Requests also store the hotel and category names the guest saw.
+- `hotel_reservations` refuses check-out on or before check-in, repeated idempotency keys and a second open request for the same stay and email.
+- There is no price, deposit, room-count or availability column, because URJ has not supplied those rules.

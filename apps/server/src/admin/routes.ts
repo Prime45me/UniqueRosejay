@@ -21,6 +21,7 @@ import {
 } from './schemas.js';
 import {
   createAdminUser,
+  getAdminNotifications,
   getAdminOverview,
   getAdminStoreSummary,
   listAdminUsers,
@@ -57,6 +58,7 @@ import {
   updateAdminVariant
 } from './storeOps.js';
 import { exportInventory, exportOrders, exportProducts, getStoreReport } from './reports.js';
+import { hotelAdminRouter } from './hotelRoutes.js';
 import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
   addProductImageBody,
@@ -705,6 +707,13 @@ adminRouter.patch(
 );
 
 adminRouter.get(
+  '/notifications',
+  adminApiLimit,
+  requireAdminAuth,
+  asyncHandler(async (req, res) => sendData(res, await getAdminNotifications(getAdminContext(req).admin)))
+);
+
+adminRouter.get(
   '/notification-outbox',
   adminApiLimit,
   requireAdminAuth,
@@ -771,6 +780,10 @@ adminRouter.post(
     sendData(res, { order: updated }, { status: 201 });
   })
 );
+
+// ---- Hotels ---------------------------------------------------------------------------------
+
+adminRouter.use(hotelAdminRouter);
 
 // ---- Administrators & Audit (super_admin) ---------------------------------------------------
 

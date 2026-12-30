@@ -82,7 +82,7 @@ export interface AdminProductSnapshot {
 export interface AdminDivisionStatus {
   key: 'store' | 'hotels' | 'apartments';
   name: string;
-  operationalStatus: 'demo_catalogue' | 'showcase_only';
+  operationalStatus: 'demo_catalogue' | 'showcase_only' | 'listings_live';
   label: string;
   summary: string;
 }
@@ -213,8 +213,10 @@ export interface AdminProductImage {
   alt: string;
   width: number;
   height: number;
-  focalPoint: string | null;
+  focalPoint?: string | null;
   sortOrder: number;
+  /** Hotel images only. */
+  isIllustrative?: boolean;
 }
 
 export interface AdminProductVariant {
@@ -481,4 +483,71 @@ export interface AdminEnquiryDetail extends AdminEnquiryListItem {
     updatedAt: string;
     deliveredAt: string | null;
   }[];
+}
+
+// ---- Hotels -----------------------------------------------------------------
+
+export interface AdminHotel {
+  id: string;
+  slug: string;
+  name: string;
+  location: string | null;
+  summary: string | null;
+  description: string | null;
+  facilities: string[];
+  isPublished: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminHotelListItem extends AdminHotel {
+  image: { src: string; alt: string } | null;
+  imageCount: number;
+  roomTypeCount: number;
+  openRequests: number;
+}
+
+export interface AdminRoomType {
+  id: string;
+  name: string;
+  description: string | null;
+  maxGuests: number | null;
+  features: string[];
+  sortOrder: number;
+  isActive: boolean;
+  requestCount: number;
+}
+
+export interface AdminHotelDetail extends AdminHotel {
+  roomTypes: AdminRoomType[];
+  images: AdminProductImage[];
+  reservationsOpen: boolean;
+}
+
+export type ReservationStatus = 'REQUESTED' | 'IN_REVIEW' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
+
+export interface AdminReservationListItem {
+  id: string;
+  reference: string;
+  status: ReservationStatus;
+  hotelId: string;
+  hotelName: string;
+  roomTypeName: string | null;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  guestName: string;
+  guestEmail: string;
+  createdAt: string;
+}
+
+export interface AdminReservationDetail extends AdminReservationListItem {
+  guestPhone: string;
+  specialRequests: string | null;
+  internalNotes: string | null;
+  updatedAt: string;
+  allowedStatuses: ReservationStatus[];
+  history: { id: string; status: ReservationStatus; note: string | null; changedBy: string; createdAt: string }[];
+  outbox: { id: string; notificationType: string; deliveryStatus: string; createdAt: string }[];
 }

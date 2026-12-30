@@ -85,6 +85,7 @@ Set these in the host's secret/configuration store. Do not upload `.env`.
 | `MEDIA_STORAGE_DIR` | API | Only for `local`: absolute path on a persistent volume | API logs a warning; images may be lost on redeploy |
 | `STORE_SHOW_DEMO_PRODUCTS` | API | unset or `false` | API refuses to start if `true` |
 | `STORE_ORDERS_ENABLED` | API | `false` until URJ approves ordering | `true` opens the basket and order requests |
+| `HOTEL_RESERVATIONS_ENABLED` | API | `false` until URJ approves its reservation rules | `true` opens hotel reservation requests for published hotels |
 | `API_ORIGIN` | website, **build and start** | Internal API origin, for example `http://127.0.0.1:4000` | Build and start fail if missing |
 | `NEXT_PUBLIC_SITE_URL` | website, build | Public `https://` origin | No sitemap, canonical base or share image |
 | `NEXT_PUBLIC_DISPLAY_LOCALE` | website, build | Optional, for example `en-GB` | Neutral English formatting |
@@ -136,7 +137,7 @@ Never run `db:seed:demo` or any `test:*` script against production. The demo see
 
 ### Migrations `0005` and `0006`
 
-These steps are for a database that does not have them yet; the local `uniquerosejay` database received `0005`–`0007` on 2026-12-29. `db:migrate:prod` applies every pending file, so `0007_iso_currencies.sql` (Phase 3E) runs in the same step. It is additive and safe with existing invalid currency values; see `docs/DATABASE.md`.
+These steps are for a database that does not have them yet; the local `uniquerosejay` database received `0005`–`0007` on 2026-12-29 and `0008` on 2026-12-30. `db:migrate:prod` applies every pending file, so `0007_iso_currencies.sql` (Phase 3E) runs in the same step. It is additive and safe with existing invalid currency values; see `docs/DATABASE.md`.
 
 Both only add things: no existing column, row, constraint or index is changed or removed. They were rehearsed on `uniquerosejay_test` in a rolled-back transaction, from the exact `0001`–`0004` structure of the main database, with existing orders in place.
 
@@ -151,7 +152,7 @@ They do not depend on each other, but the runner always applies them in number o
 
 1. Stop the API, or choose a quiet time: `0005` briefly locks `orders`.
 2. Back up and confirm the backup can be listed (step 2 above). Continue only if it can.
-3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006`, `0007` pending.
+3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006`, `0007`, `0008` pending.
 4. Run `db:migrate:prod`, then `db:status:prod` again: 0 pending.
 5. Start the new API and check `/api/health/ready`, one order in the admin area and one test enquiry.
 
@@ -162,7 +163,7 @@ They do not depend on each other, but the runner always applies them in number o
 
 ### The existing `uniquerosejay` database
 
-It currently holds only demonstration products and has migrations `0001`–`0007` applied. Prefer a new, empty production database over promoting this one. If it is promoted, its demonstration products stay hidden from the public site, and two category group descriptions should be reworded in the admin area ("presented lookbook-style", "presented showroom-style").
+It currently holds only demonstration products and has migrations `0001`–`0008` applied. Prefer a new, empty production database over promoting this one. If it is promoted, its demonstration products stay hidden from the public site, and two category group descriptions should be reworded in the admin area ("presented lookbook-style", "presented showroom-style").
 
 ## Verification checklist
 

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ORDER_STAGES } from './orderStages.js';
 import { currencySchema } from '../lib/currency.js';
 
-const slugSchema = z
+export const slugSchema = z
   .string()
   .trim()
   .min(1, 'Slug is required.')
@@ -23,7 +23,7 @@ const moneyDecimalSchema = z
  * renders images with next/image, which only allows configured hosts — an external URL would break the
  * public product page, and would let an administrator hotlink arbitrary third-party content.
  */
-const safeImageSrcSchema = z
+export const safeImageSrcSchema = z
   .string()
   .trim()
   .min(1, 'Image path is required.')
@@ -35,7 +35,7 @@ const safeImageSrcSchema = z
     'Use a site image path such as /images/urj/example.jpg, or upload a file.'
   );
 
-const nullableOptionalText = (max: number) =>
+export const nullableOptionalText = (max: number) =>
   z
     .string()
     .trim()

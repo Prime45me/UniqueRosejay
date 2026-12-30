@@ -28,4 +28,4 @@ For production, follow [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md). Outstanding c
 
 ## Status
 
-See [STATUS.md](./STATUS.md). Reservations and online payment do not exist and must not be represented as operational. Online ordering is implemented as order requests but is closed by default.
+See [STATUS.md](./STATUS.md). Online payment does not exist and must not be represented as operational. Hotel reservation requests are implemented but closed by default (`docs/HOTELS_OPERATIONS.md`). Online ordering is implemented as order requests but is closed by default.

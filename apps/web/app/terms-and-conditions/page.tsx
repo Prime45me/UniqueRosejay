@@ -46,9 +46,10 @@ const SECTIONS: PolicySection[] = [
           Colours can look different between screens, and category photographs illustrate a type of product rather than a particular item.
         </p>
         <p>
-          <strong className="text-ink">Hotels and Apartments.</strong> These pages describe a style of hospitality and living.
-          Representative photography does not show a URJ property. The pages are not an offer of a room or a home, do not show availability
-          and cannot be used to make a reservation.
+          <strong className="text-ink">Hotels and Apartments.</strong> Representative or illustrative photography does not show a URJ
+          property. The pages are not an offer of a room or a home and do not show availability. Where a Hotels page accepts reservation
+          requests, a request is not a confirmed booking, holds no room and involves no payment. A stay is agreed only when URJ confirms it to
+          you.
         </p>
       </>
     )

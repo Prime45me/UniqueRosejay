@@ -2,11 +2,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { EnquiryPage } from '@/components/enquiry/EnquiryPage';
 import { getHotel } from '@/lib/content';
+import { getPublishedHotel } from '@/lib/hotels/api';
 
 export const metadata: Metadata = { title: 'Enquiry — Hotels', robots: { index: false } };
 
 export default async function HotelEnquiryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const hotel = await getHotel((await params).slug);
+  const { slug } = await params;
+  const hotel = (await getHotel(slug)) ?? (await getPublishedHotel(slug));
   if (!hotel) notFound();
   return (
     <EnquiryPage

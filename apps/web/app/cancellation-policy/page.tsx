@@ -72,8 +72,9 @@ const SECTIONS: PolicySection[] = [
     title: 'Hotels and Apartments',
     body: (
       <p>
-        Reservations are not made through this website, so there is nothing to cancel here for Hotels or Apartments. For a question about an
-        arrangement made directly with URJ, please use the <EnquiryLink />.
+        Where a Hotels page accepts reservation requests, a request is not a booking and no payment is taken. Quote its reference to withdraw
+        it. The terms of a confirmed stay, including cancellation, are those URJ gives you directly. For any question about Hotels or
+        Apartments, please use the <EnquiryLink />.
       </p>
     )
   },
