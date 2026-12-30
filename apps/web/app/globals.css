@@ -4,8 +4,34 @@
 
 /*
  * URJ global foundation — "Architectural Linen & Obsidian".
- * Font variables (--font-display, --font-sans, --font-mono) are injected by next/font in app/layout.tsx.
+ * Font variables (--font-display, --font-sans, --font-mono) are injected by next/font from app/fonts.ts.
  */
+
+/* System fonts scaled to match ours, so text does not move when the real files arrive. */
+@font-face {
+  font-family: 'Display Fallback';
+  src: local('Times New Roman');
+  ascent-override: 95.27%;
+  descent-override: 29.59%;
+  line-gap-override: 0%;
+  size-adjust: 96.98%;
+}
+@font-face {
+  font-family: 'Sans Fallback';
+  src: local('Arial');
+  ascent-override: 98.88%;
+  descent-override: 21.15%;
+  line-gap-override: 0%;
+  size-adjust: 104.98%;
+}
+@font-face {
+  font-family: 'Mono Fallback';
+  src: local('Arial');
+  ascent-override: 76.16%;
+  descent-override: 20.43%;
+  line-gap-override: 0%;
+  size-adjust: 134.59%;
+}
 
 @layer base {
   :root {

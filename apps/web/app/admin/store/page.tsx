@@ -7,6 +7,7 @@ import { useAdmin } from '@/components/admin/AdminProvider';
 import { ExportButton } from '@/components/admin/ExportButton';
 import { ProductAttributesEditor } from '@/components/admin/ProductAttributesEditor';
 import { StoreSubNav } from '@/components/admin/StoreSubNav';
+import { Thumb } from '@/components/admin/Thumb';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney, slugify } from '@/lib/admin/format';
 import type { AdminCategoryOption, AdminProductDetail, AdminProductListItem, PaginationMeta } from '@/lib/admin/types';
@@ -17,7 +18,8 @@ interface PendingProductAction {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
-  payload: Record<string, unknown>;
+  /** Sent as a change to the product, or null to delete it. */
+  payload: Record<string, unknown> | null;
 }
 
 export default function AdminStoreProductsPage() {
@@ -214,18 +216,20 @@ export default function AdminStoreProductsPage() {
     setFeedback(null);
     try {
       const res = await fetch(`/api/admin/store/products/${pendingAction.product.id}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify(pendingAction.payload)
+        ...(pendingAction.payload
+          ? { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pendingAction.payload) }
+          : { method: 'DELETE' })
       });
       const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       if (!res.ok) {
-        setFeedback({ tone: 'negative', text: body?.error?.message ?? 'Update failed.' });
+        setFeedback({ tone: 'negative', text: body?.error?.message ?? (pendingAction.payload ? 'Update failed.' : 'The product could not be deleted.') });
         return;
       }
-      setFeedback({ tone: 'positive', text: `Updated "${pendingAction.product.name}".` });
-      await load();
+      setFeedback({ tone: 'positive', text: `${pendingAction.payload ? 'Updated' : 'Deleted'} "${pendingAction.product.name}".` });
+      // Deleting the only product on the last page would otherwise leave an empty page.
+      if (!pendingAction.payload && products.length === 1 && page > 1) setPage(page - 1);
+      else await load();
     } catch {
       setFeedback({ tone: 'negative', text: 'Could not reach the administration API.' });
     } finally {
@@ -294,6 +298,7 @@ export default function AdminStoreProductsPage() {
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
+                aria-label="Search products"
                 placeholder="Search by product name, slug, or SKU…"
                 className="w-full rounded-sm border border-admin-line bg-white py-2 pl-9 pr-3 text-xs text-admin-obsidian placeholder:text-admin-subtle focus:border-admin-obsidian focus:outline-none"
               />
@@ -415,12 +420,7 @@ export default function AdminStoreProductsPage() {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
                           {p.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={p.image.src}
-                              alt={p.image.alt}
-                              className="h-10 w-10 shrink-0 rounded-sm border border-admin-line object-cover"
-                            />
+                            <Thumb src={p.image.src} alt={p.image.alt} className="h-10 w-10 shrink-0 rounded-sm border border-admin-line" />
                           ) : (
                             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-dashed border-admin-line bg-admin-linen text-admin-subtle">
                               <Icon name="image" className="h-4 w-4" />
@@ -437,7 +437,7 @@ export default function AdminStoreProductsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-admin-charcoal">
+                      <td className="px-3 py-3.5 text-admin-charcoal">
                         {p.groupName ? <span className="text-admin-muted">{p.groupName} / </span> : null}
                         {p.categoryName}
                       </td>
@@ -482,7 +482,7 @@ export default function AdminStoreProductsPage() {
                         {formatMoney(p.basePrice, p.currency)}
                       </td>
                       <td className="whitespace-nowrap px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="ml-auto flex w-40 flex-wrap items-center justify-end gap-1.5">
                           <Link
                             href={`/admin/store/products/${p.id}`}
                             className="rounded-sm border border-admin-line px-2.5 py-1 text-[11px] font-medium text-admin-obsidian hover:bg-admin-linen"
@@ -530,6 +530,25 @@ export default function AdminStoreProductsPage() {
                               }`}
                             >
                               {isArchived ? 'Restore' : 'Archive'}
+                            </button>
+                          ) : null}
+                          {canManage ? (
+                            <button
+                              type="button"
+                              aria-label={`Delete ${p.name}`}
+                              onClick={() =>
+                                setPendingAction({
+                                  product: p,
+                                  title: 'Delete product permanently?',
+                                  description: `"${p.name}" and its variants, images and stock history will be deleted, and it will be removed from any customer's basket. This cannot be undone. A product that is part of past orders cannot be deleted, only archived.`,
+                                  confirmLabel: 'Delete permanently',
+                                  destructive: true,
+                                  payload: null
+                                })
+                              }
+                              className="rounded-sm border border-admin-wine/30 px-2.5 py-1 text-[11px] font-medium text-admin-wine hover:bg-admin-wine/5"
+                            >
+                              Delete
                             </button>
                           ) : null}
                         </div>

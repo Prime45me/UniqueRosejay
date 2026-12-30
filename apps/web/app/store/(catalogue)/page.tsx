@@ -26,7 +26,8 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const OPTION_KEY = /^opt\[([a-z][a-z0-9_]{0,30})\]$/;
 
 type RawParams = Record<string, string | string[] | undefined>;
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
+// The API refuses NUL characters, so they are dropped like any other malformed input.
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.replaceAll('\0', '').trim() || undefined;
 
 /** Normalises URL parameters; anything empty or malformed is dropped rather than causing an error. */
 function readState(raw: RawParams): CatalogueState {

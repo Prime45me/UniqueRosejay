@@ -30,7 +30,7 @@ Builds also failed along the way: once from low machine memory, once on a circul
 
 ## Known limitations
 
-- The build downloads Google Fonts, so it needs network access. Self-hosting the font files would remove this.
+- Resolved 2026-12-29: the build no longer downloads Google Fonts; the files are in `apps/web/app/fonts`.
 - Images carry third-party-looking marks: POLARIS / RUGGED TRAIL (ice chest), AETHEL (washing machine), AVENUE (hotel). The apartment view shows a recognisable London skyline. Replace them before launch.
 - No product, hotel or apartment detail pages, search or sorting. The contact form is a disabled preview.
 - Commit 3d58f4a contains a circular `@apply` that does not build; the following commit fixes it.

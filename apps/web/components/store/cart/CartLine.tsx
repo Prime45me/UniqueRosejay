@@ -1,9 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CartRequestError, useCart } from '@/components/store/cart/CartProvider';
+import { ProductImage } from '@/components/store/ProductImage';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
 import { formatMoney, optionLabel, STOCK_LABEL } from '@/lib/store/format';
@@ -42,20 +42,7 @@ export function CartLine({ item, compact = false, readOnly = false }: { item: Ca
   return (
     <li className={`flex gap-4 py-5 ${busy ? 'opacity-60' : ''}`} aria-busy={busy}>
       <div className={`relative shrink-0 overflow-hidden rounded-sm border border-hairline bg-surface ${portrait ? 'h-28 w-[5.25rem]' : 'h-20 w-28'}`}>
-        {item.image ? (
-          <Image
-            src={item.image.src}
-            alt={item.image.alt}
-            fill
-            sizes="120px"
-            className="object-cover"
-            style={item.image.focalPoint ? { objectPosition: item.image.focalPoint } : undefined}
-          />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center text-ink-subtle">
-            <Icon name="image" className="h-5 w-5" />
-          </span>
-        )}
+        <ProductImage image={item.image} sizes="120px" compact />
       </div>
 
       <div className="min-w-0 flex-1">

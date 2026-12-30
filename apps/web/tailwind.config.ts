@@ -52,9 +52,9 @@ const config: Config = {
         }
       },
       fontFamily: {
-        display: ['var(--font-display)', 'Georgia', 'serif'],
-        sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
-        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace']
+        display: ['var(--font-display)', 'var(--font-display-ext)', 'Display Fallback', 'Georgia', 'serif'],
+        sans: ['var(--font-sans)', 'var(--font-sans-ext)', 'Sans Fallback', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'sans-serif'],
+        mono: ['var(--font-mono)', 'var(--font-mono-ext)', 'Mono Fallback', 'ui-monospace', 'SFMono-Regular', 'monospace']
       },
       fontSize: {
         kicker: ['0.75rem', { lineHeight: '1rem', letterSpacing: '0.08em' }],

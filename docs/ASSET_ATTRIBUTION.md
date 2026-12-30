@@ -91,6 +91,16 @@ Published at the client's request on 2026-12-23, without confirmation that the g
 
 The 14 original `urj/*.jpg` files supplied in the Google AI Studio archive remain demonstration assets. Their original source and individual photographer/license records were not included in the handoff, so this repository cannot independently verify the rights for those 14 files. Replace or obtain written reuse confirmation for them before commercial launch.
 
+## Fonts
+
+Stored in `apps/web/app/fonts` since 2026-12-29 (Latin and Latin Extended subsets, as served by Google Fonts). All three are under the SIL Open Font License 1.1 (https://openfontlicense.org), which allows use, embedding and redistribution but not selling the fonts on their own. Each file carries its copyright notice and licence address.
+
+| Files | Copyright |
+|---|---|
+| `cormorant-garamond-*.woff2` | 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) |
+| `plus-jakarta-sans-*.woff2` | 2020 The Plus Jakarta Sans Project Authors (github.com/tokotype/PlusJakartaSans) |
+| `ibm-plex-mono-*.woff2` | 2017 IBM Corp. |
+
 ## Authenticity and use
 
 External and supplied photographs are illustrative design material only. They must not be presented as photographs of verified URJ hotels, apartments or inventory. In particular, destination photographs show places in Ghana but do not establish proximity to a sample hotel. Listings, specifications, prices and availability remain demonstration content until connected to verified business data.

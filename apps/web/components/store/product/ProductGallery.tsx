@@ -1,8 +1,7 @@
 'use client';
 
-import Image from 'next/image';
 import { useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { ProductImage } from '@/components/store/ProductImage';
 import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import type { ApiImage } from '@/lib/store/types';
 
@@ -14,23 +13,7 @@ export function ProductGallery({ images, name, portrait }: { images: ApiImage[];
   return (
     <div className="space-y-4">
       <div className={`relative w-full overflow-hidden rounded-sm border border-hairline bg-surface ${portrait ? 'aspect-portrait max-h-[720px]' : 'aspect-landscape'}`}>
-        {current ? (
-          <Image
-            key={current.src}
-            src={current.src}
-            alt={current.alt}
-            fill
-            priority={active === 0}
-            sizes="(min-width: 1024px) 680px, 100vw"
-            className="object-cover animate-[fadeIn_250ms_ease-out]"
-            style={current.focalPoint ? { objectPosition: current.focalPoint } : undefined}
-          />
-        ) : (
-          <div role="img" aria-label="Photograph not available" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline">
-            <Icon name="image" className="h-7 w-7 text-accent" />
-            <span className="text-sm text-ink">Photograph not available</span>
-          </div>
-        )}
+        <ProductImage key={current?.src} image={current} priority={active === 0} sizes="(min-width: 1024px) 680px, 100vw" className="animate-[fadeIn_250ms_ease-out]" />
         <ImageViewerTrigger images={images} index={active} onIndexChange={setActive} />
       </div>
 
@@ -47,7 +30,7 @@ export function ProductGallery({ images, name, portrait }: { images: ApiImage[];
                   index === active ? 'border-ink ring-1 ring-ink' : 'border-hairline opacity-75 hover:opacity-100'
                 }`}
               >
-                <Image src={image.src} alt="" fill sizes="96px" className="object-cover" style={image.focalPoint ? { objectPosition: image.focalPoint } : undefined} />
+                <ProductImage image={image} sizes="96px" compact decorative />
               </button>
             </li>
           ))}

@@ -150,9 +150,11 @@ storeRouter.delete(
 
 storeRouter.post(
   '/orders',
-  orderLimit,
+  cartLimit,
   requireAllowedOrigin,
   validate('body', createOrderBody),
+  // After validation, so correcting a form does not use up the strict order limit.
+  orderLimit,
   asyncHandler(async (req, res) => {
     assertOrderingEnabled();
     const cartId = await resolveCart(req, res, false);

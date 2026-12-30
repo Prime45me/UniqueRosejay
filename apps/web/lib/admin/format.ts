@@ -71,6 +71,7 @@ export function formatAuditAction(action: string): string {
     'product.unpublished': 'Product unpublished',
     'product.archived': 'Product archived',
     'product.unarchived': 'Product restored',
+    'product.deleted': 'Product deleted',
     'product.image_added': 'Product image added',
     'product.image_removed': 'Product image removed',
     'product.image_uploaded': 'Product image uploaded',

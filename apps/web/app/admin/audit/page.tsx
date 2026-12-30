@@ -18,7 +18,7 @@ const control =
 
 function actionTone(action: string): 'neutral' | 'positive' | 'pending' | 'wine' | 'negative' {
   if (action.includes('failed')) return 'negative';
-  if (action.includes('removed') || action.includes('archived') || action.startsWith('order.')) return 'wine';
+  if (action.includes('removed') || action.includes('deleted') || action.includes('archived') || action.startsWith('order.')) return 'wine';
   if (action.includes('created') || action.includes('uploaded') || action.includes('succeeded')) return 'positive';
   if (action.startsWith('inventory.')) return 'pending';
   return 'neutral';
@@ -216,7 +216,7 @@ export default function AdminAuditPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">Administration</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold text-admin-obsidian">Audit log</h1>
+          <h2 className="mt-1 font-display text-3xl font-semibold text-admin-obsidian">Audit log</h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-admin-muted">
             An append-only record of every administrative action. Secrets and customer contact or payment details are never shown here.
           </p>

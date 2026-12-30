@@ -1,8 +1,7 @@
-import Image from 'next/image';
 import Link from 'next/link';
+import { ProductImage } from '@/components/store/ProductImage';
 import { Swatches } from '@/components/store/Swatches';
 import { StockLabel } from '@/components/store/StockLabel';
-import { Icon } from '@/components/ui/Icon';
 import { displayTitle, formatPriceRange } from '@/lib/store/format';
 import type { ProductSummary } from '@/lib/store/types';
 
@@ -16,22 +15,12 @@ export function StoreProductCard({ product, priority = false }: { product: Produ
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-sm border border-hairline bg-surface-elevated transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1 hover:border-ink-subtle/40 hover:shadow-[0_18px_40px_-24px_rgba(20,20,19,0.35)] focus-within:shadow-[0_18px_40px_-24px_rgba(20,20,19,0.35)]">
       <div className={`relative overflow-hidden border-b border-hairline bg-surface ${appliance ? 'aspect-landscape' : 'aspect-portrait'}`}>
-        {product.image ? (
-          <Image
-            src={product.image.src}
-            alt={product.image.alt}
-            fill
-            priority={priority}
-            sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-            style={product.image.focalPoint ? { objectPosition: product.image.focalPoint } : undefined}
-          />
-        ) : (
-          <div role="img" aria-label="Photograph not available" className="absolute inset-0 flex flex-col items-center justify-center gap-2 border border-dashed border-hairline text-center">
-            <Icon name="image" className="h-6 w-6 text-accent" />
-            <span className="text-xs text-ink-muted">Photograph not available</span>
-          </div>
-        )}
+        <ProductImage
+          image={product.image}
+          priority={priority}
+          sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+          className="transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+        />
         {product.stockStatus === 'out_of_stock' ? (
           <span className="absolute left-3 top-3 rounded-sm bg-canvas/95 px-2 py-1 text-caption font-medium text-ink">Out of stock</span>
         ) : null}

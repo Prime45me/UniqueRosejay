@@ -1,8 +1,16 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Production deployment readiness and website completion (implemented on `phase-2-design-integration`, committed but not merged to `main` or deployed; verified on `uniquerosejay_test`). Both local databases have migrations `0001`–`0007`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
+**Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0007`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
+
+## Phase 3E.8: readiness audit and corrections (2026-12-29)
+
+- Corrected: a product cannot be published without an active variant; unknown Store addresses return 404; NUL characters return 400 instead of 500; invalid checkout attempts no longer use up the order limit; admin search boxes have labels and pages one main heading; fonts are stored in the project; missing product images show a neutral placeholder.
+- Added `npm run db:cleanup` for expired baskets and administrator sessions. It is a dry run unless given `--apply`, and nothing runs it automatically.
+- Added (2026-12-30): super admins can permanently delete a product that was never ordered. Products on past orders can only be archived. See `docs/STORE_OPERATIONS.md`.
+- Still open: API hosting and its `TRUST_PROXY` setting, a strong production database password, and monitoring.
+- Not merged or deployed.
 
 ## Customer basket and checkout (2026-12-29)
 
@@ -22,7 +30,7 @@
 - Administrators can change their own password, a `super_admin` can reset another administrator's, and `npm run admin:recover` recovers a locked-out `super_admin` from the server. Every change signs the account out everywhere and is audited. See `docs/ADMINISTRATION.md`.
 - Currency codes are checked against the current ISO 4217 list in the API, and in the database by `0007`, applied to `uniquerosejay` on 2026-12-29.
 - No invalid currency remains in `uniquerosejay` (checked 2026-12-29); product `polo`, earlier stored as `GHC`, is now `USD`.
-- Implemented on `phase-2-design-integration`; not committed or deployed.
+- Committed and merged to `main`; the API and admin area are not deployed.
 
 ## Production readiness (2026-12-23)
 

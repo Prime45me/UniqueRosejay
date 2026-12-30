@@ -274,7 +274,8 @@ async function main() {
         slug: `ops-test-catref-${categorySuffix}`,
         currency: 'USD',
         basePrice: '1.00',
-        isPublished: true
+        isPublished: true,
+        initialVariant: { sku: `OPS-CATREF-${categorySuffix.toUpperCase()}`, optionValues: {}, stockQuantity: 0 }
       });
       assert.equal(product.status, 201, JSON.stringify(product.json));
       assert.equal((await superAdmin.call('PATCH', `/admin/store/categories/${categoryLeafId}`, { isActive: false })).status, 409);

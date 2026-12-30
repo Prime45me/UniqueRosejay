@@ -21,6 +21,7 @@
     "admin:provision": "tsx src/admin/provision.ts",
     "admin:recover": "tsx src/admin/recover.ts",
     "test:store": "tsx src/tests/store.integration.ts",
+    "test:readiness": "tsx src/tests/readiness.integration.ts",
     "test:basket": "tsx src/tests/basket.integration.ts",
     "test:admin": "tsx src/tests/admin.integration.ts",
     "test:password": "tsx src/tests/adminPassword.integration.ts",
@@ -28,6 +29,8 @@
     "test:currency": "tsx src/tests/currency.integration.ts",
     "test:store-ops": "tsx src/tests/storeOps.integration.ts",
     "test:enquiries": "tsx src/tests/enquiries.integration.ts",
+    "db:cleanup": "tsx src/db/cleanup.ts",
+    "db:cleanup:prod": "node dist/db/cleanup.js",
     "media:cleanup": "tsx src/admin/mediaCleanup.ts",
     "test:hardening": "tsx src/tests/storeHardening.integration.ts",
     "test:production": "tsx src/tests/production.integration.ts"

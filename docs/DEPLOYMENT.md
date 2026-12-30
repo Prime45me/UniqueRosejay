@@ -1,10 +1,10 @@
 # Deployment
 
-How to run URJ in production. Nothing here has been deployed: the hosting provider, domain and production database are still client decisions (see `docs/CLIENT_REQUIREMENTS.md`).
+How to run URJ in production. The website is live at https://www.uniquerosejay.com in website-only mode, on Vercel; every push to `main` deploys it. The API, admin area and production database are not deployed: their hosting is still a client decision (see `docs/CLIENT_REQUIREMENTS.md`).
 
 ## Website only (no API)
 
-The website can be published on its own before the API and database are hosted. Set `FRONTEND_ONLY=true` for the build; `API_ORIGIN` is then not needed. The Store shows its local sections (`apps/web/lib/store/collections.ts`), the bag and checkout are off, and `/admin` redirects to the home page.
+The website can be published on its own before the API and database are hosted. Set `FRONTEND_ONLY=true` for the build; `API_ORIGIN` is then not needed. The Store shows its local sections (`apps/web/lib/store/collections.ts`), the basket and checkout are off, and `/admin` redirects to the home page.
 
 ### Deploy from GitHub to Vercel
 
@@ -101,7 +101,7 @@ Run from the repository root with Node.js 22 or later. Steps marked **approval**
    pg_dump --format=custom --file=urj-before-deploy.dump "$DATABASE_URL"
    pg_restore --list urj-before-deploy.dump
    ```
-3. **Install and build.** Building needs the development packages and internet access (fonts are downloaded once, then self-hosted).
+3. **Install and build.** Installing needs internet access and the development packages. Building does not contact Google: the fonts are in `apps/web/app/fonts`.
    ```bash
    npm ci --include=dev
    npm run build --workspace apps/server

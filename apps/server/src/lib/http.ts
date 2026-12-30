@@ -49,12 +49,24 @@ export function asyncHandler(handler: (req: Request, res: Response, next: NextFu
 
 type Source = 'body' | 'query' | 'params';
 
+/** PostgreSQL text cannot hold a NUL character, so it is refused here instead of failing in a query. */
+function containsNul(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes('\0');
+  if (Array.isArray(value)) return value.some(containsNul);
+  if (value && typeof value === 'object') return Object.entries(value).some(([key, entry]) => key.includes('\0') || containsNul(entry));
+  return false;
+}
+
 /**
  * Validates and replaces req[source] with the parsed (typed, coerced, stripped) value.
  * Unknown keys are removed by Zod's default object behaviour.
  */
 export function validate<T extends z.ZodType>(source: Source, schema: T): RequestHandler {
   return (req, _res, next) => {
+    if (containsNul(req[source])) {
+      next(ApiError.badRequest('The request contains a character that is not allowed'));
+      return;
+    }
     const result = schema.safeParse(req[source]);
     if (!result.success) {
       next(

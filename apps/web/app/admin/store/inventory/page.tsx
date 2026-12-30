@@ -215,6 +215,7 @@ export default function AdminInventoryPage() {
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
+                aria-label="Search inventory"
                 placeholder="Search SKU or product name…"
                 className="w-full rounded-sm border border-admin-line bg-white py-2 pl-9 pr-3 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
               />

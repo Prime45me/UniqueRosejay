@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AdminDialog, apiErrorMessage } from '@/components/admin/AdminDialog';
 import { ConfirmDialog, Panel } from '@/components/admin/AdminPrimitives';
+import { Thumb } from '@/components/admin/Thumb';
 import { Icon } from '@/components/ui/Icon';
 import type { AdminProductImage } from '@/lib/admin/types';
 
@@ -22,22 +23,6 @@ function checkFile(file: File): string | null {
 
 function formatBytes(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-/** Thumbnail that degrades to a clear placeholder when the source cannot be loaded. */
-function Thumb({ src, alt, className }: { src: string; alt: string; className: string }) {
-  const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [src]);
-  if (broken) {
-    return (
-      <div className={`flex flex-col items-center justify-center gap-0.5 bg-admin-wine/5 text-admin-wine ${className}`} role="img" aria-label={`Image unavailable: ${alt}`}>
-        <Icon name="alert" className="h-4 w-4" />
-        <span className="font-mono text-[8px] uppercase tracking-[0.1em]">Missing</span>
-      </div>
-    );
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} loading="lazy" onError={() => setBroken(true)} className={`object-cover ${className}`} />;
 }
 
 export function ProductImageManager({

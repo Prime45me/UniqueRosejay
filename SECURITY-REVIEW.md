@@ -28,4 +28,4 @@ The current audit does not report picomatch. Versions `4.0.7` and `2.3.2` remain
 
 ## Limitations
 
-This dependency review does not certify the application as secure. Authentication, authorization, business endpoints and production deployment have not yet been implemented or assessed.
+This dependency review does not certify the application as secure. It predates authentication, authorization, the business endpoints and the live website, and did not assess them.

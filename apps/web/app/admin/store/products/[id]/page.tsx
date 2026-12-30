@@ -43,6 +43,7 @@ export default function AdminProductDetailPage() {
   const [categories, setCategories] = useState<AdminCategoryOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletedName, setDeletedName] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'positive' | 'negative'; text: string } | null>(null);
   const dismissFeedback = useCallback(() => setFeedback(null), []);
 
@@ -245,6 +246,21 @@ export default function AdminProductDetailPage() {
     setFeedback({ tone: 'positive', text: successMsg });
   };
 
+  const deleteProduct = async () => {
+    if (!product) return;
+    try {
+      const res = await fetch(`/api/admin/store/products/${product.id}`, { method: 'DELETE', credentials: 'same-origin' });
+      const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      if (!res.ok) {
+        setFeedback({ tone: 'negative', text: body?.error?.message ?? 'The product could not be deleted.' });
+        return;
+      }
+      setDeletedName(product.name);
+    } catch {
+      setFeedback({ tone: 'negative', text: 'Could not reach the administration API.' });
+    }
+  };
+
   const openVariantModal = (variant: AdminProductVariant | null) => {
     setEditingVariant(variant);
     setVError(null);
@@ -321,6 +337,28 @@ export default function AdminProductDetailPage() {
         <StoreSubNav />
         <SkeletonLine className="h-24" />
         <SkeletonLine className="h-96" />
+      </div>
+    );
+  }
+
+  if (deletedName) {
+    return (
+      <div className="space-y-6">
+        <StoreSubNav />
+        <Panel>
+          <div role="status">
+            <EmptyState
+              icon="check"
+              title="Product deleted"
+              description={`"${deletedName}" has been permanently deleted.`}
+              action={
+                <Link href="/admin/store" className="rounded-sm bg-admin-obsidian px-4 py-2 text-xs font-medium text-white">
+                  Back to products
+                </Link>
+              }
+            />
+          </div>
+        </Panel>
       </div>
     );
   }
@@ -441,6 +479,23 @@ export default function AdminProductDetailPage() {
               }`}
             >
               {isArchived ? 'Restore' : 'Archive'}
+            </button>
+          ) : null}
+          {canManage ? (
+            <button
+              type="button"
+              onClick={() =>
+                setConfirmState({
+                  title: 'Delete product permanently?',
+                  description: `"${product.name}" and its variants, images and stock history will be deleted, and it will be removed from any customer's basket. This cannot be undone. A product that is part of past orders cannot be deleted, only archived.`,
+                  confirmLabel: 'Delete permanently',
+                  destructive: true,
+                  onConfirm: deleteProduct
+                })
+              }
+              className="rounded-sm border border-admin-wine/30 px-3.5 py-2 text-xs font-medium text-admin-wine hover:bg-admin-wine/5"
+            >
+              Delete
             </button>
           ) : null}
         </div>

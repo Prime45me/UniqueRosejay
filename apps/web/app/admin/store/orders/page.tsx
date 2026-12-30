@@ -112,6 +112,7 @@ export default function AdminOrdersPage() {
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
+                aria-label="Search orders"
                 placeholder="Search reference, customer, phone, product or SKU…"
                 className="w-full rounded-sm border border-admin-line bg-white py-2 pl-9 pr-3 text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
               />

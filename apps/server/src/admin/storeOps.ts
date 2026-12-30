@@ -811,6 +811,9 @@ export async function getAdminProduct(id: string) {
   };
 }
 
+/** The public Store hides a product without an active variant, so it must not be shown as published. */
+const NEEDS_ACTIVE_VARIANT = 'Add at least one active variant before publishing this product.';
+
 export async function createAdminProduct(
   actor: AuthenticatedAdmin,
   input: CreateProductBody,
@@ -830,6 +833,7 @@ export async function createAdminProduct(
     if (input.initialVariant && !variantMatchesOptions(input.initialVariant.optionValues, input.options, true)) {
       throw ApiError.badRequest('Choose a value for every defined product option on the initial variant.');
     }
+    if (input.isPublished && !input.initialVariant) throw ApiError.badRequest(NEEDS_ACTIVE_VARIANT);
 
     const inserted = await client.query<{ id: string }>(
       `INSERT INTO products (
@@ -1035,6 +1039,10 @@ export async function updateAdminProduct(
     if (nextPublished && !prev.is_published && !isIsoCurrency(nextCurrency)) {
       throw ApiError.badRequest(`Correct the product’s currency before publishing it: ${nextCurrency} is not a current ISO 4217 code.`);
     }
+    if (nextPublished && !prev.is_published) {
+      const active = await client.query('SELECT 1 FROM product_variants WHERE product_id = $1 AND is_active LIMIT 1', [id]);
+      if (!active.rowCount) throw ApiError.badRequest(NEEDS_ACTIVE_VARIANT);
+    }
 
     await client.query(
       `UPDATE products SET
@@ -1126,6 +1134,86 @@ export async function updateAdminProduct(
   } catch (err) {
     await client.query('ROLLBACK').catch(() => undefined);
     mapPgError(err, 'updating product');
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Permanently deletes a product that has never been ordered, with its variants, images and stock history.
+ * A product on any order is refused: past orders keep pointing at it, so it can only be archived.
+ * The audit entry keeps what the product was, because its own records are gone afterwards.
+ */
+export async function deleteAdminProduct(actor: AuthenticatedAdmin, id: string, ipAddress: string | null) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{
+      name: string;
+      slug: string;
+      currency: string;
+      base_price: string;
+      is_published: boolean;
+      archived_at: Date | null;
+    }>(
+      // NO KEY, so an order already being placed can finish; its lines are then seen by the check below.
+      'SELECT name, slug, currency, base_price::text, is_published, archived_at FROM products WHERE id = $1 FOR NO KEY UPDATE',
+      [id]
+    );
+    const product = rows[0];
+    if (!product) throw ApiError.notFound('Product not found.');
+
+    // Checkout locks variants in this order too. Holding them stops a new order from starting.
+    const variants = await client.query<{ sku: string; stock_quantity: number }>(
+      'SELECT sku, stock_quantity FROM product_variants WHERE product_id = $1 ORDER BY id FOR UPDATE',
+      [id]
+    );
+    const ordered = await client.query('SELECT 1 FROM order_items WHERE product_id = $1 LIMIT 1', [id]);
+    if (ordered.rowCount) {
+      throw ApiError.conflict(
+        product.archived_at
+          ? 'This product is part of past orders, so it cannot be deleted. It is archived and hidden from the Store.'
+          : 'This product is part of past orders, so it cannot be deleted. Archive it to hide it from the Store.'
+      );
+    }
+
+    const history = await client.query('DELETE FROM stock_adjustments WHERE product_id = $1', [id]);
+    const images = await client.query<{ src: string }>('DELETE FROM product_images WHERE product_id = $1 RETURNING src', [id]);
+    await client.query('DELETE FROM products WHERE id = $1', [id]);
+
+    await recordAuditLog(
+      {
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action: 'product.deleted',
+        entityType: 'product',
+        entityId: id,
+        metadata: {
+          name: product.name,
+          slug: product.slug,
+          basePrice: product.base_price,
+          currency: product.currency.trim(),
+          isPublished: product.is_published,
+          archived: product.archived_at !== null,
+          variants: variants.rows.map((variant) => ({ sku: variant.sku, stockQuantity: variant.stock_quantity })),
+          stockHistoryEntries: history.rowCount ?? 0,
+          images: images.rowCount ?? 0
+        },
+        ipAddress
+      },
+      client
+    );
+    await client.query('COMMIT');
+
+    // As with removing one image: files go only after the commit, and only when nothing else uses them.
+    // A file that cannot be removed is left for the orphan cleanup; the product itself is already deleted.
+    for (const src of new Set(images.rows.map((image) => image.src))) {
+      await deleteManagedImageIfUnreferenced(src).catch(() => false);
+    }
+    return { deleted: true, id };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    mapPgError(err, 'deleting product');
   } finally {
     client.release();
   }
@@ -1589,6 +1677,8 @@ export async function updateAdminVariant(
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Product first, as in updateAdminProduct: publishing and switching variants off then take turns.
+    const parent = await client.query<{ is_published: boolean }>('SELECT is_published FROM products WHERE id = $1 FOR NO KEY UPDATE', [productId]);
     const existing = await client.query<{
       id: string;
       product_id: string;
@@ -1618,6 +1708,12 @@ export async function updateAdminVariant(
     const nextSort = input.sortOrder ?? prev.sort_order;
     if (nextActive && !variantMatchesOptions(nextOptions, prev.options, true)) {
       throw ApiError.badRequest('Choose a value for every defined product option before activating this variant.');
+    }
+    if (prev.is_active && !nextActive && parent.rows[0]?.is_published) {
+      const others = await client.query('SELECT 1 FROM product_variants WHERE product_id = $1 AND id <> $2 AND is_active LIMIT 1', [productId, variantId]);
+      if (!others.rowCount) {
+        throw ApiError.conflict('This is the only active variant of a published product. Unpublish the product or activate another variant first.');
+      }
     }
 
     const { rows } = await client.query<{

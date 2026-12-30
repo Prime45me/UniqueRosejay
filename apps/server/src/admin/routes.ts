@@ -45,6 +45,7 @@ import {
   listAdminProducts,
   listStockAdjustments,
   removeAdminProductImage,
+  deleteAdminProduct,
   reorderAdminProductImages,
   replaceAdminProductImageFile,
   recordAdminOrderHandover,
@@ -378,6 +379,19 @@ adminRouter.patch(
       req.ip ? String(req.ip) : null
     );
     sendData(res, updated);
+  })
+);
+
+adminRouter.delete(
+  '/store/products/:id',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('store:manage'),
+  validate('params', uuidIdParams),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    sendData(res, await deleteAdminProduct(admin, String(req.params.id), req.ip ? String(req.ip) : null));
   })
 );
 

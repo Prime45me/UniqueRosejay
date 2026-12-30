@@ -100,4 +100,4 @@ These checks were run on a clean copy using the corrected lockfile and the scope
 
 ## Scope note
 
-A clean dependency audit does not establish that the application is secure. Authentication, authorization, database migrations, business endpoints and production deployment have not yet been implemented or assessed.
+A clean dependency audit does not establish that the application is secure. This review covered dependencies only and predates the API: authentication, authorization and the Store and admin endpoints were built later and are covered by the integration suites listed in `docs/STORE_OPERATIONS.md`. No independent security assessment has been carried out.

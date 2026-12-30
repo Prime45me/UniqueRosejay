@@ -12,7 +12,7 @@ The permission policy is unchanged in Phase 3D (see `docs/ADMINISTRATION.md`):
 |---|---|---|
 | View products, inventory, stock history (`store:read`) | ✓ | ✓ |
 | View orders (`orders:read`) | ✓ | ✓ |
-| Create/edit products, variants, images; adjust stock (`store:manage`) | — | ✓ |
+| Create/edit products, variants, images; delete products; adjust stock (`store:manage`) | — | ✓ |
 | Change order status, cancel orders (`orders:manage`) | — | ✓ |
 | Browse the audit log (`audit:read`) | — | ✓ |
 
@@ -85,11 +85,32 @@ npm run media:cleanup --workspace apps/server -- --apply  # delete orphaned file
 
 An orphan is a stored file that no `product_images.src` references. Files newer than one hour are skipped, so an upload that is in progress is never removed. The script never touches `/images/...` site assets and never changes database rows.
 
+### Expired baskets and sessions
+
+```powershell
+npm run db:cleanup --workspace apps/server             # dry run: report only
+npm run db:cleanup --workspace apps/server -- --apply  # delete
+```
+
+Removes baskets and administrator sessions that expired more than 7 days ago. They already stop working when they expire, so this only saves space. Orders, stock and the audit log are not affected. On a server, use `db:cleanup:prod`, for example once a month; nothing runs it automatically.
+
+### Publishing
+
+A product needs at least one active variant to be published, because the public Store hides products without one. The last active variant of a published product cannot be switched off until the product is unpublished or another variant is active. Products published earlier without an active variant stay editable and can be unpublished.
+
+### Archiving and deleting a product
+
+- **Archive** hides a product from the Store and keeps everything. It can be restored later as a draft.
+- **Delete** is permanent and has no undo. It removes the product, its variants, its images and its stock history, and takes it out of customers' baskets. Uploaded image files are removed too, unless another product uses them.
+- A product that is part of any order, including a cancelled one, cannot be deleted: the request returns `409` and changes nothing. Archive it instead, so past orders stay complete.
+- If a customer orders while an administrator deletes, only one succeeds.
+- The audit log keeps a `product.deleted` entry with the name, address, price, SKUs and last stock levels.
+
 ## Inventory
 
 - **Atomic updates:** every adjustment locks the variant row (`SELECT … FOR UPDATE`), computes the new quantity and writes the history row and the audit entry in one transaction. Concurrent adjustments are applied one after another and no update is lost.
 - **No negative stock:** an adjustment that would take stock below zero returns `409` and changes nothing. The database `CHECK (stock_quantity >= 0)` also enforces this.
-- **History:** each change records the previous and new quantity, the delta (the database checks `new = previous + delta`), the reason, an optional note, and the administrator's id and email. History is append-only.
+- **History:** each change records the previous and new quantity, the delta (the database checks `new = previous + delta`), the reason, an optional note, and the administrator's id and email. History is append-only; it is removed only when a product that was never ordered is deleted.
 - **Reasons:** `restock`, `manual_correction`, `damaged`, `returned`, `other`. The reason `order_cancelled` is reserved for the order workflow. Sending it manually returns `400`.
 - **Repeated requests:** the admin interface sends a fresh `requestId` (UUID) each time the adjust dialog opens.
   - Re-sending the same request, for example after a double-click or a network retry, returns the original result with `replayed: true`. The adjustment is not applied twice. This also holds for simultaneous duplicates, which a database unique index guarantees.
@@ -237,6 +258,7 @@ The audit log is at `/admin/audit` and requires `audit:read`, so it is available
 | GET | `/products`, `/products/:id` | `store:read` | |
 | POST | `/products` | `store:manage` | optional initial variant; initial stock is recorded in history |
 | PATCH | `/products/:id` | `store:manage` | publish, archive, unarchive, edit |
+| DELETE | `/products/:id` | `store:manage` | permanent; `409` if the product is on any order |
 | POST | `/products/:id/images` | `store:manage` | attach a site image by path (JSON) |
 | POST | `/products/:id/images/upload?alt=…` | `store:manage` | raw image body with `Content-Type` |
 | PUT | `/products/:id/images/:imageId/file` | `store:manage` | replace the file (raw body) |
@@ -262,6 +284,7 @@ Run these only against a disposable `*_test` database:
 
 ```powershell
 npm run test:store-ops  --workspace apps/server   # Phase 3C operations
+npm run test:readiness  --workspace apps/server   # Phase 3E.8 corrections: publishing rule, product deletion, input, order limit, clean-up
 npm run test:basket     --workspace apps/server   # Basket, Buy Now, checkout, concurrency, admin results
 npm run test:currency   --workspace apps/server   # Phase 3E: ISO 4217 validation in the API and the database
 npm run test:reports    --workspace apps/server   # Phase 3E.7: dashboard figures, filters, reports, CSV exports

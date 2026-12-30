@@ -205,7 +205,7 @@ export default function AdminStoreCategoriesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-admin-muted">Store catalogue</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold text-admin-obsidian">Categories</h1>
+          <h2 className="mt-1 font-display text-3xl font-semibold text-admin-obsidian">Categories</h2>
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-admin-muted">Organize shoppable categories under top-level groups. Existing product and order records are preserved.</p>
         </div>
         {canManage ? <button type="button" onClick={() => openNew()} className="rounded-sm bg-admin-obsidian px-4 py-2.5 text-xs font-medium text-white hover:bg-admin-charcoal">New group</button> : null}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ProductImage } from '@/components/store/ProductImage';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Icon } from '@/components/ui/Icon';
@@ -114,9 +114,7 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
             {order.items.map((item) => (
               <li key={item.sku} className="flex gap-4 py-4">
                 <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-sm border border-hairline bg-surface">
-                  {item.image ? (
-                    <Image src={item.image.src} alt={item.image.alt} fill sizes="80px" className="object-cover" style={item.image.focalPoint ? { objectPosition: item.image.focalPoint } : undefined} />
-                  ) : null}
+                  <ProductImage image={item.image} sizes="80px" compact />
                 </div>
                 <div className="min-w-0 flex-1">
                   <Link href={`/store/${item.productSlug}`} className="text-sm font-semibold text-ink hover:text-accent">
