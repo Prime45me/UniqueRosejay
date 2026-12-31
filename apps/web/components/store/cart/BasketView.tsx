@@ -103,7 +103,7 @@ export function BasketView() {
             </div>
             <div className="flex justify-between gap-4 text-xs">
               <dt className="text-ink-muted">Delivery or collection, taxes</dt>
-              <dd className="text-right text-ink-muted">Confirmed after review</dd>
+              <dd className="text-right text-ink-muted">Shown at checkout</dd>
             </div>
           </dl>
 
@@ -133,7 +133,7 @@ export function BasketView() {
           <Link href="/store" className={buttonClasses('secondary', 'mt-2 w-full')}>
             Continue shopping
           </Link>
-          <p className="mt-4 text-center text-caption text-ink-subtle">No payment is taken at checkout.</p>
+          <p className="mt-4 text-center text-caption text-ink-subtle">Delivery, tax and payment details are shown at checkout.</p>
         </aside>
       </div>
     </>

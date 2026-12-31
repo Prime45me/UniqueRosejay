@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { EnquiryLink, PolicyLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
 import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
+import { getSiteDetails } from '@/lib/siteDetails';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Terms and conditions',
@@ -9,7 +10,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/terms-and-conditions'
 });
 
-const SECTIONS: PolicySection[] = [
+const sections = (onlinePayment: boolean): PolicySection[] => [
   {
     id: 'using-this-website',
     title: 'Using this website',
@@ -79,11 +80,21 @@ const SECTIONS: PolicySection[] = [
     id: 'pricing',
     title: 'Pricing and commercial information',
     body: (
+      onlinePayment ? (
+        <p>
+          Where a price is shown, it is given in the currency stated beside it. Delivery and tax are added at checkout, and you see the full
+          amount before you pay. Payment is taken on the secure page of our payment provider, Paystack. Paying does not by itself mean that an
+          order has been accepted: if we cannot accept it after you have paid, we will contact you to arrange a refund. An order that is not
+          paid within the time shown is cancelled. Where the website sends an order request without payment, any charges and how to pay are
+          agreed with you first.
+        </p>
+      ) : (
       <p>
         Where a price is shown, it is given in the currency stated beside it. Taxes, delivery, collection and any other charges are not
         included unless the page says so. The total amount, how to pay and the arrangements for receiving goods are agreed with you before
         an order is confirmed. This website does not take payment.
       </p>
+      )
     )
   },
   {
@@ -130,13 +141,14 @@ const SECTIONS: PolicySection[] = [
   }
 ];
 
-export default function TermsAndConditionsPage() {
+export default async function TermsAndConditionsPage() {
+  const { onlinePaymentOpen } = await getSiteDetails();
   return (
     <PolicyPageShell
       title="Terms and conditions"
       path="/terms-and-conditions"
       intro={`These terms explain how you may use the ${SITE.name} (${SITE.abbreviation}) website and what its content does, and does not, commit us to.`}
-      sections={SECTIONS}
+      sections={sections(onlinePaymentOpen)}
     />
   );
 }

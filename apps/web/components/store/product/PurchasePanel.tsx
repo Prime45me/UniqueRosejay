@@ -98,7 +98,7 @@ export function PurchasePanel({
           </p>
           <p className={`mt-1 text-caption ${isDemo ? 'text-status-pending' : 'text-ink-subtle'}`}>
             {isDemo ? 'Demonstration product, not for sale · ' : ''}
-            {orderingEnabled ? 'Delivery, collection and taxes confirmed after review' : 'Price and availability confirmed on enquiry'}
+            {orderingEnabled ? 'Delivery and tax are not included' : 'Price and availability confirmed on enquiry'}
           </p>
         </div>
         {variant ? <StockLabel status={variant.stockStatus} /> : null}
@@ -203,7 +203,7 @@ export function PurchasePanel({
               {variant ? 'Out of stock' : 'This combination is not available'}
             </button>
           )}
-          <p className="mt-3 text-caption text-ink-subtle">Checkout sends an order request. No payment is taken on this website.</p>
+          <p className="mt-3 text-caption text-ink-subtle">Delivery, tax and payment details are shown at checkout.</p>
         </div>
       )}
 

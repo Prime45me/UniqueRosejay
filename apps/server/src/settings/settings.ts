@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
+import { hasPaymentTables } from '../payments/tables.js';
 
 /*
  * Business settings a super administrator can change (site_settings, one row). They are refreshed at most
@@ -17,6 +18,9 @@ export interface SiteSettings {
   apartmentReservationsOpen: boolean;
   primaryCurrency: string;
   lowStockThreshold: number;
+  /** Decimal text in the main currency. While this or the tax is null, checkout takes no payment. */
+  deliveryCharge: string | null;
+  taxPercent: string | null;
 }
 
 /** What applies until migration 0010 is in place: the same behaviour as before it existed. */
@@ -29,7 +33,9 @@ let current: SiteSettings = {
   hotelReservationsOpen: env.HOTEL_RESERVATIONS_ENABLED,
   apartmentReservationsOpen: env.APARTMENT_RESERVATIONS_ENABLED,
   primaryCurrency: 'GHS',
-  lowStockThreshold: 3
+  lowStockThreshold: 3,
+  deliveryCharge: null,
+  taxPercent: null
 };
 let ready = false;
 let loadedAt = 0;
@@ -54,7 +60,9 @@ export async function loadSettings(): Promise<SiteSettings> {
             contact_address AS "contactAddress", staff_alert_email AS "staffAlertEmail",
             coalesce(hotel_reservations_open, $1) AS "hotelReservationsOpen",
             coalesce(apartment_reservations_open, $2) AS "apartmentReservationsOpen",
-            primary_currency AS "primaryCurrency", low_stock_threshold AS "lowStockThreshold"
+            primary_currency AS "primaryCurrency", low_stock_threshold AS "lowStockThreshold",
+            ${(await hasPaymentTables()) ? 'delivery_charge' : 'NULL'} AS "deliveryCharge",
+            ${(await hasPaymentTables()) ? 'tax_percent' : 'NULL'} AS "taxPercent"
        FROM site_settings`,
     [env.HOTEL_RESERVATIONS_ENABLED, env.APARTMENT_RESERVATIONS_ENABLED]
   );

@@ -137,8 +137,8 @@ export default function AdminOverviewPage() {
         <h2 id="orders-heading" className="font-display text-xl font-semibold text-admin-obsidian">Orders</h2>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           <StatTile label="New" value={orders.new} hint="Waiting for review" href="/admin/store/orders?stage=new" attention />
-          <StatTile label="Awaiting payment" value={orders.awaitingPayment} hint="Payment requested, not recorded" href="/admin/store/orders?stage=awaiting_payment" attention />
-          <StatTile label="Paid to process" value={orders.paidToProcess} hint="Recorded as paid, still open" href="/admin/store/orders?stage=paid_to_process" attention />
+          <StatTile label="Awaiting payment" value={orders.awaitingPayment} hint="Not paid yet" href="/admin/store/orders?stage=awaiting_payment" attention />
+          <StatTile label="Paid to process" value={orders.paidToProcess} hint="Paid, still open or to refund" href="/admin/store/orders?stage=paid_to_process" attention />
           <StatTile label="Preparing" value={orders.preparing} hint="Confirmed, not handed over" href="/admin/store/orders?stage=preparing" />
           <StatTile label="Handed over" value={orders.handedOver} hint="Handover recorded, still open" href="/admin/store/orders?stage=handed_over" />
           <StatTile label="Fulfilled" value={orders.fulfilled} hint="Completed by an administrator" href="/admin/store/orders?stage=fulfilled" />
@@ -179,7 +179,7 @@ export default function AdminOverviewPage() {
             <EmptyState
               icon="bag"
               title="No order requests yet"
-              description="Order requests submitted through the Store checkout will appear here. No payment is taken online."
+              description="Order requests submitted through the Store checkout will appear here."
             />
           ) : (
             <div className="overflow-x-auto">

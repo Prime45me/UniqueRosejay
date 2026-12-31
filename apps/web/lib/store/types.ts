@@ -120,6 +120,16 @@ export interface FulfilmentMethod {
   requiresAddress: boolean;
 }
 
+/** What checkout will charge. `total` is null when URJ agrees the charges with the customer instead. */
+export interface CheckoutQuote {
+  onlinePayment: boolean;
+  isTest: boolean;
+  fulfilmentCharge: Money | null;
+  taxAmount: Money | null;
+  taxPercent: string | null;
+  total: Money | null;
+}
+
 export interface OrderDetail {
   reference: string;
   status: 'PENDING_REVIEW' | 'CONFIRMED' | 'FULFILLED' | 'CANCELLED';
@@ -129,6 +139,15 @@ export interface OrderDetail {
   itemsSubtotal: Money;
   fulfilmentCharge: Money | null;
   taxAmount: Money | null;
+  total: Money | null;
+  payment: {
+    canPay: boolean;
+    inProgress: boolean;
+    failed: boolean;
+    underReview: boolean;
+    isTest: boolean;
+    holdMinutes: number;
+  };
   fulfilment: {
     method: string;
     label: string;

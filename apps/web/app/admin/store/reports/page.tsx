@@ -200,8 +200,8 @@ export default function AdminReportsPage() {
                 </dl>
               )}
               <p className="border-t border-admin-line bg-admin-linen/30 px-5 py-3.5 text-[11px] leading-relaxed text-admin-charcoal">
-                <strong className="font-semibold">This is not revenue.</strong> It is the item total customers asked for, before delivery and tax. No
-                payment provider is connected, so payments cannot be verified and no revenue is reported.
+                <strong className="font-semibold">This is not revenue.</strong> It is the item total customers asked for, before delivery and tax,
+                and it includes orders that are not paid. See your Paystack dashboard for money received.
               </p>
             </Panel>
           </div>

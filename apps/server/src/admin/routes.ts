@@ -1,6 +1,7 @@
 import express, { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
+import { refreshOrderPayments } from '../payments/payments.js';
 import { requireAllowedOrigin } from '../lib/security.js';
 import { clearAdminSessionCookie, getAdminContext, loginAdmin, logoutAdmin, requireAdminAuth, requirePermission } from './auth.js';
 import { changeOwnPassword, resetAdminPassword } from './credentials.js';
@@ -659,6 +660,7 @@ adminRouter.get(
   requirePermission('orders:read'),
   validate('params', adminOrderRefParams),
   asyncHandler(async (req, res) => {
+    await refreshOrderPayments(String(req.params.reference));
     sendData(res, await getAdminOrder(String(req.params.reference)));
   })
 );

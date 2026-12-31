@@ -25,7 +25,13 @@ export interface AdminSettings {
   apartmentReservationsOpen: boolean;
   primaryCurrency: string;
   lowStockThreshold: number;
+  deliveryCharge: string | null;
+  taxPercent: string | null;
   canSave: boolean;
+  /** False until migration 0011 is applied. */
+  canSetCharges: boolean;
+  paystackReady: boolean;
+  paystackTest: boolean;
 }
 
 export interface AdminOwnSession {
@@ -404,6 +410,16 @@ export interface AdminOrderDetail {
   status: OrderStatus;
   allowedTransitions: OrderStatus[];
   paymentStatus: string;
+  payments: {
+    reference: string;
+    amount: string;
+    currency: string;
+    status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'ABANDONED' | 'REVIEW' | 'REFUNDED';
+    channel: string | null;
+    isTest: boolean;
+    paidAt: string | null;
+    createdAt: string;
+  }[];
   currency: string;
   itemsSubtotal: string;
   fulfilmentCharge: string | null;

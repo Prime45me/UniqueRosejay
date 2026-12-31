@@ -35,7 +35,8 @@ export const orderStageSql = (fulfilmentTracking: boolean) => `CASE o.status
 END`;
 
 export const AWAITING_PAYMENT_SQL = "(o.payment_status = 'AWAITING_PAYMENT' AND o.status <> 'CANCELLED')";
-export const PAID_TO_PROCESS_SQL = "(o.payment_status = 'PAID' AND o.status IN ('PENDING_REVIEW', 'CONFIRMED'))";
+/** Includes a cancelled order that was paid: it stays in this queue until the payment is refunded. */
+export const PAID_TO_PROCESS_SQL = "(o.payment_status = 'PAID' AND o.status <> 'FULFILLED')";
 
 /** Inclusive calendar-day range in UTC, for `YYYY-MM-DD` values. */
 export function dateRangeSql(column: string, range: { from?: string; to?: string }, add: (value: unknown) => string): string[] {

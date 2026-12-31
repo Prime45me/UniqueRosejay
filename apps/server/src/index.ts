@@ -10,6 +10,8 @@ import { pool } from './db/client.js';
 import { hotelReservationRouter, hotelRouter } from './hotels/routes.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
 import { healthRouter } from './routes/health.js';
+import { expireUnpaidOrders } from './payments/payments.js';
+import { PAYSTACK_WEBHOOK_PATH } from './payments/routes.js';
 import { mediaRouter } from './routes/media.js';
 import { siteRouter } from './settings/routes.js';
 import { withSettings } from './settings/settings.js';
@@ -41,7 +43,15 @@ app.use(
     credentials: true
   })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    // Paystack signs the exact bytes it sends, so its webhook needs them as well as the parsed body.
+    verify: (req, _res, body) => {
+      if (req.url === PAYSTACK_WEBHOOK_PATH) (req as { rawBody?: Buffer }).rawBody = body;
+    }
+  })
+);
 // The Store, Hotels, Apartments, Site and Admin routers apply their own per-route limits; everything else keeps the default.
 app.use('/api', (req, res, next) =>
   /^\/(store|hotels|hotel-reservations|apartments|apartment-reservations|admin|media|site)(\/|$)/.test(req.path) || req.path === '/health'
@@ -75,6 +85,13 @@ const server = app.listen(env.PORT, () => {
     console.warn('MEDIA_STORAGE_DIR is not set: uploaded product images are stored inside the application folder and may be lost on redeploy. Set MEDIA_PROVIDER=cloudinary or a persistent MEDIA_STORAGE_DIR.');
   }
 });
+
+if (env.paystack) {
+  if (env.NODE_ENV === 'production' && env.paystack.isTest) console.warn('PAYSTACK_SECRET_KEY is a test key: orders can be marked as paid without real money.');
+  setInterval(() => {
+    expireUnpaidOrders().catch((error) => console.error('Could not check unpaid orders:', (error as Error).message));
+  }, 5 * 60 * 1000).unref();
+}
 
 /** Finish in-flight requests, then close database connections, when the host stops or replaces the process. */
 let stopping = false;

@@ -18,6 +18,7 @@ async function main() {
     DATABASE_URL: TEST_DB,
     PORT: String(port),
     NODE_ENV: 'test',
+    PAYSTACK_SECRET_KEY: '',
     CORS_ORIGINS: origin.origin,
     MEDIA_PROVIDER: 'local',
     HOTEL_RESERVATIONS_ENABLED: 'true',
@@ -61,7 +62,8 @@ async function main() {
       assert.equal(status, 200);
       assert.deepEqual(data, {
         contactEmail: null, contactPhone: null, contactWhatsapp: null, contactAddress: null, staffAlertEmail: null,
-        hotelReservationsOpen: true, apartmentReservationsOpen: false, primaryCurrency: 'GHS', lowStockThreshold: 3, canSave: true
+        hotelReservationsOpen: true, apartmentReservationsOpen: false, primaryCurrency: 'GHS', lowStockThreshold: 3, canSave: true,
+        deliveryCharge: null, taxPercent: null, canSetCharges: true, paystackReady: false, paystackTest: false
       });
     });
 

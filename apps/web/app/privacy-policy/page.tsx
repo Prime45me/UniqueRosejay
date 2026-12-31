@@ -3,6 +3,7 @@ import { EMAILJS } from '@/lib/deployment';
 import { EnquiryLink, PolicyPageShell, type PolicySection } from '@/components/policy/PolicyPageShell';
 import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
+import { getSiteDetails } from '@/lib/siteDetails';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Privacy policy',
@@ -10,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/privacy-policy'
 });
 
-const SECTIONS: PolicySection[] = [
+const sections = (onlinePayment: boolean): PolicySection[] => [
   {
     id: 'information-we-collect',
     title: 'Information we collect',
@@ -36,7 +37,12 @@ const SECTIONS: PolicySection[] = [
             working and limit misuse.
           </li>
         </ul>
-        <p>This website does not take card or bank details. Please do not include them, or other sensitive information, in a message.</p>
+        <p>
+          {onlinePayment
+            ? 'Payments are made on the secure page of our payment provider, Paystack. We receive the result, the amount and the type of payment used, but never your full card number or mobile money PIN.'
+            : 'This website does not take card or bank details.'}{' '}
+          Please do not include card or bank details, or other sensitive information, in a message.
+        </p>
       </>
     )
   },
@@ -91,6 +97,7 @@ const SECTIONS: PolicySection[] = [
           We may rely on other organisations to help us operate, for example to host the website and its database. Where they handle
           personal information, it is so that they can provide that service to us.
           {EMAILJS ? ' Enquiries sent through this website are delivered to us by an email delivery service, EmailJS.' : ''}
+          {onlinePayment ? ' When you pay online, we send Paystack your email address, the amount and your order reference so that it can process the payment.' : ''}
         </p>
         <p>
           We may also share information where the law requires it, or where it is reasonably needed to protect people, property or legal
@@ -145,13 +152,14 @@ const SECTIONS: PolicySection[] = [
   }
 ];
 
-export default function PrivacyPolicyPage() {
+export default async function PrivacyPolicyPage() {
+  const { onlinePaymentOpen } = await getSiteDetails();
   return (
     <PolicyPageShell
       title="Privacy policy"
       path="/privacy-policy"
       intro={`This policy explains what personal information ${SITE.name} (${SITE.abbreviation}) collects through this website, why we collect it and how to contact us about it.`}
-      sections={SECTIONS}
+      sections={sections(onlinePaymentOpen)}
     />
   );
 }

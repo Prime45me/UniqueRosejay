@@ -2,9 +2,12 @@ import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { asyncHandler, sendData, validate } from '../lib/http.js';
 import { cookieOptions, newToken, readCookie, requireAllowedOrigin } from '../lib/security.js';
-import { addItem, assertOrderingEnabled, CART_COOKIE, CART_COOKIE_DAYS, createCart, findCartId, removeItem, updateItem, viewCart } from './cart.js';
+import { addItem, assertOrderingEnabled, CART_COOKIE, CART_COOKIE_DAYS, createCart, findCartId, quoteCart, removeItem, updateItem, viewCart } from './cart.js';
 import { getProduct, listCategories, listFulfilmentMethods, listProducts } from './catalogue.js';
-import { createOrder, getOrder, orderCookieName } from './orders.js';
+import { paystackWebhookRouter } from '../payments/routes.js';
+import { startPayment } from '../payments/payments.js';
+import { env } from '../config/env.js';
+import { assertOrderAccess, createOrder, getOrder, orderCookieName } from './orders.js';
 import { createCustomerEnquiry } from './enquiries.js';
 import {
   addCartItemBody,
@@ -13,6 +16,7 @@ import {
   createOrderBody,
   orderParams,
   productListQuery,
+  quoteQuery,
   slugParams,
   updateCartItemBody,
   type CreateOrderBody,
@@ -34,6 +38,7 @@ const browseLimit = limiter(15, 1500);
 const cartLimit = limiter(15, 300);
 const orderLimit = limiter(15, 10);
 const enquiryLimit = limiter(15, 5);
+const paymentLimit = limiter(15, 30);
 
 const query = <T>(req: Request) => (req as Request & { validatedQuery: T }).validatedQuery;
 /** Route parameters are validated by `validate('params', …)` before handlers run. */
@@ -146,7 +151,14 @@ storeRouter.delete(
   })
 );
 
-// ---- Order requests -------------------------------------------------------------------------
+storeRouter.get(
+  '/cart/quote',
+  cartLimit,
+  validate('query', quoteQuery),
+  asyncHandler(async (req, res) => sendData(res, await quoteCart(await resolveCart(req, res, false), query<{ method?: string }>(req).method)))
+);
+
+// ---- Orders and payment -------------------------------------------------------------------------
 
 storeRouter.post(
   '/orders',
@@ -162,7 +174,7 @@ storeRouter.post(
     res.cookie(orderCookieName(result.reference), result.accessToken, cookieOptions(90));
     sendData(
       res,
-      { reference: result.reference, status: 'PENDING_REVIEW', paymentStatus: 'NOT_REQUESTED' },
+      { reference: result.reference, status: 'PENDING_REVIEW', paymentStatus: result.paymentStatus },
       { status: result.replayed ? 200 : 201 }
     );
   })
@@ -177,3 +189,19 @@ storeRouter.get(
     sendData(res, await getOrder(reference, readCookie(req, orderCookieName(reference))));
   })
 );
+
+/** Opens Paystack's payment page for the browser that placed the order. */
+storeRouter.post(
+  '/orders/:reference/pay',
+  paymentLimit,
+  requireAllowedOrigin,
+  validate('params', orderParams),
+  asyncHandler(async (req, res) => {
+    const reference = param(req, 'reference');
+    await assertOrderAccess(reference, readCookie(req, orderCookieName(reference)));
+    // An Origin header that reaches this point is one of ours, so the customer returns to the address they came from.
+    sendData(res, { url: await startPayment(reference, req.headers.origin ?? env.corsOrigins[0]) });
+  })
+);
+
+storeRouter.use(paystackWebhookRouter);

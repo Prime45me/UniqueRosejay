@@ -37,7 +37,7 @@ Every current product is a demonstration record, hidden from the public site. No
 4. **Selling countries**, delivery areas, carriers, charges and times.
 5. **Collection** address, hours and process, if offered.
 6. **Tax, customs and duty** responsibilities.
-7. **Payment:** provider, methods, currency, and whether payment is taken before or after an order is confirmed. Nothing is integrated.
+7. **Payment:** Paystack, taken at checkout, is integrated in test mode. Still needed: the approved delivery charge and tax rate, whether tax also applies to delivery, prices in GHS, and Paystack's approval for live payments.
 8. **Order handling:** who reviews requests, how customers are contacted, and an email provider if automatic messages are wanted.
 9. **Approved** terms, returns and cancellation policies.
 

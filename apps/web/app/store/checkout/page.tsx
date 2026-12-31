@@ -23,10 +23,9 @@ export default async function CheckoutPage() {
     <Container className="py-10 lg:py-14">
       <div className="max-w-2xl">
         <Kicker>Store · Checkout</Kicker>
-        <h1 className="mt-2 text-4xl font-semibold text-ink sm:text-5xl">Review &amp; submit your order request</h1>
+        <h1 className="mt-2 text-4xl font-semibold text-ink sm:text-5xl">Review your order</h1>
         <p className="mt-3 text-sm leading-relaxed text-ink-muted">
-          URJ reviews every order before confirming availability, delivery or collection charges, taxes and payment.
-          Submitting does not take a payment.
+          Enter your details and check the summary before you continue.
         </p>
       </div>
       <CheckoutForm methods={methods} countries={countryOptions()} />

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PaymentPanel } from '@/components/store/checkout/PaymentPanel';
 import { ProductImage } from '@/components/store/ProductImage';
 import { ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
@@ -11,13 +12,13 @@ import { storeGet, StoreApiError } from '@/lib/store/api';
 import { countryName, formatDateTime, formatMoney, optionLabel } from '@/lib/store/format';
 import type { OrderDetail } from '@/lib/store/types';
 
-export const metadata: Metadata = { title: 'Order request received — Store', robots: { index: false } };
+export const metadata: Metadata = { title: 'Your order — Store', robots: { index: false } };
 
 const STATUS_TEXT: Record<OrderDetail['status'], { label: string; detail: string }> = {
   PENDING_REVIEW: { label: 'Pending review', detail: 'URJ will check availability and confirm charges and payment with you.' },
   CONFIRMED: { label: 'Confirmed', detail: 'URJ has confirmed this order.' },
   FULFILLED: { label: 'Fulfilled', detail: 'This order has been completed.' },
-  CANCELLED: { label: 'Cancelled', detail: 'This order request was cancelled.' }
+  CANCELLED: { label: 'Cancelled', detail: 'This order was cancelled.' }
 };
 
 const PAYMENT_TEXT: Record<OrderDetail['paymentStatus'], string> = {
@@ -43,18 +44,34 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
   const status = STATUS_TEXT[order.status];
   const submitted = formatDateTime(order.createdAt);
   const pending = order.status === 'PENDING_REVIEW';
+  const cancelled = order.status === 'CANCELLED';
+  const awaiting = order.paymentStatus === 'AWAITING_PAYMENT' && !cancelled;
+  const paid = order.paymentStatus === 'PAID' && !cancelled;
+  const request = order.paymentStatus === 'NOT_REQUESTED';
 
   return (
     <Container className="py-12 lg:py-16">
       <div className="mx-auto max-w-3xl">
         <div className="text-center">
           <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-hairline bg-surface-elevated">
-            <Icon name="check" className="h-5 w-5 text-status-positive" />
+            <Icon name={awaiting ? 'clock' : cancelled ? 'info' : 'check'} className={`h-5 w-5 ${awaiting || cancelled ? 'text-status-pending' : 'text-status-positive'}`} />
           </span>
-          <Kicker className="mt-5">Order request received</Kicker>
+          <Kicker className="mt-5">{awaiting ? 'Order saved' : cancelled ? 'Order cancelled' : paid ? 'Payment received' : request ? 'Order request received' : 'Your order'}</Kicker>
           <h1 className="mt-2 text-4xl font-semibold text-ink sm:text-5xl">Thank you, {order.contact.name.split(' ')[0]}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-ink-muted">
-            {pending ? (
+            {awaiting ? (
+              <>Your order is saved but not paid yet. Pay below to complete it.</>
+            ) : cancelled ? (
+              order.paymentStatus === 'PAID' ? (
+                <>This order was cancelled, but a payment was received for it. URJ will contact you at {order.contact.email} about a refund.</>
+              ) : order.paymentStatus === 'AWAITING_PAYMENT' ? (
+                <>This order was cancelled before a payment was received. You are welcome to order again.</>
+              ) : (
+                status.detail
+              )
+            ) : pending && paid ? (
+              <>We have received your payment, and URJ is preparing your order. We will contact you at {order.contact.email}.</>
+            ) : pending && request ? (
               <>
                 Your request has been recorded. It is <strong className="text-ink">not yet a confirmed purchase</strong> and no payment
                 has been taken. URJ will contact you at {order.contact.email}.
@@ -79,24 +96,33 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
           </div>
           <div className="p-5">
             <dt className="text-caption uppercase tracking-wider text-ink-subtle">Payment</dt>
-            <dd className="mt-1 text-sm text-ink">{PAYMENT_TEXT[order.paymentStatus]}</dd>
+            <dd className="mt-1 text-sm text-ink">{cancelled && order.paymentStatus === 'AWAITING_PAYMENT' ? 'Not paid' : PAYMENT_TEXT[order.paymentStatus]}</dd>
           </div>
         </dl>
         <p className="mt-3 text-center text-xs text-ink-muted">
-          {pending ? `${status.detail} ` : ''}Submitted {submitted}.
+          {pending && request ? `${status.detail} ` : ''}Submitted {submitted}.
         </p>
 
-        {pending ? (
+        {awaiting && order.total ? <PaymentPanel reference={order.reference} total={order.total} payment={order.payment} /> : null}
+
+        {pending && !awaiting ? (
           <section aria-labelledby="next-heading" className="mt-10 rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8">
             <h2 id="next-heading" className="text-2xl font-semibold text-ink">
               What happens next
             </h2>
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-ink-muted">
-              {[
+              {(paid
+                ? [
+                    'URJ checks your order and prepares your items.',
+                    `URJ contacts you by email or phone to arrange ${order.fulfilment.label.toLowerCase()}.`,
+                    'Keep your reference. You will need it if you contact us about this order.'
+                  ]
+                : [
                 'URJ reviews your request and checks that every item is available.',
                 `URJ contacts you by email or phone to agree ${order.fulfilment.label.toLowerCase()}, any charges and taxes, and how to pay.`,
                 'Your order is confirmed only after you have agreed those details. You do not need to pay anything now.'
-              ].map((step, index) => (
+                  ]
+              ).map((step, index) => (
                 <li key={step} className="flex gap-3">
                   <span className="font-mono text-xs leading-relaxed text-accent">{index + 1}</span>
                   <span>{step}</span>
@@ -108,7 +134,7 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
 
         <section aria-labelledby="items-heading" className="mt-10 rounded-sm border border-hairline bg-surface-elevated p-6 sm:p-8">
           <h2 id="items-heading" className="text-2xl font-semibold text-ink">
-            Requested items
+            {request ? 'Requested items' : 'Items'}
           </h2>
           <ul className="mt-2 divide-y divide-hairline">
             {order.items.map((item) => (
@@ -136,12 +162,18 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
             </div>
             <div className="flex justify-between">
               <dt className="text-ink-muted">{order.fulfilment.label}</dt>
-              <dd className="text-ink-muted">{order.fulfilmentCharge ? formatMoney(order.fulfilmentCharge) : 'To be confirmed'}</dd>
+              <dd className="text-ink-muted">{order.fulfilmentCharge ? (Number(order.fulfilmentCharge.amount) ? formatMoney(order.fulfilmentCharge) : 'Free') : 'To be confirmed'}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-ink-muted">Taxes</dt>
               <dd className="text-ink-muted">{order.taxAmount ? formatMoney(order.taxAmount) : 'To be confirmed'}</dd>
             </div>
+            {order.total ? (
+              <div className="flex justify-between border-t border-hairline pt-3 font-semibold text-ink">
+                <dt>Total</dt>
+                <dd className="font-mono tabular-nums">{formatMoney(order.total)}</dd>
+              </div>
+            ) : null}
           </dl>
         </section>
 
@@ -187,6 +219,11 @@ export default async function OrderPage({ params }: { params: Promise<{ referenc
           </div>
         </div>
 
+        {order.payment.isTest && order.paymentStatus === 'PAID' ? (
+          <NoticePanel title="Test payment" className="mt-6">
+            This order was paid in test mode. No real money was taken.
+          </NoticePanel>
+        ) : null}
         {order.containsDemoItems ? (
           <NoticePanel title="Demonstration order" className="mt-6">
             This request includes demonstration products. It will not be fulfilled as a real purchase.

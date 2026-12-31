@@ -58,6 +58,15 @@ const envSchema = z
     STORE_SHOW_DEMO_PRODUCTS: flag,
     /** Opens the basket and order requests. Leave false until URJ has approved its commercial terms. */
     STORE_ORDERS_ENABLED: flag,
+    /** Paystack secret key. Server-side only. Checkout asks for payment once this and the charges in Settings are set. */
+    PAYSTACK_SECRET_KEY: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().trim().regex(/^sk_(test|live)_[A-Za-z0-9]+$/, 'must be the secret key, starting with sk_test_ or sk_live_').optional()
+    ),
+    /** Replaces the Paystack API with a local stand-in for the integration tests. Test mode only. */
+    PAYSTACK_TEST_ORIGIN: z.string().optional(),
+    /** How long an unpaid order keeps its stock before it is cancelled. */
+    PAYMENT_HOLD_MINUTES: z.coerce.number().int().min(15).max(1440).default(60),
     /** Opens hotel reservation requests. Leave false until URJ has approved its reservation rules. */
     HOTEL_RESERVATIONS_ENABLED: flag,
     /** Opens apartment reservation requests. Leave false until URJ has approved its arrangements. */
@@ -71,6 +80,10 @@ const envSchema = z
       }
     }
     if (value.CLOUDINARY_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('CLOUDINARY_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
+    if (value.PAYSTACK_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('PAYSTACK_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
+    if (value.PAYSTACK_SECRET_KEY?.startsWith('sk_live_') && value.NODE_ENV !== 'production') {
+      issue('PAYSTACK_SECRET_KEY', 'must be a test key outside production, so that no real money is taken');
+    }
     if (value.NODE_ENV !== 'production') return;
 
     // Development defaults must never be used silently in production.
@@ -100,7 +113,7 @@ if (!result.success) {
   process.exit(1);
 }
 const parsed = result.data;
-const { POSTGRES_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER, CLOUDINARY_TEST_ORIGIN, ...config } = parsed;
+const { POSTGRES_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER, CLOUDINARY_TEST_ORIGIN, PAYSTACK_SECRET_KEY, PAYSTACK_TEST_ORIGIN, ...config } = parsed;
 const databaseUrl = new URL(config.DATABASE_URL);
 // An explicit process-level DATABASE_URL takes precedence over a password loaded from dotenv.
 const useSeparatePostgresPassword =
@@ -124,6 +137,14 @@ export const env = {
           deliveryBase: CLOUDINARY_TEST_ORIGIN ?? 'https://res.cloudinary.com'
         }
       : null,
+  /** Set only when Paystack is configured. Server-side only; never log this object. */
+  paystack: PAYSTACK_SECRET_KEY
+    ? {
+        secretKey: PAYSTACK_SECRET_KEY,
+        isTest: PAYSTACK_SECRET_KEY.startsWith('sk_test_'),
+        apiBase: PAYSTACK_TEST_ORIGIN ?? 'https://api.paystack.co'
+      }
+    : null,
   DATABASE_URL: databaseUrl.toString(),
   corsOrigins: config.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())

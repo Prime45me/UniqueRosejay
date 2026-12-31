@@ -3,15 +3,17 @@ import { pool } from '../db/client.js';
 import { isIsoCurrency } from '../lib/currency.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken, newToken, safeEqualHex } from '../lib/security.js';
+import { canPayOnline, chargesSql, paymentSummary, refreshOrderPayments } from '../payments/payments.js';
+import { settings } from '../settings/settings.js';
 import { money, PUBLIC_PRODUCT } from './catalogue.js';
 import type { CreateOrderBody } from './schemas.js';
 
 /*
  * Order requests.
  *
- * Payment, delivery charges and taxes are unresolved business decisions, so an order is created as
- * a REQUEST: status PENDING_REVIEW, payment_status NOT_REQUESTED, charges NULL ("to be confirmed").
- * Nothing here takes, simulates or reports a payment.
+ * When online payment is open (payments.ts), the delivery charge and tax from Settings are added and the order
+ * waits for payment: status PENDING_REVIEW, payment_status AWAITING_PAYMENT. Otherwise it is a REQUEST:
+ * payment_status NOT_REQUESTED, charges NULL ("to be confirmed"). Nothing here takes or reports a payment.
  *
  * Integrity:
  *  - One transaction: lock the cart, lock its variant rows (in id order, avoiding deadlocks),
@@ -43,14 +45,14 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
     if (cartId) await client.query('SELECT id FROM carts WHERE id = $1 FOR UPDATE', [cartId]);
 
     // Idempotent replay: return the existing order and rotate its access token for this client.
-    const replay = await client.query<{ id: string; reference: string }>(
-      'SELECT id, reference FROM orders WHERE idempotency_key = $1 FOR UPDATE',
+    const replay = await client.query<{ id: string; reference: string; payment_status: string }>(
+      'SELECT id, reference, payment_status FROM orders WHERE idempotency_key = $1 FOR UPDATE',
       [body.idempotencyKey]
     );
     if (replay.rows[0]) {
       await client.query('UPDATE orders SET access_token_hash = $1 WHERE id = $2', [hashToken(accessToken), replay.rows[0].id]);
       await client.query('COMMIT');
-      return { reference: replay.rows[0].reference, accessToken, replayed: true };
+      return { reference: replay.rows[0].reference, paymentStatus: replay.rows[0].payment_status, accessToken, replayed: true };
     }
 
     if (!cartId) throw ApiError.badRequest('Your basket is empty');
@@ -170,6 +172,25 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
       throw ApiError.conflict('The total for your basket has changed. Please check it and submit again.', { reason: 'total_changed' });
     }
 
+    // The charges come from Settings, never from the browser. The customer must have been shown this exact total.
+    let paymentStatus = 'NOT_REQUESTED';
+    let agreed = body.expectedTotal === undefined;
+    if (await canPayOnline(currency)) {
+      const { deliveryCharge, taxPercent } = settings();
+      const charges = chargesSql('items_subtotal', '$2::boolean', '$3', '$4');
+      const { rows: charged } = await client.query<{ payment_status: string; agreed: boolean }>(
+        `UPDATE orders SET fulfilment_charge = ${charges.fulfilment}, tax_amount = ${charges.tax},
+                payment_status = CASE WHEN ${charges.total} > 0 THEN 'AWAITING_PAYMENT' ELSE 'NOT_REQUESTED' END
+          WHERE id = $1 RETURNING payment_status, coalesce(${charges.total} = $5::numeric AND currency = $6, false) AS agreed`,
+        [orderId, method.rows[0].requires_address, deliveryCharge, taxPercent, body.expectedTotal?.amount ?? null, body.expectedTotal?.currency ?? null]
+      );
+      paymentStatus = charged[0].payment_status;
+      agreed = charged[0].agreed;
+    }
+    if (!agreed) {
+      throw ApiError.conflict('The total for your order has changed. Please check it and submit again.', { reason: 'total_changed' });
+    }
+
     // Reserve stock. The CHECK (stock_quantity >= 0) constraint is a final guard.
     await client.query(
       `UPDATE product_variants v SET stock_quantity = v.stock_quantity - ci.quantity
@@ -178,13 +199,13 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
     );
 
     await client.query(
-      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'PENDING_REVIEW', 'Order request submitted by customer; no payment taken')`,
-      [orderId]
+      `INSERT INTO order_status_history (order_id, status, note) VALUES ($1, 'PENDING_REVIEW', $2)`,
+      [orderId, paymentStatus === 'AWAITING_PAYMENT' ? 'Order submitted by customer; waiting for payment' : 'Order request submitted by customer; no payment taken']
     );
     await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
 
     await client.query('COMMIT');
-    return { reference, accessToken, replayed: false };
+    return { reference, paymentStatus, accessToken, replayed: false };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     // Unique violation on idempotency_key: a concurrent duplicate submission won the race.
@@ -197,17 +218,25 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
   }
 }
 
+/** Fails as not found unless the caller holds the order's access token. */
+export async function assertOrderAccess(reference: string, accessToken: string | undefined) {
+  if (!accessToken) throw ApiError.notFound('Order not found');
+  const { rows } = await pool.query<{ access_token_hash: string }>('SELECT access_token_hash FROM orders WHERE reference = $1', [reference]);
+  if (!rows[0] || !safeEqualHex(rows[0].access_token_hash, hashToken(accessToken))) throw ApiError.notFound('Order not found');
+}
+
 /** Returns an order only to a holder of its access token. Any mismatch is reported as not found. */
 export async function getOrder(reference: string, accessToken: string | undefined) {
-  if (!accessToken) throw ApiError.notFound('Order not found');
+  await assertOrderAccess(reference, accessToken);
+  await refreshOrderPayments(reference);
   const { rows } = await pool.query(
-    `SELECT o.*, f.label AS fulfilment_label
+    `SELECT o.*, f.label AS fulfilment_label, round(o.items_subtotal + o.fulfilment_charge + o.tax_amount, 2) AS total
        FROM orders o JOIN fulfilment_methods f ON f.code = o.fulfilment_method
       WHERE o.reference = $1`,
     [reference]
   );
   const order = rows[0];
-  if (!order || !safeEqualHex(order.access_token_hash, hashToken(accessToken))) throw ApiError.notFound('Order not found');
+  if (!order) throw ApiError.notFound('Order not found');
 
   const items = await pool.query(
     `SELECT oi.product_name, oi.sku, oi.option_values, oi.unit_price, oi.quantity, oi.line_total, oi.currency, p.slug, p.options,
@@ -228,6 +257,8 @@ export async function getOrder(reference: string, accessToken: string | undefine
     itemsSubtotal: money(order.items_subtotal, currency),
     fulfilmentCharge: order.fulfilment_charge === null ? null : money(order.fulfilment_charge, currency),
     taxAmount: order.tax_amount === null ? null : money(order.tax_amount, currency),
+    total: order.total === null ? null : money(order.total, currency),
+    payment: await paymentSummary(order),
     fulfilment: {
       method: order.fulfilment_method,
       label: order.fulfilment_label,

@@ -157,7 +157,13 @@ No product in `uniquerosejay` has an invalid currency, and there are no orders (
 
 ## Settings (migration `0010_site_settings.sql`)
 
-`site_settings` holds exactly one row. Contact details start as `NULL` and are not shown. `hotel_reservations_open` and `apartment_reservations_open` start as `NULL`, which means the server configuration decides. Applied to `uniquerosejay_test` only; `uniquerosejay` still needs it.
+`site_settings` holds exactly one row. Contact details start as `NULL` and are not shown. `hotel_reservations_open` and `apartment_reservations_open` start as `NULL`, which means the server configuration decides. Applied to both local databases.
+
+## Payments (migration `0011_payments.sql`)
+
+- `site_settings` gains `delivery_charge` and `tax_percent`. Both start as `NULL`, which keeps online payment closed.
+- `payments` has one row per attempt: our reference, amount, currency, status, channel and whether it was a test. At most one attempt per order is `PENDING`. No card or mobile money details are stored.
+- Applied to both local databases.
 
 ## Hotels (migration `0008_hotels.sql`)
 

@@ -128,7 +128,8 @@ A product needs at least one active variant to be published, because the public 
 | **Add to basket** | Adds the chosen option and quantity, then opens `/store/basket` |
 | **Buy now** | Makes sure at least that quantity is in the basket, then opens `/store/checkout`. Other basket items stay and are part of the order. Repeating it adds nothing |
 | **Basket** (header) | Opens a side panel with the same basket; it is also used to edit the basket during checkout without losing typed details |
-| **Submit order request** | Creates the order and opens `/store/orders/<reference>`. No payment is taken |
+| **Pay GHS …** (online payment open) | Creates the order, then opens Paystack's payment page |
+| **Submit order request** (otherwise) | Creates the order and opens `/store/orders/<reference>`. No payment is taken |
 
 - The basket lives on the server for 30 days after its last change. The browser holds only an opaque cookie.
 - The browser also remembers the prices it last showed (local storage, never sent to the API). This is how the basket can say "Price changed from … to …" or "Your basket has expired".
@@ -217,7 +218,7 @@ A stage is worked out from what an order already records. Nothing new is stored,
 | Fulfilled | `FULFILLED` |
 | Cancelled | `CANCELLED` |
 
-Two payment queues overlap the stages: **Awaiting payment** (`AWAITING_PAYMENT`, not cancelled) and **Paid to process** (`PAID`, still `PENDING_REVIEW` or `CONFIRMED`). No screen or API sets a payment status yet, so both stay at zero until payments are built.
+Two payment queues overlap the stages: **Awaiting payment** (`AWAITING_PAYMENT`, not cancelled) and **Paid to process** (`PAID` and not fulfilled, including a cancelled order whose payment still has to be refunded). Only a payment checked with Paystack changes a payment status; administrators cannot set one.
 
 The system does not record courier dispatch, proof of delivery or failed orders (a checkout that fails saves no order), so none of these is counted.
 
@@ -229,7 +230,18 @@ The system does not record courier dispatch, proof of delivery or failed orders 
 ### Reports
 
 - Dates are whole days in UTC, both ends included. They apply to orders and stock movements; inventory figures are always the current position.
-- **Requested value** is the item total of orders that are not cancelled, per currency, with demonstration orders listed separately. It is not revenue. No payment can be verified, so `verifiedRevenue` is always `null`.
+- **Requested value** is the item total of orders that are not cancelled, per currency, with demonstration orders listed separately. It is not revenue and includes unpaid orders. `verifiedRevenue` is always `null`; the Paystack dashboard shows money received.
+
+## Online payment (Paystack)
+
+Checkout takes payment when all of these are true: `PAYSTACK_SECRET_KEY` is set, migration `0011` is applied, the delivery charge **and** the tax are set in Settings, and the basket is priced in the main currency. Otherwise it sends an order request and URJ agrees the charges with the customer.
+
+- **Amounts:** items + delivery charge (once per order, only when an address is needed) + tax (a percentage of the items, not of delivery, rounded to two decimals). The API calculates them and refuses an order whose total differs from the one the customer saw.
+- **Paying:** the order is saved and its stock reserved first (`AWAITING_PAYMENT`). The customer pays on Paystack's page, so card and mobile money details never reach URJ. The order page offers payment again if it fails or is abandoned.
+- **Confirmation:** the customer's return and Paystack's webhook only prompt a check. The order becomes `PAID` when Paystack itself reports success with the same amount and currency. A mismatch is stored as `REVIEW` for a person to examine.
+- **Not paid:** after `PAYMENT_HOLD_MINUTES` (60) the order is cancelled and its stock restored, unless Paystack still has the payment in progress or cannot be reached. The API checks every five minutes; `npm run orders:expire -w apps/server` does it at once.
+- **Refunds:** make them in the Paystack dashboard. A full refund or reversal changes the order to `REFUNDED` through the webhook. A partial refund is not recorded. Cancelling a paid order does not refund it; the order shows a warning and stays in **Paid to process** until it is refunded.
+- **Webhook URL** to enter in Paystack, once the API is deployed: `https://www.uniquerosejay.com/api/store/payments/paystack/webhook`. Paystack cannot reach a local computer, where the order page and the admin order page make the check instead.
 
 ### CSV exports
 

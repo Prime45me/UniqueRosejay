@@ -23,6 +23,15 @@ function orderTone(status: OrderStatus): 'pending' | 'positive' | 'negative' {
   return 'positive';
 }
 
+const PAYMENT_RESULT = {
+  PENDING: 'Started, not paid yet',
+  SUCCESS: 'Paid',
+  FAILED: 'Failed',
+  ABANDONED: 'Not completed',
+  REVIEW: 'Amount does not match',
+  REFUNDED: 'Refunded'
+};
+
 export default function AdminOrderDetailPage() {
   const params = useParams<{ reference: string }>();
   const reference = String(params.reference ?? '');
@@ -240,6 +249,20 @@ export default function AdminOrderDetailPage() {
 
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
+      {order.paymentStatus === 'PAID' && order.status === 'CANCELLED' ? (
+        <p role="alert" className="rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-5 py-4 text-xs text-admin-wine">
+          This order is cancelled, but it was paid. Refund the payment in your Paystack dashboard.
+        </p>
+      ) : order.payments.some((payment) => payment.status === 'REVIEW') || order.payments.filter((payment) => payment.status === 'SUCCESS').length > 1 ? (
+        <p role="alert" className="rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-5 py-4 text-xs text-admin-wine">
+          A payment for this order needs checking in your Paystack dashboard. See the status history below.
+        </p>
+      ) : order.paymentStatus === 'AWAITING_PAYMENT' && order.status !== 'CANCELLED' ? (
+        <p className="rounded-sm border border-amber-700/20 bg-amber-50 px-5 py-4 text-xs text-amber-900">
+          This order is not paid yet. Do not prepare or hand it over until the payment shows as Paid.
+        </p>
+      ) : null}
+
       {/* Header */}
       <section className="flex flex-col justify-between gap-4 rounded-sm border border-admin-line bg-white px-6 py-5 lg:flex-row lg:items-center">
         <div>
@@ -356,6 +379,26 @@ export default function AdminOrderDetailPage() {
               </span>
             </div>
           </div>
+          {order.payments.length > 0 ? (
+            <div className="border-t border-admin-line px-5 py-4 text-xs">
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Paystack payments</h3>
+              <ul className="mt-2 divide-y divide-admin-line">
+                {order.payments.map((payment) => (
+                  <li key={payment.reference} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block break-all font-mono text-[11px] text-admin-obsidian">{payment.reference}</span>
+                      <span className="text-admin-muted">
+                        {PAYMENT_RESULT[payment.status]}
+                        {payment.channel ? ` · ${payment.channel.replace(/_/g, ' ')}` : ''} · {formatDateTime(payment.paidAt ?? payment.createdAt)}
+                        {payment.isTest ? ' · Test, no real money' : ''}
+                      </span>
+                    </span>
+                    <span className="font-mono tabular-nums text-admin-obsidian">{formatMoney(payment.amount, payment.currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </Panel>
 
         {/* Customer & fulfilment */}

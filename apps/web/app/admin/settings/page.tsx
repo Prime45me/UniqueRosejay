@@ -97,6 +97,27 @@ export default function AdminSettingsPage() {
                   ]}
                 />
               </Panel>
+              <Panel kicker="Store" title="Delivery, tax and payment">
+                <p className="px-5 pt-5 text-xs leading-relaxed text-admin-muted">
+                  {!settings.canSetCharges
+                    ? 'These cannot be set yet, because this database still needs an update (migration 0011).'
+                    : !settings.paystackReady
+                      ? 'Paystack is not connected, so checkout sends an order request and takes no payment.'
+                      : settings.deliveryCharge === null || settings.taxPercent === null
+                        ? 'Enter both amounts to take payment at checkout. While one is empty, checkout only sends an order request.'
+                        : `Checkout takes payment through Paystack for products priced in ${settings.primaryCurrency}.${settings.paystackTest ? ' Test mode: no real money is taken.' : ''}`}
+                </p>
+                <SettingsForm
+                  settings={settings}
+                  onSaved={setSettings}
+                  savedText="Delivery and tax saved."
+                  disabled={!settings.canSetCharges}
+                  fields={[
+                    { key: 'deliveryCharge', label: `Delivery charge (${settings.primaryCurrency})`, kind: 'decimal', maxLength: 11, hint: 'Added once per delivered order. Enter 0 for free delivery. Collection is always free.' },
+                    { key: 'taxPercent', label: 'Tax (%)', kind: 'decimal', maxLength: 6, hint: 'Added to the item total, not to delivery. Enter 0 for no tax.' }
+                  ]}
+                />
+              </Panel>
               <Panel kicker="Staff only" title="Notifications">
                 <SettingsForm
                   settings={settings}

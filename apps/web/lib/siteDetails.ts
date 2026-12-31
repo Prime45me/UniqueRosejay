@@ -7,6 +7,8 @@ export interface SiteDetails {
   contact: ContactDetails;
   /** True while at least one apartment is listed and takes reservation requests. */
   apartmentRequestsOpen: boolean;
+  /** True while the Store takes payment at checkout. */
+  onlinePaymentOpen: boolean;
 }
 
 /**
@@ -14,7 +16,7 @@ export interface SiteDetails {
  * static; without the API, or while it cannot be reached, nothing is shown that URJ has not confirmed.
  */
 export async function getSiteDetails(): Promise<SiteDetails> {
-  const fallback = { contact: CONTACT, apartmentRequestsOpen: false };
+  const fallback = { contact: CONTACT, apartmentRequestsOpen: false, onlinePaymentOpen: false };
   if (FRONTEND_ONLY) return fallback;
   try {
     const response = await fetch(`${API_ORIGIN}/api/site`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(3000) });

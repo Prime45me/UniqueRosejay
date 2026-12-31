@@ -85,6 +85,8 @@ Set these in the host's secret/configuration store. Do not upload `.env`.
 | `MEDIA_STORAGE_DIR` | API | Only for `local`: absolute path on a persistent volume | API logs a warning; images may be lost on redeploy |
 | `STORE_SHOW_DEMO_PRODUCTS` | API | unset or `false` | API refuses to start if `true` |
 | `STORE_ORDERS_ENABLED` | API | `false` until URJ approves ordering | `true` opens the basket and order requests |
+| `PAYSTACK_SECRET_KEY` | API | Secret key from Paystack; `sk_live_` only when URJ is ready to take real money | Unset: checkout sends order requests. A test key in production logs a warning, because orders can be marked paid without real money. A live key outside production stops the API |
+| `PAYMENT_HOLD_MINUTES` | API | Optional; default `60` (15–1440) | How long an unpaid order keeps its stock |
 | `HOTEL_RESERVATIONS_ENABLED` | API | `false` until URJ approves its reservation rules | `true` opens hotel reservation requests for published hotels. Once a switch in Settings has been used, the switch decides instead |
 | `APARTMENT_RESERVATIONS_ENABLED` | API | `false` until URJ approves its arrangements and occupancy changes | `true` opens reservation requests for published apartments and removes the occupancy statement from the Apartments page. Once a switch in Settings has been used, the switch decides instead |
 | `API_ORIGIN` | website, **build and start** | Internal API origin, for example `http://127.0.0.1:4000` | Build and start fail if missing |
@@ -153,7 +155,7 @@ They do not depend on each other, but the runner always applies them in number o
 
 1. Stop the API, or choose a quiet time: `0005` briefly locks `orders`.
 2. Back up and confirm the backup can be listed (step 2 above). Continue only if it can.
-3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006`, `0007`, `0008`, `0009`, `0010` pending.
+3. Run `db:status:prod`. It must show `0001`–`0004` applied and `0005`, `0006`, `0007`, `0008`, `0009`, `0010`, `0011` pending.
 4. Run `db:migrate:prod`, then `db:status:prod` again: 0 pending.
 5. Start the new API and check `/api/health/ready`, one order in the admin area and one test enquiry.
 
@@ -189,7 +191,7 @@ It currently holds only demonstration products and has migrations `0001`–`0009
 
 ## Opening online orders
 
-Ordering is closed by default: products show **Enquire about this product**, and the API refuses basket additions and orders. Before setting `STORE_ORDERS_ENABLED=true`, complete the Store section of `docs/CLIENT_REQUIREMENTS.md`, enter genuine products in the admin area, and enable the approved rows in `fulfilment_methods`. A new database has none, and checkout stays closed until one is enabled. No online payment exists: orders are requests that URJ confirms.
+Ordering is closed by default: products show **Enquire about this product**, and the API refuses basket additions and orders. Before setting `STORE_ORDERS_ENABLED=true`, complete the Store section of `docs/CLIENT_REQUIREMENTS.md`, enter genuine products in the admin area, and enable the approved rows in `fulfilment_methods`. A new database has none, and checkout stays closed until one is enabled. To take payment, also set `PAYSTACK_SECRET_KEY`, enter the webhook URL in Paystack, and set the approved delivery charge and tax in Settings ("Online payment" in `docs/STORE_OPERATIONS.md`). Otherwise orders are requests that URJ confirms.
 
 ## Known framework issue
 

@@ -83,8 +83,11 @@ export const createOrderBody = z.object({
   address: addressSchema.optional(),
   notes: optionalText(2000),
   /** The subtotal the customer was shown. It is only compared with the server's own total, never used as a price. */
-  expectedSubtotal: z.object({ amount: z.string().regex(/^\d{1,15}(\.\d{1,4})?$/), currency: z.string().regex(/^[A-Z]{3}$/) }).optional()
+  expectedSubtotal: z.object({ amount: z.string().regex(/^\d{1,15}(\.\d{1,4})?$/), currency: z.string().regex(/^[A-Z]{3}$/) }).optional(),
+  /** The full amount the customer agreed to pay online, checked in the same way. Left out when no payment was offered. */
+  expectedTotal: z.object({ amount: z.string().regex(/^\d{1,15}(\.\d{1,4})?$/), currency: z.string().regex(/^[A-Z]{3}$/) }).optional()
 });
+export const quoteQuery = z.object({ method: z.string().regex(/^[a-z0-9_]+$/).max(40).optional() });
 export type CreateOrderBody = z.infer<typeof createOrderBody>;
 
 export const createEnquiryBody = z.object({

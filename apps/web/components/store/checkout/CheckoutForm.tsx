@@ -9,7 +9,8 @@ import { buttonClasses } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
 import { formatMoney } from '@/lib/store/format';
-import type { ApiErrorBody, FulfilmentMethod } from '@/lib/store/types';
+import { openPaymentPage } from '@/lib/store/pay';
+import type { ApiErrorBody, CheckoutQuote, FulfilmentMethod } from '@/lib/store/types';
 
 type Fields = {
   name: string;
@@ -105,6 +106,9 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
   const [methodCode, setMethodCode] = useState(methods.length === 1 ? methods[0].code : '');
   const [errors, setErrors] = useState<ReturnType<typeof validate>>({});
   const [submitState, setSubmitState] = useState<{ kind: 'idle' | 'submitting' | 'submitted' | 'error'; message?: string }>({ kind: 'idle' });
+  /** Charges for the chosen method. Null until they are known; nothing can be submitted before that. */
+  const [quote, setQuote] = useState<{ key: string; value: CheckoutQuote | null } | null>(null);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
   /** Set at once, unlike state, so a double click cannot submit twice. */
   const sending = useRef(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -131,12 +135,41 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
     void refresh();
   }, [refresh]);
 
+  // Going back from Paystack can restore this page as it was left. Its address is already the order's, so load that.
+  useEffect(() => {
+    const reload = (event: PageTransitionEvent) => {
+      if (event.persisted && window.location.pathname !== '/store/checkout') window.location.reload();
+    };
+    window.addEventListener('pageshow', reload);
+    return () => window.removeEventListener('pageshow', reload);
+  }, []);
+
+  const quoteKey = JSON.stringify([methodCode, cart?.subtotal, quoteAttempt]);
+  const hasItems = Boolean(cart?.items.length);
+  useEffect(() => {
+    if (!hasItems) return;
+    const request = new AbortController();
+    fetch(`/api/store/cart/quote${methodCode ? `?method=${methodCode}` : ''}`, { credentials: 'same-origin', cache: 'no-store', signal: request.signal })
+      .then(async (response) => {
+        const json = (await response.json()) as { data?: CheckoutQuote };
+        if (!response.ok || !json.data) throw new Error('No quote');
+        setQuote({ key: quoteKey, value: json.data });
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setQuote({ key: quoteKey, value: null });
+      });
+    return () => request.abort();
+  }, [hasItems, methodCode, quoteKey]);
+  const charges = quote?.key === quoteKey ? quote.value : null;
+  const quoteFailed = quote?.key === quoteKey && quote.value === null;
+  const payOnline = charges?.onlinePayment ?? quote?.value?.onlinePayment ?? false;
+
   if (submitState.kind === 'submitted') {
     return (
       <div role="status" className="mt-10 rounded-sm border border-hairline bg-surface-elevated px-6 py-16 text-center">
         <Icon name="check" className="mx-auto h-7 w-7 text-status-positive" />
-        <p className="mt-4 font-display text-2xl font-semibold text-ink">Order request received</p>
-        <p className="mt-2 text-sm text-ink-muted">Opening your confirmation…</p>
+        <p className="mt-4 font-display text-2xl font-semibold text-ink">{payOnline ? 'Order saved' : 'Order request received'}</p>
+        <p className="mt-2 text-sm text-ink-muted">{payOnline ? 'Opening the secure payment page…' : 'Opening your confirmation…'}</p>
       </div>
     );
   }
@@ -162,7 +195,7 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sending.current || !cart.canCheckout) return;
+    if (sending.current || !cart.canCheckout || !charges) return;
     const found = validate(values, method);
     showErrors(found);
     if (Object.keys(found).length) {
@@ -193,16 +226,20 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
               }
             : undefined,
           notes: values.notes || undefined,
-          expectedSubtotal: cart.subtotal ?? undefined
+          expectedSubtotal: cart.subtotal ?? undefined,
+          expectedTotal: charges.total ?? undefined
         })
       });
-      const json = (await response.json().catch(() => null)) as ({ data?: { reference: string } } & Partial<ApiErrorBody>) | null;
+      const json = (await response.json().catch(() => null)) as ({ data?: { reference: string; paymentStatus: string } } & Partial<ApiErrorBody>) | null;
       // A server error, or an answer that is not ours, does not say whether the request was recorded.
       if (response.status >= 500 || (response.ok && !json?.data)) throw new Error('No clear answer');
       orderAnswered(response.ok);
       if (!json?.data) {
         sending.current = false;
-        if (response.status === 409) await refresh();
+        if (response.status === 409) {
+          await refresh();
+          setQuoteAttempt((attempt) => attempt + 1);
+        }
         if (response.status === 400) showErrors(serverErrors(json?.error?.details));
         setSubmitState({
           kind: 'error',
@@ -216,7 +253,9 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
         return;
       }
       setSubmitState({ kind: 'submitted' });
-      router.push(`/store/orders/${json.data.reference}`);
+      const { reference, paymentStatus } = json.data;
+      // The order is saved either way. If the payment page cannot open, the order page offers it again.
+      if (paymentStatus !== 'AWAITING_PAYMENT' || (await openPaymentPage(reference))) router.push(`/store/orders/${reference}`);
       void refresh();
     } catch {
       // Sending again uses the same key, so the API returns the first order instead of creating another.
@@ -240,7 +279,7 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
                 <input id="co-name" maxLength={160} autoComplete="name" value={values.name} onChange={set('name')} className={`${field} border-hairline`} {...invalid('name')} />
               </Field>
             </div>
-            <Field id="co-email" label="Email" error={errors.email} hint="We’ll reply here about your order request.">
+            <Field id="co-email" label="Email" error={errors.email} hint="We’ll use this to contact you about your order.">
               <input id="co-email" maxLength={254} type="email" autoComplete="email" value={values.email} onChange={set('email')} className={`${field} border-hairline`} {...invalid('email')} />
             </Field>
             <Field id="co-phone" label="Phone" error={errors.phone}>
@@ -274,7 +313,7 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
                   />
                   <span>
                     <span className="block text-sm font-semibold text-ink">{option.label}</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{option.description}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{payOnline ? `URJ will contact you to arrange ${option.requiresAddress ? 'delivery' : 'collection'}.` : option.description}</span>
                   </span>
                 </label>
               ))}
@@ -359,30 +398,56 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-ink-muted">{method ? method.label : 'Delivery or collection'}</dt>
-            <dd className="text-right text-ink-muted">To be confirmed</dd>
+            <dd className={payOnline && method ? 'font-mono tabular-nums text-ink' : 'text-right text-ink-muted'}>
+              {!payOnline ? 'To be confirmed' : !method ? 'Choose an option' : charges?.fulfilmentCharge ? (Number(charges.fulfilmentCharge.amount) ? formatMoney(charges.fulfilmentCharge) : 'Free') : '…'}
+            </dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-ink-muted">Taxes</dt>
-            <dd className="text-right text-ink-muted">To be confirmed</dd>
+            <dt className="text-ink-muted">Tax{payOnline && charges?.taxPercent ? ` (${Number(charges.taxPercent)}%)` : ''}</dt>
+            <dd className={payOnline ? 'font-mono tabular-nums text-ink' : 'text-right text-ink-muted'}>
+              {!payOnline ? 'To be confirmed' : charges?.taxAmount ? formatMoney(charges.taxAmount) : '…'}
+            </dd>
           </div>
           <div className="flex justify-between border-t border-hairline pt-3 font-semibold text-ink">
             <dt>Total</dt>
-            <dd className="text-right text-sm font-normal text-ink-muted">Confirmed after review</dd>
+            {payOnline ? (
+              <dd className="font-mono tabular-nums" aria-live="polite">
+                {charges?.total ? formatMoney(charges.total) : '…'}
+              </dd>
+            ) : (
+              <dd className="text-right text-sm font-normal text-ink-muted">Confirmed after review</dd>
+            )}
           </div>
         </dl>
 
         <div className="mt-5 flex items-start gap-2.5 rounded-sm bg-surface p-3.5 text-xs leading-relaxed text-ink-muted">
           <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          {payOnline ? (
+            <p>
+              You will pay by card or mobile money on <strong className="text-ink">Paystack&rsquo;s secure page</strong>. Your order is saved
+              first, so you can try again if a payment does not go through.
+              {charges?.isTest ? ' Test mode: no real money is taken.' : ''}
+            </p>
+          ) : (
           <p>
             This sends an <strong className="text-ink">order request</strong>. No payment is taken now. URJ will contact you to confirm
             availability, charges and how to pay before anything is fulfilled.
           </p>
+          )}
         </div>
 
         {!cart.canCheckout ? (
           <p role="alert" className="mt-4 flex items-start gap-1.5 text-xs text-status-negative">
             <Icon name="alert" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             Some items need attention. Choose Edit basket to update them.
+          </p>
+        ) : null}
+        {quoteFailed ? (
+          <p role="alert" className="mt-4 text-xs text-status-negative">
+            We could not work out the total.{' '}
+            <button type="button" onClick={() => setQuoteAttempt((attempt) => attempt + 1)} className="font-semibold underline underline-offset-2">
+              Try again
+            </button>
           </p>
         ) : null}
         {submitState.kind === 'error' ? (
@@ -392,8 +457,16 @@ export function CheckoutForm({ methods, countries }: { methods: FulfilmentMethod
           </p>
         ) : null}
 
-        <button type="submit" disabled={busy || !cart.canCheckout} className={buttonClasses('primary', 'mt-5 w-full disabled:cursor-not-allowed disabled:opacity-40')}>
-          {busy ? 'Submitting request…' : 'Submit order request'}
+        <button type="submit" disabled={busy || !cart.canCheckout || !charges} className={buttonClasses('primary', 'mt-5 w-full disabled:cursor-not-allowed disabled:opacity-40')}>
+          {payOnline
+            ? busy
+              ? 'Saving your order…'
+              : method && charges?.total
+                ? `Pay ${formatMoney(charges.total)}`
+                : 'Pay now'
+            : busy
+              ? 'Submitting request…'
+              : 'Submit order request'}
         </button>
       </aside>
     </form>

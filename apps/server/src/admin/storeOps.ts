@@ -4,7 +4,9 @@ import { isIsoCurrency } from '../lib/currency.js';
 import { hasApartmentTables } from '../apartments/tables.js';
 import { hasHotelTables } from '../hotels/tables.js';
 import { ApiError } from '../lib/http.js';
+import { listOrderPayments } from '../payments/payments.js';
 import { stockStatus, stockStatusSql } from '../store/catalogue.js';
+import { restockOrder } from '../store/restock.js';
 import { recordAuditLog } from './audit.js';
 import {
   AWAITING_PAYMENT_SQL,
@@ -2359,12 +2361,14 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
     )
   ]);
 
+  const payments = await listOrderPayments(o.id, db);
   return {
     id: o.id,
     reference: o.reference,
     status: o.status,
     allowedTransitions: ORDER_TRANSITIONS[o.status],
     paymentStatus: o.payment_status,
+    payments,
     currency: o.currency.trim(),
     itemsSubtotal: o.items_subtotal,
     fulfilmentCharge: o.fulfilment_charge,
@@ -2601,37 +2605,7 @@ export async function transitionAdminOrderStatus(
       [order.id, input.status, historyNote, actor.email]
     );
 
-    const restocked: { variantId: string; sku: string; delta: number; newQuantity: number }[] = [];
-    if (restock) {
-      // One restock per variant (lines are aggregated), locked in a stable order to avoid deadlocks
-      // with concurrent checkouts or adjustments. The partial unique index on (order_id, variant_id)
-      // guarantees this can never run twice for the same order, even if the status guard were bypassed.
-      const itemsRes = await client.query<{ variant_id: string; product_id: string; sku: string; quantity: number }>(
-        `SELECT oi.variant_id, min(oi.product_id::text)::uuid AS product_id, min(oi.sku) AS sku, sum(oi.quantity)::int AS quantity
-         FROM order_items oi
-         WHERE oi.order_id = $1
-         GROUP BY oi.variant_id
-         ORDER BY oi.variant_id`,
-        [order.id]
-      );
-      for (const item of itemsRes.rows) {
-        const vRes = await client.query<{ stock_quantity: number }>(
-          'SELECT stock_quantity FROM product_variants WHERE id = $1 FOR UPDATE',
-          [item.variant_id]
-        );
-        if (!vRes.rows[0]) throw ApiError.conflict(`Variant ${item.sku} no longer exists; stock cannot be restored.`);
-        const prevQty = vRes.rows[0].stock_quantity;
-        const nextQty = prevQty + item.quantity;
-        await client.query('UPDATE product_variants SET stock_quantity = $2 WHERE id = $1', [item.variant_id, nextQty]);
-        await client.query(
-          `INSERT INTO stock_adjustments
-             (variant_id, product_id, previous_quantity, new_quantity, delta, reason, note, actor_admin_id, actor_label, order_id)
-           VALUES ($1, $2, $3, $4, $5, 'order_cancelled', $6, $7, $8, $9)`,
-          [item.variant_id, item.product_id, prevQty, nextQty, item.quantity, `Restocked from cancelled order ${order.reference}`, actor.id, actor.email, order.id]
-        );
-        restocked.push({ variantId: item.variant_id, sku: item.sku, delta: item.quantity, newQuantity: nextQty });
-      }
-    }
+    const restocked = restock ? await restockOrder(client, order, { id: actor.id, label: actor.email }) : [];
 
     await recordAuditLog(
       {

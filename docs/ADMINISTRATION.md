@@ -54,6 +54,7 @@ Remove-Item Env:ADMIN_PROVISION_PASSWORD
   - Hotel and apartment reservation requests: open or closed. Until somebody uses a switch it follows `HOTEL_RESERVATIONS_ENABLED` / `APARTMENT_RESERVATIONS_ENABLED`; afterwards the switch decides. Open them only when URJ has approved its arrangements (`CLIENT_REQUIREMENTS.md`).
   - Main currency: suggested for new products. Existing prices are never converted.
   - Low-stock level: used by the Store, inventory, dashboard and reports.
+  - Delivery charge and tax (migration `0011`): added at checkout. Checkout takes payment only while both are set and Paystack is configured; clearing one returns it to order requests. See `docs/STORE_OPERATIONS.md`.
   - Staff alert email: stored for the future email service. **Nothing is sent yet**, and the address is never public.
 - **Your account** (any role): where you are signed in, sign out everywhere, and change your password. A `super_admin` can also change their own name.
 

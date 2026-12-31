@@ -5,13 +5,13 @@ import { apiErrorMessage, FeedbackBanner } from '@/components/admin/AdminDialog'
 import { NumberStepper } from '@/components/ui/NumberStepper';
 import type { AdminSettings } from '@/lib/admin/types';
 
-type SettingKey = 'contactEmail' | 'contactPhone' | 'contactWhatsapp' | 'contactAddress' | 'staffAlertEmail' | 'primaryCurrency' | 'lowStockThreshold';
+type SettingKey = 'contactEmail' | 'contactPhone' | 'contactWhatsapp' | 'contactAddress' | 'staffAlertEmail' | 'primaryCurrency' | 'lowStockThreshold' | 'deliveryCharge' | 'taxPercent';
 
 export interface SettingField {
   key: SettingKey;
   label: string;
   hint?: string;
-  kind?: 'text' | 'email' | 'tel' | 'multiline' | 'currency' | 'number';
+  kind?: 'text' | 'email' | 'tel' | 'multiline' | 'currency' | 'number' | 'decimal';
   maxLength?: number;
 }
 
@@ -33,7 +33,7 @@ export async function saveSettings(change: Partial<AdminSettings>): Promise<Admi
 }
 
 /** One group of settings with its own save button. Only fields that were edited are sent. */
-export function SettingsForm({ settings, fields, savedText, onSaved }: { settings: AdminSettings; fields: SettingField[]; savedText: string; onSaved: (settings: AdminSettings) => void }) {
+export function SettingsForm({ settings, fields, savedText, onSaved, disabled = false }: { settings: AdminSettings; fields: SettingField[]; savedText: string; disabled?: boolean; onSaved: (settings: AdminSettings) => void }) {
   const read = (source: AdminSettings) => Object.fromEntries(fields.map(({ key }) => [key, String(source[key] ?? '')])) as Record<SettingKey, string>;
   const [values, setValues] = useState(() => read(settings));
   const [errors, setErrors] = useState<Partial<Record<SettingKey, string>>>({});
@@ -85,7 +85,7 @@ export function SettingsForm({ settings, fields, savedText, onSaved }: { setting
             id,
             value: values[key],
             maxLength,
-            disabled: !settings.canSave,
+            disabled: disabled || !settings.canSave,
             'aria-invalid': error ? (true as const) : undefined,
             'aria-describedby': error || hint ? `${id}-note` : undefined
           };
@@ -104,9 +104,10 @@ export function SettingsForm({ settings, fields, savedText, onSaved }: { setting
                 <input
                   {...shared}
                   type={kind === 'email' || kind === 'tel' ? kind : 'text'}
+                  inputMode={kind === 'decimal' ? 'decimal' : undefined}
                   autoComplete="off"
                   onChange={(event) => change(key, kind === 'currency' ? event.target.value.toUpperCase() : event.target.value)}
-                  className={`${inputClass} ${kind === 'currency' ? 'max-w-[200px] font-mono' : ''}`}
+                  className={`${inputClass} ${kind === 'currency' || kind === 'decimal' ? 'max-w-[200px] font-mono' : ''}`}
                 />
               )}
               {error || hint ? (
@@ -120,7 +121,7 @@ export function SettingsForm({ settings, fields, savedText, onSaved }: { setting
       </div>
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
       <div className="flex justify-end">
-        <button type="submit" disabled={saving || !changed.length || !settings.canSave} className={primaryButton}>
+        <button type="submit" disabled={saving || !changed.length || disabled || !settings.canSave} className={primaryButton}>
           {saving ? 'Saving…' : 'Save changes'}
         </button>
       </div>

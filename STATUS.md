@@ -1,15 +1,21 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0009`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
+**Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0011`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
+
+## Online payment with Paystack (2026-12-31)
+
+- Checkout takes payment through Paystack's own page once a test or live key is configured and a super administrator has set the delivery charge and tax in Settings. Until then, and for products not priced in the main currency, checkout sends an order request as before. See "Online payment" in `docs/STORE_OPERATIONS.md`.
+- An order is marked paid only after the API has checked the transaction with Paystack. Unpaid orders are cancelled after an hour and their stock is restored.
+- Migration `0011_payments.sql` was applied to `uniquerosejay` on 2026-12-31 after a backup, with placeholder amounts (delivery GHS 30, tax 0%) that URJ must replace. Only test mode has been used. The connected account accepts GHS and refuses USD. Refunds are made in the Paystack dashboard.
 
 ## Settings, currency and number fields (2026-12-31)
 
 - Admin Settings now edits public contact details, reservation switches, main currency, low-stock level and the staff alert address, and shows your own sign-ins. See `docs/ADMINISTRATION.md`.
 - New products suggest GHS. Existing products and orders keep their currency.
 - Reservation forms have a number field with minus and plus buttons; enlargeable images have their own pointer.
-- Migration `0010_site_settings.sql` is applied to `uniquerosejay_test` only. No email is sent and no payment provider is connected.
+- Migration `0010_site_settings.sql` was applied to `uniquerosejay` on 2026-12-31 after a backup. No email is sent.
 
 ## Phase 4B: Apartments (2026-12-30)
 

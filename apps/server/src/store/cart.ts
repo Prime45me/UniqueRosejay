@@ -2,6 +2,8 @@ import type { PoolClient } from 'pg';
 import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
+import { canPayOnline, chargesSql } from '../payments/payments.js';
+import { settings } from '../settings/settings.js';
 import { hashToken } from '../lib/security.js';
 import { money, PUBLIC_PRODUCT, stockStatus } from './catalogue.js';
 import { MAX_LINE_QUANTITY } from './schemas.js';
@@ -244,4 +246,35 @@ export async function removeItem(cartId: string, itemId: string) {
     [itemId, cartId]
   );
   if (!rowCount) throw ApiError.notFound('This item is no longer in your basket');
+}
+
+/**
+ * What checkout will charge for this basket. `total` is null when nothing is paid online: URJ then agrees the
+ * charges with the customer. With no method chosen yet, or one that needs no address, delivery is not included.
+ */
+export async function quoteCart(cartId: string | null, method: string | undefined) {
+  const closed = { onlinePayment: false, isTest: false, fulfilmentCharge: null, taxAmount: null, taxPercent: null, total: null };
+  if (!cartId) return closed;
+  const { deliveryCharge, taxPercent } = settings();
+  const charges = chargesSql('subtotal', 'needs_address', '$3', '$4');
+  const { rows } = await pool.query<{ currency: string; currencies: number; fulfilment: string; tax: string; total: string }>(
+    `SELECT currency, currencies, ${charges.fulfilment}::text AS fulfilment, ${charges.tax}::text AS tax, ${charges.total}::text AS total
+       FROM (SELECT min(p.currency::text) AS currency, count(DISTINCT p.currency)::int AS currencies,
+                    sum(coalesce(v.price_override, p.base_price) * ci.quantity) AS subtotal,
+                    coalesce((SELECT requires_address FROM fulfilment_methods WHERE code = $2 AND is_enabled), false) AS needs_address
+               FROM cart_items ci JOIN product_variants v ON v.id = ci.variant_id JOIN products p ON p.id = v.product_id
+              WHERE ci.cart_id = $1) basket`,
+    [cartId, method ?? null, deliveryCharge, taxPercent]
+  );
+  const quote = rows[0];
+  if (!quote?.currency || quote.currencies !== 1 || !(await canPayOnline(quote.currency))) return closed;
+  const currency = quote.currency.trim();
+  return {
+    onlinePayment: Number(quote.total) > 0,
+    isTest: env.paystack?.isTest ?? false,
+    fulfilmentCharge: money(quote.fulfilment, currency),
+    taxAmount: money(quote.tax, currency),
+    taxPercent,
+    total: money(quote.total, currency)
+  };
 }

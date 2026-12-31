@@ -43,7 +43,7 @@ export function CartDrawer() {
               </div>
               <div className="flex justify-between text-xs">
                 <dt className="text-ink-muted">Delivery or collection, taxes</dt>
-                <dd className="text-ink-muted">Confirmed after review</dd>
+                <dd className="text-ink-muted">Shown at checkout</dd>
               </div>
             </dl>
             {cart && !cart.canCheckout ? (
@@ -72,7 +72,7 @@ export function CartDrawer() {
                 View basket
               </Link>
             ) : null}
-            <p className="mt-3 text-center text-caption text-ink-subtle">No payment is taken at checkout.</p>
+            <p className="mt-3 text-center text-caption text-ink-subtle">Delivery, tax and payment details are shown at checkout.</p>
           </>
         ) : null
       }
