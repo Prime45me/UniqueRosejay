@@ -142,7 +142,7 @@ async function main() {
         `SELECT conrelid::regclass::text AS table FROM pg_constraint
           WHERE contype = 'f' AND confrelid = 'currencies'::regclass ORDER BY 1`
       );
-      assert.deepEqual(rows.map((row) => row.table), ['order_items', 'orders', 'products']);
+      assert.deepEqual(rows.map((row) => row.table), ['order_items', 'orders', 'products', 'site_settings']);
     });
     await check('migration 0007 leaves existing invalid rows exactly as they were', async () => {
       const sql = await readFile(new URL('../../migrations/0007_iso_currencies.sql', import.meta.url), 'utf8');

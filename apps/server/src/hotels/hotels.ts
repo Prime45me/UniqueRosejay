@@ -1,6 +1,6 @@
-import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
+import { settings } from '../settings/settings.js';
 import { hasHotelTables } from './tables.js';
 
 /*
@@ -19,8 +19,8 @@ interface PublicImage {
   isIllustrative: boolean;
 }
 
-/** Closed until URJ approves its reservation rules (HOTEL_RESERVATIONS_ENABLED). */
-export const reservationsOpen = () => env.HOTEL_RESERVATIONS_ENABLED;
+/** Closed until URJ approves its reservation rules and opens them in Settings (or with HOTEL_RESERVATIONS_ENABLED). */
+export const reservationsOpen = () => settings().hotelReservationsOpen;
 
 export async function listHotels() {
   if (!(await hasHotelTables())) return [];

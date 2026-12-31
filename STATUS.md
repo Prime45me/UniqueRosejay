@@ -4,6 +4,13 @@
 **Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0009`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
 
+## Settings, currency and number fields (2026-12-31)
+
+- Admin Settings now edits public contact details, reservation switches, main currency, low-stock level and the staff alert address, and shows your own sign-ins. See `docs/ADMINISTRATION.md`.
+- New products suggest GHS. Existing products and orders keep their currency.
+- Reservation forms have a number field with minus and plus buttons; enlargeable images have their own pointer.
+- Migration `0010_site_settings.sql` is applied to `uniquerosejay_test` only. No email is sent and no payment provider is connected.
+
 ## Phase 4B: Apartments (2026-12-30)
 
 - Added apartment listings and details, photographs marked as illustrative or genuine, reservation requests, and their administration. See `docs/APARTMENTS_OPERATIONS.md`. Hotels and Apartments share their request, photograph and administration code.

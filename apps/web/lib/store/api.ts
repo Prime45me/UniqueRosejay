@@ -9,7 +9,7 @@ import type { ApiErrorBody } from '@/lib/store/types';
  */
 
 // next.config.mjs refuses to build or start in production without API_ORIGIN.
-const API_ORIGIN = process.env.API_ORIGIN ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
+export const API_ORIGIN = process.env.API_ORIGIN ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000');
 
 export class StoreApiError extends Error {
   constructor(

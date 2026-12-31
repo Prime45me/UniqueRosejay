@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
+import { settings } from '../settings/settings.js';
 import { MAX_LINE_QUANTITY, type ProductListQuery } from './schemas.js';
 
 /*
@@ -16,16 +17,16 @@ export const PUBLIC_PRODUCT = env.STORE_SHOW_DEMO_PRODUCTS ? 'true' : 'NOT p.is_
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 /** Units at or below which stock counts as low. The one definition used by the Store and administration. */
-export const LOW_STOCK_THRESHOLD = 3;
+export const lowStockThreshold = () => settings().lowStockThreshold;
 
 export function stockStatus(quantity: number): StockStatus {
   if (quantity <= 0) return 'out_of_stock';
-  return quantity <= LOW_STOCK_THRESHOLD ? 'low_stock' : 'in_stock';
+  return quantity <= lowStockThreshold() ? 'low_stock' : 'in_stock';
 }
 
 /** The same rule as stockStatus(), for use inside a query. `quantity` must be trusted SQL. */
 export const stockStatusSql = (quantity: string) =>
-  `CASE WHEN ${quantity} <= 0 THEN 'out_of_stock' WHEN ${quantity} <= ${LOW_STOCK_THRESHOLD} THEN 'low_stock' ELSE 'in_stock' END`;
+  `CASE WHEN ${quantity} <= 0 THEN 'out_of_stock' WHEN ${quantity} <= ${lowStockThreshold()} THEN 'low_stock' ELSE 'in_stock' END`;
 
 export const money = (amount: string, currency: string) => ({ amount, currency: currency.trim() });
 

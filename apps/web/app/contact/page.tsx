@@ -5,7 +5,8 @@ import { Container } from '@/components/ui/Container';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Kicker } from '@/components/ui/Typography';
 import { pageMetadata } from '@/lib/seo';
-import { CONTACT, SITE } from '@/lib/site';
+import { SITE } from '@/lib/site';
+import { contactChannels, getSiteDetails } from '@/lib/siteDetails';
 import { storeGet } from '@/lib/store/api';
 import { getLookbookItem } from '@/lib/store/collections';
 import type { ProductDetail } from '@/lib/store/types';
@@ -36,13 +37,8 @@ export default async function ContactPage({ searchParams }: { searchParams: Sear
   const subject = product ?? (piece ? (piece.source === 'style' ? `Something like: ${piece.name}` : piece.name) : undefined);
   const topic = subject ? ENQUIRY_TOPICS.store : ENQUIRY_TOPICS[first(params.area) as keyof typeof ENQUIRY_TOPICS];
 
-  const channels = (
-    [
-      { icon: 'mail', label: 'Email', value: CONTACT.email, href: `mailto:${CONTACT.email}` },
-      { icon: 'phone', label: 'Telephone', value: CONTACT.phone, href: `tel:${CONTACT.phone?.replace(/[^+\d]/g, '')}` },
-      { icon: 'map-pin', label: 'Address', value: CONTACT.address }
-    ] as { icon: IconName; label: string; value: string | null; href?: string }[]
-  ).filter((channel) => channel.value);
+  const { contact, apartmentRequestsOpen } = await getSiteDetails();
+  const channels = contactChannels(contact);
 
   return (
     <Container className="py-12 lg:py-16">
@@ -59,7 +55,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Sear
               [
                 { icon: 'bag', title: 'Store', text: 'Products, sizes, specifications and how to buy.' },
                 { icon: 'bed', title: 'Hotels', text: 'Questions about URJ hospitality, stays and events.' },
-                { icon: 'building', title: 'Apartments', text: 'General questions. All apartments are currently occupied.' }
+                { icon: 'building', title: 'Apartments', text: apartmentRequestsOpen ? 'Listings, stays and general questions.' : 'General questions. All apartments are currently occupied.' }
               ] as { icon: IconName; title: string; text: string }[]
             ).map((item) => (
               <li key={item.title} className="flex items-start gap-4 py-4">
@@ -79,7 +75,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Sear
                   <Icon name={channel.icon} className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                   <div>
                     <dt className="font-semibold text-ink">{channel.label}</dt>
-                    <dd className="mt-0.5 text-ink-muted">{channel.href ? <a href={channel.href}>{channel.value}</a> : channel.value}</dd>
+                    <dd className="mt-0.5 whitespace-pre-line break-words text-ink-muted">{channel.href ? <a href={channel.href}>{channel.value}</a> : channel.value}</dd>
                   </div>
                 </div>
               ))}

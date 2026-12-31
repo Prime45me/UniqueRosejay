@@ -1,7 +1,7 @@
 import { pool } from '../db/client.js';
 import { toCsv } from '../lib/csv.js';
 import { ApiError } from '../lib/http.js';
-import { LOW_STOCK_THRESHOLD, stockStatus, stockStatusSql } from '../store/catalogue.js';
+import { lowStockThreshold, stockStatus, stockStatusSql } from '../store/catalogue.js';
 import { recordAuditLog } from './audit.js';
 import type { AuthenticatedAdmin } from './auth.js';
 import {
@@ -90,7 +90,7 @@ export async function getStockAlerts(limit = 8) {
       WHERE v.is_active AND p.archived_at IS NULL AND v.stock_quantity <= $1
       ORDER BY p.is_published DESC, v.stock_quantity, p.name, v.sku
       LIMIT $2`,
-    [LOW_STOCK_THRESHOLD, limit]
+    [lowStockThreshold(), limit]
   );
   return rows.map((r) => ({
     variantId: r.variant_id,
@@ -234,7 +234,7 @@ export async function getStoreReport(range: ReportQuery) {
     topProducts: topProducts.rows.map((r) => ({ productId: r.product_id, name: r.name, isDemo: r.is_demo, units: r.units, orders: r.orders })),
     stockMovements: movements.rows,
     /** Current position, not limited to the date range. */
-    inventory: { catalogue: catalogue.rows[0], ...stock, lowStockThreshold: LOW_STOCK_THRESHOLD },
+    inventory: { catalogue: catalogue.rows[0], ...stock, lowStockThreshold: lowStockThreshold() },
     generatedAt: new Date().toISOString()
   };
 }

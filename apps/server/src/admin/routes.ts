@@ -60,6 +60,8 @@ import {
 import { exportInventory, exportOrders, exportProducts, getStoreReport } from './reports.js';
 import { apartmentAdminRouter } from './apartmentRoutes.js';
 import { hotelAdminRouter } from './hotelRoutes.js';
+import { listOwnSessions, signOutEverywhere } from './sessions.js';
+import { getAdminSettings, updateAdminSettings, updateSettingsBody, type UpdateSettingsBody } from './settings.js';
 import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
   addProductImageBody,
@@ -233,6 +235,45 @@ adminRouter.post(
     clearAdminSessionCookie(res);
     sendData(res, { changed: true, sessionsRevoked });
   })
+);
+
+adminRouter.get(
+  '/auth/sessions',
+  adminApiLimit,
+  requireAdminAuth,
+  asyncHandler(async (req, res) => sendData(res, await listOwnSessions(getAdminContext(req))))
+);
+
+adminRouter.post(
+  '/auth/sign-out-everywhere',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  asyncHandler(async (req, res) => {
+    const result = await signOutEverywhere(getAdminContext(req), req.ip ?? null);
+    clearAdminSessionCookie(res);
+    sendData(res, result);
+  })
+);
+
+// ---- Settings -------------------------------------------------------------------------------
+
+adminRouter.get(
+  '/settings',
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('settings:read'),
+  asyncHandler(async (_req, res) => sendData(res, await getAdminSettings()))
+);
+
+adminRouter.patch(
+  '/settings',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('settings:manage'),
+  validate('body', updateSettingsBody),
+  asyncHandler(async (req, res) => sendData(res, await updateAdminSettings(getAdminContext(req).admin, req.body as UpdateSettingsBody, req.ip ?? null)))
 );
 
 // ---- Overview & Store -----------------------------------------------------------------------

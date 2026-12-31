@@ -155,6 +155,10 @@ UNION ALL SELECT 'order_items', id::text, currency FROM order_items WHERE curren
 
 No product in `uniquerosejay` has an invalid currency, and there are no orders (checked 2026-12-29). Product `polo`, reported on 2026-12-27 with currency `GHC`, has since been changed to `USD`. A later migration can now run `VALIDATE CONSTRAINT`.
 
+## Settings (migration `0010_site_settings.sql`)
+
+`site_settings` holds exactly one row. Contact details start as `NULL` and are not shown. `hotel_reservations_open` and `apartment_reservations_open` start as `NULL`, which means the server configuration decides. Applied to `uniquerosejay_test` only; `uniquerosejay` still needs it.
+
 ## Hotels (migration `0008_hotels.sql`)
 
 - `hotels` has `hotel_room_types` and `hotel_images`; `hotel_reservations` has `hotel_reservation_status_history`. All foreign keys restrict deletion.

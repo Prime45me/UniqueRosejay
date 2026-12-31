@@ -8,9 +8,9 @@ Apartment listings and reservation **requests** (Phase 4B). A request is never a
 |---|---|
 | Migration `0009_apartments.sql` | Public Apartments pages keep their showcase; the admin pages explain that the migration is needed (`503 APARTMENTS_NOT_INSTALLED`) |
 | At least one published apartment | `/apartments` shows the representative showcase |
-| `APARTMENT_RESERVATIONS_ENABLED=true` on the API (default `false`) | Apartment pages offer an enquiry instead; `POST /api/apartment-reservations` returns `403 RESERVATIONS_CLOSED` |
+| Requests opened in admin Settings, or `APARTMENT_RESERVATIONS_ENABLED=true` on the API (default `false`) while the switch is unused | Apartment pages offer an enquiry instead; `POST /api/apartment-reservations` returns `403 RESERVATIONS_CLOSED` |
 
-Keep `APARTMENT_RESERVATIONS_ENABLED` off until URJ has decided the items marked "before requests open" in the Apartments section of `CLIENT_REQUIREMENTS.md`.
+Keep requests closed until URJ has decided the items marked "before requests open" in the Apartments section of `CLIENT_REQUIREMENTS.md`.
 
 ## The occupancy statement
 

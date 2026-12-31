@@ -1,4 +1,4 @@
-import { DISPLAY_LOCALE } from '@/lib/site';
+import { DISPLAY_LOCALE, moneyLocale } from '@/lib/site';
 import type { Money, StockStatus } from '@/lib/store/types';
 
 /**
@@ -7,7 +7,7 @@ import type { Money, StockStatus } from '@/lib/store/types';
  */
 export function formatMoney(money: Money | null | undefined, locale = DISPLAY_LOCALE) {
   if (!money) return '—';
-  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency: money.currency });
+  const formatter = new Intl.NumberFormat(moneyLocale(money.currency, locale), { style: 'currency', currency: money.currency });
   return formatter.format(money.amount as unknown as number);
 }
 

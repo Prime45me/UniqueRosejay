@@ -1,104 +1,150 @@
 'use client';
 
-import { Panel, StatusPill } from '@/components/admin/AdminPrimitives';
+import { useCallback, useEffect, useState } from 'react';
+import { Panel, SkeletonLine } from '@/components/admin/AdminPrimitives';
 import { useAdmin } from '@/components/admin/AdminProvider';
 import { PasswordForm } from '@/components/admin/PasswordForm';
-import { formatRole } from '@/lib/admin/format';
+import { AccountPanel } from '@/components/admin/settings/AccountPanel';
+import { ReservationSwitches } from '@/components/admin/settings/ReservationSwitches';
+import { SettingsForm } from '@/components/admin/settings/SettingsForm';
+import type { AdminSettings } from '@/lib/admin/types';
+
+const SECURITY_FACTS = [
+  'Your password is stored in a scrambled form that nobody can read, including URJ staff.',
+  'You are signed out automatically 12 hours after signing in.',
+  'Repeated wrong passwords pause sign-in for a while.',
+  'Nobody can create an administrator account from the public website.'
+];
 
 export default function AdminSettingsPage() {
-  const { admin } = useAdmin();
-  const isSuperAdmin = admin?.role === 'super_admin';
+  const { hasPermission } = useAdmin();
+  const canManage = hasPermission('settings:manage');
+  const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const securityItems = [
-    {
-      label: 'Password hashing',
-      value: 'scrypt (N=16384, r=8, p=1, random 16-byte salt)',
-      status: 'Active'
-    },
-    {
-      label: 'Session storage',
-      value: 'Server-side opaque tokens in PostgreSQL (SHA-256 hash only)',
-      status: 'Active'
-    },
-    {
-      label: 'Cookie protection',
-      value: 'HttpOnly, SameSite=Lax, Secure in production, 12-hour TTL',
-      status: 'Active'
-    },
-    {
-      label: 'Brute-force protection',
-      value: 'Dedicated login rate limiter + Origin allowlist CSRF checks',
-      status: 'Active'
-    },
-    {
-      label: 'Public admin signup',
-      value: 'Disabled — first admin provisioned via secure CLI only',
-      status: 'Enforced'
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      const res = await fetch('/api/admin/settings', { credentials: 'same-origin', cache: 'no-store' });
+      const body = (await res.json()) as { data?: AdminSettings };
+      if (!res.ok || !body.data) throw new Error('No settings');
+      setSettings(body.data);
+    } catch {
+      setFailed(true);
     }
-  ];
+  }, []);
+
+  useEffect(() => {
+    if (canManage) void load();
+  }, [canManage, load]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-admin-line bg-white px-6 py-5">
-        <div>
-          <div className="flex items-center gap-2.5">
-            {admin ? <StatusPill label={formatRole(admin.role)} tone="wine" /> : null}
+      {!canManage ? (
+        <p className="rounded-sm border border-admin-line bg-white px-5 py-4 text-xs text-admin-muted">
+          Business settings can only be changed by a super administrator. You can manage your own account here.
+        </p>
+      ) : failed ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-5 py-4 text-xs text-admin-wine">
+          The business settings could not be loaded.
+          <button type="button" onClick={() => void load()} className="font-medium underline underline-offset-2">
+            Try again
+          </button>
+        </div>
+      ) : !settings ? (
+        <div className="space-y-3 rounded-sm border border-admin-line bg-white p-5" aria-label="Loading settings">
+          <SkeletonLine className="h-5 w-48" />
+          <SkeletonLine className="h-10 w-full" />
+          <SkeletonLine className="h-10 w-full" />
+        </div>
+      ) : (
+        <>
+          {!settings.canSave ? (
+            <p role="status" className="rounded-sm border border-amber-700/20 bg-amber-50 px-5 py-4 text-xs text-amber-900">
+              These settings cannot be changed yet, because this database still needs an update (migration 0010).
+            </p>
+          ) : null}
+          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+            <Panel kicker="Shown on the website" title="Business details">
+              <p className="px-5 pt-5 text-xs leading-relaxed text-admin-muted">
+                Shown on the Contact page and at the bottom of every page. Leave a field empty to hide it. Changes can take a few minutes to appear.
+              </p>
+              <SettingsForm
+                settings={settings}
+                onSaved={setSettings}
+                savedText="Business details saved."
+                fields={[
+                  { key: 'contactPhone', label: 'Phone', kind: 'tel', maxLength: 40 },
+                  { key: 'contactWhatsapp', label: 'WhatsApp', kind: 'tel', maxLength: 40, hint: 'Start with + and the country code, for example +233.' },
+                  { key: 'contactEmail', label: 'Email', kind: 'email', maxLength: 254 },
+                  { key: 'contactAddress', label: 'Address', kind: 'multiline', maxLength: 300 }
+                ]}
+              />
+            </Panel>
+
+            <div className="min-w-0 space-y-6">
+              <Panel kicker="Hotels and apartments" title="Reservation requests">
+                <ReservationSwitches settings={settings} onSaved={setSettings} />
+              </Panel>
+              <Panel kicker="Store" title="Currency and stock">
+                <SettingsForm
+                  settings={settings}
+                  onSaved={setSettings}
+                  savedText="Store settings saved."
+                  fields={[
+                    { key: 'primaryCurrency', label: 'Main currency', kind: 'currency', maxLength: 3, hint: 'Used for new products. Prices you have already set do not change.' },
+                    { key: 'lowStockThreshold', label: 'Low-stock level', kind: 'number', hint: 'An item with this many units left, or fewer, is marked as low stock.' }
+                  ]}
+                />
+              </Panel>
+              <Panel kicker="Staff only" title="Notifications">
+                <SettingsForm
+                  settings={settings}
+                  onSaved={setSettings}
+                  savedText="Staff alert email saved."
+                  fields={[
+                    {
+                      key: 'staffAlertEmail',
+                      label: 'Staff alert email',
+                      kind: 'email',
+                      maxLength: 254,
+                      hint: 'Where new orders, requests and enquiries will be sent. Email sending is not connected yet, so nothing is sent for now.'
+                    }
+                  ]}
+                />
+              </Panel>
+            </div>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-admin-muted">
-            Change your password and review the security configuration. Editable enterprise settings (currencies, tax policies, notification routing) are deferred until business rules are confirmed.
-          </p>
+        </>
+      )}
+
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+        <AccountPanel />
+        <div className="min-w-0 space-y-6">
+          <Panel kicker="Your account" title="Change password">
+            <div className="p-5">
+              <p className="mb-4 text-xs leading-relaxed text-admin-muted">
+                Changing your password signs you out on every device, including this one. You then sign in with the new password.
+              </p>
+              <PasswordForm
+                endpoint="/api/admin/auth/password"
+                idPrefix="change-password"
+                newPasswordLabel="New password"
+                submitLabel="Change password"
+                // A full page load drops every piece of signed-in state held in memory.
+                onSuccess={() => window.location.assign('/admin/login?notice=password-changed')}
+              />
+            </div>
+          </Panel>
+          <Panel kicker="Security" title="How your account is protected">
+            <ul className="list-disc space-y-2 p-5 pl-9 text-xs leading-relaxed text-admin-charcoal">
+              {SECURITY_FACTS.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+          </Panel>
         </div>
       </div>
-
-      <Panel kicker="Your Account" title="Change password">
-        <div className="max-w-md p-5">
-          <p className="mb-4 text-xs leading-relaxed text-admin-muted">
-            Changing your password signs you out on every device, including this one. You then sign in with the new password.
-          </p>
-          <PasswordForm
-            endpoint="/api/admin/auth/password"
-            idPrefix="change-password"
-            newPasswordLabel="New password"
-            submitLabel="Change password"
-            // A full page load drops every piece of signed-in state held in memory.
-            onSuccess={() => window.location.assign('/admin/login?notice=password-changed')}
-          />
-        </div>
-      </Panel>
-
-      <Panel kicker="Security Posture" title="Authentication & session controls">
-        <ul className="divide-y divide-admin-line">
-          {securityItems.map((item) => (
-            <li key={item.label} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-xs">
-              <div>
-                <p className="font-medium text-admin-obsidian">{item.label}</p>
-                <p className="mt-0.5 text-admin-muted">{item.value}</p>
-              </div>
-              <StatusPill label={item.status} tone="positive" />
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <Panel kicker="Session Context" title="Current administrator permissions">
-        <div className="p-5">
-          <p className="text-xs text-admin-muted">
-            Signed in as <span className="font-mono text-admin-obsidian">{admin?.email}</span> with role{' '}
-            <span className="font-medium text-admin-obsidian">{admin ? formatRole(admin.role) : '—'}</span>.
-            {!isSuperAdmin ? ' Enterprise settings management is restricted to Super Admin accounts.' : ''}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(admin?.permissions ?? []).map((perm) => (
-              <span
-                key={perm}
-                className="rounded-sm border border-admin-line bg-admin-linen/65 px-2.5 py-1 font-mono text-[10px] text-admin-charcoal"
-              >
-                {perm}
-              </span>
-            ))}
-          </div>
-        </div>
-      </Panel>
     </div>
   );
 }

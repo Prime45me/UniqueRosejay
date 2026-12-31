@@ -25,10 +25,27 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/,
  */
 export const DISPLAY_LOCALE = process.env.NEXT_PUBLIC_DISPLAY_LOCALE || 'en';
 
-/** Official contact channels. Set a value only once URJ has confirmed it; null channels are not shown. */
-export const CONTACT: { email: string | null; phone: string | null; address: string | null } = {
+/** Currency suggested for new products until the one chosen in Settings has loaded. Every product keeps its own currency; nothing is converted. */
+export const PRIMARY_CURRENCY = 'GHS';
+
+/** Cedi amounts are written the way Ghana writes them (GH₵245.00); other currencies follow the given locale. */
+export const moneyLocale = (currency: string, locale: string) => (currency === 'GHS' ? 'en-GH' : locale);
+
+export interface ContactDetails {
+  email: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  address: string | null;
+}
+
+/**
+ * Official contact channels when the website runs without the API. With the API they come from the admin
+ * Settings page (lib/siteDetails.ts). Set a value only once URJ has confirmed it; null channels are not shown.
+ */
+export const CONTACT: ContactDetails = {
   email: null,
   phone: null,
+  whatsapp: null,
   address: null
 };
 

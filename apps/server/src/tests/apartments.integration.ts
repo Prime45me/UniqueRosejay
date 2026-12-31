@@ -414,8 +414,8 @@ async function main() {
     });
 
     await server.stop();
-    server = await startServer({ ...env, APARTMENT_RESERVATIONS_ENABLED: undefined, HOTEL_RESERVATIONS_ENABLED: 'true' }, port);
-    await check('requests are closed by default, separately from Hotels, while listings stay readable', async () => {
+    server = await startServer({ ...env, APARTMENT_RESERVATIONS_ENABLED: 'false', HOTEL_RESERVATIONS_ENABLED: 'true' }, port);
+    await check('requests can be closed separately from Hotels, while listings stay readable', async () => {
       const visitor = new Browser(api);
       const before = await count('apartment_reservations');
       const res = await submit(request({ checkIn: day(50), checkOut: day(51) }), visitor);

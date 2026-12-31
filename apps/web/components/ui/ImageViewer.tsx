@@ -52,7 +52,7 @@ export function ImageViewerTrigger({ images, index = 0, note, onIndexChange }: I
         aria-haspopup="dialog"
         aria-label={`View larger image: ${image.alt}`}
         onClick={() => setOpen(true)}
-        className="group/viewer absolute inset-0 z-10 !cursor-zoom-in focus-visible:!-outline-offset-4"
+        className="group/viewer absolute inset-0 z-10 cursor-view focus-visible:!-outline-offset-4"
       >
         <span className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-sm bg-canvas/90 text-ink transition-colors group-hover/viewer:bg-ink group-hover/viewer:text-canvas">
           <Icon name="expand" className="h-4 w-4" />

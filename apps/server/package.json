@@ -35,6 +35,7 @@
     "test:hardening": "tsx src/tests/storeHardening.integration.ts",
     "test:hotels": "tsx src/tests/hotels.integration.ts",
     "test:apartments": "tsx src/tests/apartments.integration.ts",
+    "test:settings": "tsx src/tests/settings.integration.ts",
     "test:production": "tsx src/tests/production.integration.ts"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
-import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
+import { settings } from '../settings/settings.js';
 import { hasApartmentTables } from './tables.js';
 
 /*
@@ -11,8 +11,8 @@ import { hasApartmentTables } from './tables.js';
 const IMAGE = `json_build_object('src', i.src, 'alt', i.alt, 'width', i.width, 'height', i.height, 'isIllustrative', i.is_illustrative)`;
 const SUMMARY = `a.slug, a.name, a.location, a.summary, a.apartment_type AS "apartmentType", a.bedrooms, a.bathrooms, a.max_guests AS "maxGuests"`;
 
-/** Closed until URJ approves its arrangements (APARTMENT_RESERVATIONS_ENABLED). */
-export const apartmentReservationsOpen = () => env.APARTMENT_RESERVATIONS_ENABLED;
+/** Closed until URJ approves its arrangements and opens them in Settings (or with APARTMENT_RESERVATIONS_ENABLED). */
+export const apartmentReservationsOpen = () => settings().apartmentReservationsOpen;
 
 export async function listApartments() {
   if (!(await hasApartmentTables())) return [];

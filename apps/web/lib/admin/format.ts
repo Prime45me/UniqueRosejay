@@ -1,10 +1,11 @@
+import { moneyLocale } from '@/lib/site';
 import type { AdminActivityEntry, AdminRole, OrderStage, ReservationStatus } from './types';
 
 export function formatMoney(amount: string, currency: string): string {
   const numeric = Number(amount);
   if (!Number.isFinite(numeric)) return `${currency} ${amount}`;
   try {
-    return new Intl.NumberFormat('en-GB', {
+    return new Intl.NumberFormat(moneyLocale(currency, 'en-GB'), {
       style: 'currency',
       currency,
       minimumFractionDigits: 2,
@@ -55,6 +56,7 @@ export function formatAuditAction(action: string): string {
     'admin.login.succeeded': 'Signed in',
     'admin.login.failed': 'Failed sign-in attempt',
     'admin.logout': 'Signed out',
+    'admin.logout_everywhere': 'Signed out on every device',
     'admin.created': 'Administrator provisioned',
     'admin.role_changed': 'Role updated',
     'admin.status_changed': 'Account status updated',

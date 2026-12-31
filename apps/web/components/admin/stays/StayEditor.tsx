@@ -170,7 +170,7 @@ export function StayEditor({ division }: { division: StayDivision }) {
         </p>
       ) : null}
       <p className="text-xs text-admin-muted">
-        Reservation requests are {listing.reservationsOpen ? `open for published ${noun}s.` : 'closed. Guests can send an enquiry until URJ approves its reservation rules.'}
+        Reservation requests are {listing.reservationsOpen ? `open for published ${noun}s.` : 'closed. Guests can send an enquiry until they are opened in Settings.'}
       </p>
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[1.4fr_1fr]">

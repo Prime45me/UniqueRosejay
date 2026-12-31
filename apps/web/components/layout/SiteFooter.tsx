@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/layout/Wordmark';
 import { Container } from '@/components/ui/Container';
+import { Icon } from '@/components/ui/Icon';
 import { getStoreCategories } from '@/lib/content';
 import { COLLECTIONS, collectionHref } from '@/lib/store/collections';
 import { POLICY_NAV, SITE } from '@/lib/site';
+import { contactChannels, getSiteDetails } from '@/lib/siteDetails';
 
 const linkClass = 'text-ink transition-colors hover:text-accent';
 
@@ -26,7 +28,8 @@ function FooterColumn({ title, links }: { title: string; links: { label: string;
 
 /** Four-column footer. */
 export async function SiteFooter() {
-  const categories = await getStoreCategories();
+  const [categories, { contact }] = await Promise.all([getStoreCategories(), getSiteDetails()]);
+  const channels = contactChannels(contact);
 
   return (
     <footer className="border-t border-hairline bg-surface text-ink">
@@ -37,6 +40,25 @@ export async function SiteFooter() {
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink-muted">
               Fashion, beauty and home essentials, considered hospitality and places to live, from one enterprise.
             </p>
+            {channels.length ? (
+              <dl className="mt-5 max-w-xs space-y-2 text-sm">
+                {channels.map((channel) => (
+                  <div key={channel.label}>
+                    <dt className="sr-only">{channel.label}</dt>
+                    <dd className="flex items-start gap-2.5 text-ink-muted">
+                      <Icon name={channel.icon} className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                      {channel.href ? (
+                        <a href={channel.href} className={`min-w-0 break-words ${linkClass}`}>
+                          {channel.label === 'WhatsApp' ? `WhatsApp ${channel.value}` : channel.value}
+                        </a>
+                      ) : (
+                        <span className="min-w-0 whitespace-pre-line break-words">{channel.value}</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </div>
 
           <FooterColumn

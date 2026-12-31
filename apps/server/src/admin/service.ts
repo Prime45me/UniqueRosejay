@@ -1,6 +1,6 @@
 import { pool } from '../db/client.js';
 import { ApiError } from '../lib/http.js';
-import { LOW_STOCK_THRESHOLD } from '../store/catalogue.js';
+import { lowStockThreshold } from '../store/catalogue.js';
 import { recordAuditLog, redactAuditMetadata } from './audit.js';
 import type { AuthenticatedAdmin } from './auth.js';
 import { getApartmentCounts } from './apartments.js';
@@ -128,7 +128,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       },
       variants: stock.variants,
       productStock: stock.products,
-      lowStockThreshold: LOW_STOCK_THRESHOLD,
+      lowStockThreshold: lowStockThreshold(),
       categories: categoryStats.rows[0],
       carts: {
         activeCarts: cartStats.rows[0].active_carts,

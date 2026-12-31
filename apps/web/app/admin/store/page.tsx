@@ -10,7 +10,8 @@ import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Thumb } from '@/components/admin/Thumb';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney, slugify } from '@/lib/admin/format';
-import type { AdminCategoryOption, AdminProductDetail, AdminProductListItem, PaginationMeta } from '@/lib/admin/types';
+import type { AdminCategoryOption, AdminProductDetail, AdminProductListItem, AdminSettings, PaginationMeta } from '@/lib/admin/types';
+import { PRIMARY_CURRENCY } from '@/lib/site';
 
 interface PendingProductAction {
   product: AdminProductListItem;
@@ -52,7 +53,8 @@ export default function AdminStoreProductsPage() {
   const [formSlug, setFormSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
   const [formCategoryId, setFormCategoryId] = useState('');
-  const [formCurrency, setFormCurrency] = useState('USD');
+  const [primaryCurrency, setPrimaryCurrency] = useState<string>(PRIMARY_CURRENCY);
+  const [formCurrency, setFormCurrency] = useState<string>(PRIMARY_CURRENCY);
   const [formPrice, setFormPrice] = useState('');
   const [formShortDesc, setFormShortDesc] = useState('');
   const [formDesc, setFormDesc] = useState('');
@@ -83,6 +85,19 @@ export default function AdminStoreProductsPage() {
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!canManage) return;
+    fetch('/api/admin/settings', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => r.json())
+      .then((body: { data?: AdminSettings }) => {
+        if (!body.data) return;
+        const { primaryCurrency: chosen } = body.data;
+        setPrimaryCurrency(chosen);
+        setFormCurrency((entered) => (entered === PRIMARY_CURRENCY ? chosen : entered));
+      })
+      .catch(() => undefined);
+  }, [canManage]);
 
   const load = useCallback(async () => {
     if (!ready) return;
@@ -135,7 +150,7 @@ export default function AdminStoreProductsPage() {
     setFormSlug('');
     setSlugTouched(false);
     setFormCategoryId(categories[0]?.id ?? '');
-    setFormCurrency('USD');
+    setFormCurrency(primaryCurrency);
     setFormPrice('');
     setFormShortDesc('');
     setFormDesc('');
@@ -356,7 +371,7 @@ export default function AdminStoreProductsPage() {
             >
               <option value="all">All stock levels</option>
               <option value="out_of_stock">Out of stock (0)</option>
-              <option value="low_stock">Low stock (1–3)</option>
+              <option value="low_stock">Low stock</option>
               <option value="in_stock">In stock (4+)</option>
             </select>
 
@@ -684,11 +699,11 @@ export default function AdminStoreProductsPage() {
                     maxLength={3}
                     value={formCurrency}
                     onChange={(e) => setFormCurrency(e.target.value.toUpperCase())}
-                    placeholder="USD"
+                    placeholder={primaryCurrency}
                     aria-describedby="cp-currency-note"
                     className="mt-1 w-full rounded-sm border border-admin-line px-3 py-2 font-mono text-xs text-admin-obsidian focus:border-admin-obsidian focus:outline-none"
                   />
-                  <p id="cp-currency-note" className="mt-1 text-[11px] text-admin-muted">For example GHS or USD.</p>
+                  <p id="cp-currency-note" className="mt-1 text-[11px] text-admin-muted">{primaryCurrency} is URJ&rsquo;s main currency.</p>
                 </div>
                 <div>
                   <label htmlFor="cp-price" className="block text-xs font-medium text-admin-charcoal">

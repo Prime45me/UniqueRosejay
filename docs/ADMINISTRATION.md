@@ -45,6 +45,20 @@ npm run admin:provision --workspace apps/server -- --email you@your-domain.com -
 Remove-Item Env:ADMIN_PROVISION_PASSWORD
 ```
 
+## Settings
+
+`/admin/settings` has two parts.
+
+- **Business settings** (`settings:read` / `settings:manage`, so `super_admin` only; stored in `site_settings`, migration `0010`):
+  - Phone, WhatsApp, email and address: shown on the Contact page and in the footer, hidden while empty. Public pages are kept for a minute at a time, so a change can take a few minutes to appear.
+  - Hotel and apartment reservation requests: open or closed. Until somebody uses a switch it follows `HOTEL_RESERVATIONS_ENABLED` / `APARTMENT_RESERVATIONS_ENABLED`; afterwards the switch decides. Open them only when URJ has approved its arrangements (`CLIENT_REQUIREMENTS.md`).
+  - Main currency: suggested for new products. Existing prices are never converted.
+  - Low-stock level: used by the Store, inventory, dashboard and reports.
+  - Staff alert email: stored for the future email service. **Nothing is sent yet**, and the address is never public.
+- **Your account** (any role): where you are signed in, sign out everywhere, and change your password. A `super_admin` can also change their own name.
+
+Changes are audited as `settings.updated`. Contact values are not copied into the audit log. Before migration `0010` is applied everything works as before, and saving returns `503 SETTINGS_NOT_READY`.
+
 ## Passwords (Phase 3E)
 
 Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. No email is sent, and there is no public "forgot password" endpoint, because the platform has no verified email delivery.
@@ -88,6 +102,10 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `POST /api/admin/auth/login` | Public + Origin check + Login rate limit | Authenticate and set `urj_admin_session` cookie |
 | `POST /api/admin/auth/logout` | Origin check | Revoke active session in DB and clear cookie |
 | `GET /api/admin/auth/me` | Authenticated | Return active admin profile and permissions |
+| `GET /api/admin/auth/sessions` | Authenticated | Your own active sessions (device and times, never tokens) |
+| `POST /api/admin/auth/sign-out-everywhere` | Origin check + authenticated | Ends all your own sessions |
+| `GET /api/admin/settings` | `settings:read` | Business settings |
+| `PATCH /api/admin/settings` | Origin check + `settings:manage` | Change one or more business settings |
 | `POST /api/admin/auth/password` | Origin check + authenticated + password limit | Change your own password (`currentPassword`, `newPassword`, `confirmPassword`); revokes all your sessions and clears the cookie |
 | `GET /api/admin/overview` | `dashboard:read` | Order stages and payment queues, stock levels and warnings, recent orders, recent Store activity, division status, and audit feed (if `audit:read`) |
 | `GET /api/admin/store/summary` | `store:read` | Read-only Store products, orders, and fulfilment methods |
@@ -122,7 +140,7 @@ Store operations endpoints (`/api/admin/store/*`) are documented in `docs/STORE_
 | `/admin/store/reports` | Order, product and stock summaries for a date range, and CSV exports (Phase 3E.7) |
 | `/admin/users` | Super Admin user management, provisioning modal, role/status confirmation dialogs, and the 25 most recent audit events (links to the full log) |
 | `/admin/audit` | Super Admin audit log (Phase 3D): search; filters by administrator, action, entity and date; 25-per-page paging; before/after detail per event; shareable filter URLs. Users without `audit:read` see a restricted-access message, and the API returns `403`. |
-| `/admin/settings` | Change your password, plus a read-only security posture summary and active administrator permissions |
+| `/admin/settings` | Business settings (`super_admin`), your name, sign-ins and password |
 
 ## Environment Variables
 

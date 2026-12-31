@@ -8,6 +8,7 @@ import { Kicker } from '@/components/ui/Typography';
 import { IMAGES } from '@/lib/demo/images';
 import { pageMetadata } from '@/lib/seo';
 import { SITE } from '@/lib/site';
+import { getSiteDetails } from '@/lib/siteDetails';
 
 export const metadata: Metadata = pageMetadata({
   title: 'About Us',
@@ -32,13 +33,14 @@ const AREAS = [
   },
   {
     title: 'Apartments',
-    copy: 'Homes shaped around comfort and everyday living. All apartments are currently occupied.',
+    copy: 'Homes shaped around comfort and everyday living.',
     href: '/apartments',
     cta: 'Explore Apartments'
   }
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { apartmentRequestsOpen } = await getSiteDetails();
   return (
     <Container className="space-y-16 py-12 lg:space-y-20 lg:py-16">
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
@@ -82,7 +84,7 @@ export default function AboutPage() {
           {AREAS.map((area) => (
             <div key={area.title} className="flex flex-col">
               <h3 className="font-display text-2xl font-semibold text-ink">{area.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{area.copy}</p>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">{area.copy}{area.href === '/apartments' && !apartmentRequestsOpen ? ' All apartments are currently occupied.' : ''}</p>
               <ArrowLink href={area.href} className="mt-auto pt-5">
                 {area.cta}
               </ArrowLink>

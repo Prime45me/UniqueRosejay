@@ -59,7 +59,7 @@ Interim technical defaults (reversible; not business policy):
 
 ## Store interim technical defaults (Phase 2B, 2026-11-26) — reversible, not business policy
 
-- **Currency:** each product carries its own currency; a bag must be single-currency. Demo data uses USD for demonstration only.
+- **Currency:** the main currency is GHS, suggested for every new product (`PRIMARY_CURRENCY` in `apps/web/lib/site.ts`). Existing prices are never converted. Each product carries its own currency; a bag must be single-currency. Demo data uses USD for demonstration only.
 - **Payment:** none. Orders are requests (`PENDING_REVIEW`, payment `NOT_REQUESTED`); charges and taxes are stored as unknown (NULL) and shown as "to be confirmed".
 - **Fulfilment:** delivery and collection are configurable rows. The demo seed enables both as customer preferences; production enables nothing until URJ decides.
 - **Stock:** reserved when an order request is submitted, to prevent overselling. Releasing stock on cancellation belongs to the future admin workflow.

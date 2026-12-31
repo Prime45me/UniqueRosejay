@@ -256,7 +256,7 @@ export default function AdminInventoryPage() {
             >
               <option value="all">All stock levels</option>
               <option value="out_of_stock">Out of stock (0)</option>
-              <option value="low_stock">Low stock (1–3)</option>
+              <option value="low_stock">Low stock</option>
               <option value="in_stock">In stock (4+)</option>
             </select>
             <select

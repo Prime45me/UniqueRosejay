@@ -8,9 +8,9 @@ Hotel listings and reservation **requests** (Phase 4A). A request is never a boo
 |---|---|
 | Migration `0008_hotels.sql` | Public Hotels pages keep their showcase; the admin pages explain that the migration is needed (`503 HOTELS_NOT_INSTALLED`) |
 | At least one published hotel | `/hotels` shows the representative showcase |
-| `HOTEL_RESERVATIONS_ENABLED=true` on the API (default `false`) | Hotel pages offer an enquiry instead; `POST /api/hotel-reservations` returns `403 RESERVATIONS_CLOSED` |
+| Requests opened in admin Settings, or `HOTEL_RESERVATIONS_ENABLED=true` on the API (default `false`) while the switch is unused | Hotel pages offer an enquiry instead; `POST /api/hotel-reservations` returns `403 RESERVATIONS_CLOSED` |
 
-Keep `HOTEL_RESERVATIONS_ENABLED` off until URJ has decided the items marked "before requests open" in the Hotels section of `CLIENT_REQUIREMENTS.md`.
+Keep requests closed until URJ has decided the items marked "before requests open" in the Hotels section of `CLIENT_REQUIREMENTS.md`.
 
 ## Guest workflow
 

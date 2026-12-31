@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { buttonClasses } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { NumberStepper } from '@/components/ui/NumberStepper';
 import { Select } from '@/components/ui/Select';
 import { DIVISIONS } from '@/lib/stays/division';
 import { countNights, formatStayDate, plural } from '@/lib/stays/format';
@@ -104,16 +105,21 @@ export function ReservationForm({
   const capacity = room ?? listing;
   const nights = values.checkIn && values.checkOut ? countNights(values.checkIn, values.checkOut) : 0;
 
-  const control = (name: FieldName, hint = false) => ({
+  const change = (name: FieldName, value: string) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined, ...(name === 'checkIn' ? { checkOut: undefined } : {}) }));
+  };
+
+  const field = (name: FieldName, hint = false) => ({
     id: `stay-${name}`,
     value: values[name],
-    onChange: (event: { target: { value: string } }) => {
-      const { value } = event.target;
-      setValues((current) => ({ ...current, [name]: value }));
-      setErrors((current) => ({ ...current, [name]: undefined, ...(name === 'checkIn' ? { checkOut: undefined } : {}) }));
-    },
     'aria-invalid': errors[name] ? (true as const) : undefined,
     'aria-describedby': errors[name] || hint ? `stay-${name}-help` : undefined
+  });
+
+  const control = (name: FieldName, hint = false) => ({
+    ...field(name, hint),
+    onChange: (event: { target: { value: string } }) => change(name, event.target.value)
   });
 
   const validate = (): Errors => {
@@ -234,7 +240,7 @@ export function ReservationForm({
             <input type="date" required min={nextDay(values.checkIn || today)} className={inputClass} {...control('checkOut')} />
           </Field>
           <Field name="guests" label="Number of guests" error={errors.guests}>
-            <input type="number" required inputMode="numeric" min={1} max={capacity.maxGuests ?? 50} step={1} className={inputClass} {...control('guests')} />
+            <NumberStepper required unit="guests" min={1} max={capacity.maxGuests ?? 50} onValueChange={(value) => change('guests', value)} {...field('guests')} />
           </Field>
         </Section>
 

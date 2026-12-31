@@ -12,6 +12,7 @@ import { StoreSubNav } from '@/components/admin/StoreSubNav';
 import { Icon } from '@/components/ui/Icon';
 import { formatDateTime, formatMoney, formatOptionValues } from '@/lib/admin/format';
 import type { AdminCategoryOption, AdminProductDetail, AdminProductVariant } from '@/lib/admin/types';
+import { PRIMARY_CURRENCY } from '@/lib/site';
 
 function parseOptionPairs(raw: string): Record<string, string> {
   const result: Record<string, string> = {};
@@ -51,7 +52,7 @@ export default function AdminProductDetailPage() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState<string>(PRIMARY_CURRENCY);
   const [basePrice, setBasePrice] = useState('');
   const [shortDesc, setShortDesc] = useState('');
   const [desc, setDesc] = useState('');

@@ -14,6 +14,27 @@ export interface AdminUser {
   createdAt: string;
 }
 
+/** Business settings (GET /api/admin/settings). `canSave` is false until migration 0010 is applied. */
+export interface AdminSettings {
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactWhatsapp: string | null;
+  contactAddress: string | null;
+  staffAlertEmail: string | null;
+  hotelReservationsOpen: boolean;
+  apartmentReservationsOpen: boolean;
+  primaryCurrency: string;
+  lowStockThreshold: number;
+  canSave: boolean;
+}
+
+export interface AdminOwnSession {
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
 export interface AdminUserSummary {
   id: string;
   email: string;
