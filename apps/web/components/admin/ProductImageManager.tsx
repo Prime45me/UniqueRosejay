@@ -35,14 +35,14 @@ export function ProductImageManager({
 }: {
   /** API address of the record that owns the images, e.g. /api/admin/hotels/<id>. */
   basePath: string;
-  /** Hotel images are also marked as illustrative or genuine, and are not replaced in place. */
-  subject?: 'product' | 'hotel';
+  /** Hotel and apartment images are also marked as illustrative or genuine, and are not replaced in place. */
+  subject?: 'product' | 'hotel' | 'apartment';
   images: AdminProductImage[];
   canManage: boolean;
   onChanged: () => Promise<void>;
   onFeedback: (feedback: Feedback) => void;
 }) {
-  const isHotel = subject === 'hotel';
+  const isStay = subject !== 'product';
   const ordered = [...images].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
 
   // Upload form
@@ -113,7 +113,7 @@ export function ProductImageManager({
     setUploading(true);
     setUploadError(null);
     try {
-      const params = new URLSearchParams({ alt: alt.trim(), ...(isHotel ? { isIllustrative: String(!genuine) } : {}) });
+      const params = new URLSearchParams({ alt: alt.trim(), ...(isStay ? { isIllustrative: String(!genuine) } : {}) });
       const result = await sendFile(`${basePath}/images/upload?${params.toString()}`, 'POST', file);
       if (!result.ok) {
         setUploadError(apiErrorMessage(result.json, 'The upload failed. Nothing was changed.'));
@@ -136,7 +136,7 @@ export function ProductImageManager({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ src: pathSrc.trim(), alt: pathAlt.trim(), ...(isHotel ? { isIllustrative: !pathGenuine } : { sortOrder: Math.min(ordered.length, 999) }) })
+      body: JSON.stringify({ src: pathSrc.trim(), alt: pathAlt.trim(), ...(isStay ? { isIllustrative: !pathGenuine } : { sortOrder: Math.min(ordered.length, 999) }) })
     }).catch(() => null);
     if (!res) {
       setPathError('Could not reach the server.');
@@ -193,7 +193,7 @@ export function ProductImageManager({
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ alt: editAlt.trim(), ...(isHotel ? { isIllustrative: !editGenuine } : {}) })
+        body: JSON.stringify({ alt: editAlt.trim(), ...(isStay ? { isIllustrative: !editGenuine } : {}) })
       });
       const body = (await res.json().catch(() => null)) as unknown;
       if (!res.ok) {
@@ -253,11 +253,11 @@ export function ProductImageManager({
   };
 
   const genuineBox = (id: string, checked: boolean, onChange: (checked: boolean) => void) =>
-    isHotel ? (
+    isStay ? (
       <label htmlFor={id} className="flex items-start gap-2 text-xs leading-relaxed text-admin-charcoal">
         <input id={id} type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span>
-          This photograph shows this hotel
+          This photograph shows this {subject}
           <span className="block text-[11px] text-admin-subtle">Leave unticked for representative images. Guests then see an &ldquo;Illustrative image&rdquo; label.</span>
         </span>
       </label>
@@ -273,7 +273,7 @@ export function ProductImageManager({
           <div className="rounded-sm border border-dashed border-admin-line px-4 py-6 text-center">
             <p className="text-xs font-medium text-admin-obsidian">No photographs attached yet</p>
             <p className="mt-1 text-[11px] text-admin-muted">
-              {isHotel ? 'The hotel page' : 'The public Store'} shows a neutral placeholder until an image is added.
+              {isStay ? `The ${subject} page` : 'The public Store'} shows a neutral placeholder until an image is added.
               {canManage ? ' Upload one below.' : ''}
             </p>
           </div>
@@ -287,7 +287,7 @@ export function ProductImageManager({
                     {index === 0 ? (
                       <span className="rounded-sm bg-admin-obsidian px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-white">Primary</span>
                     ) : null}
-                    {isHotel && img.isIllustrative ? (
+                    {isStay && img.isIllustrative ? (
                       <span className="shrink-0 rounded-sm border border-admin-line bg-admin-linen px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-admin-charcoal">Illustrative</span>
                     ) : null}
                     <p className="truncate text-xs font-medium text-admin-obsidian">{img.alt}</p>
@@ -324,7 +324,7 @@ export function ProductImageManager({
                     >
                       <Icon name="edit" className="h-3.5 w-3.5" />
                     </button>
-                    {isHotel ? null : (
+                    {isStay ? null : (
                       <button
                         type="button"
                         className={iconButton}

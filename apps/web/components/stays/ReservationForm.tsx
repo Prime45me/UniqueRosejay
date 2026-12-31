@@ -6,8 +6,9 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { buttonClasses } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/ui/Select';
-import { countNights, formatStayDate, plural } from '@/lib/hotels/format';
-import type { HotelDetail } from '@/lib/hotels/types';
+import { DIVISIONS } from '@/lib/stays/division';
+import { countNights, formatStayDate, plural } from '@/lib/stays/format';
+import type { StayDivision } from '@/lib/stays/types';
 import type { ApiErrorBody } from '@/lib/store/types';
 
 const FIELDS = ['roomTypeId', 'checkIn', 'checkOut', 'guests', 'name', 'email', 'phone', 'specialRequests'] as const;
@@ -53,11 +54,32 @@ function Field({ name, label, error, hint, wide, children }: { name: FieldName; 
   );
 }
 
+interface RoomOption {
+  id: string;
+  name: string;
+  maxGuests: number | null;
+}
+
 /**
- * Asks URJ for a stay. The API repeats every check here. `today` comes from the server so that both agree on
- * the earliest check-in date.
+ * Asks URJ for a stay in a hotel or an apartment. The API repeats every check here. `today` comes from the
+ * server so that both agree on the earliest check-in date.
  */
-export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDetail; initialRoom: string; today: string }) {
+export function ReservationForm({
+  division,
+  listing,
+  rooms = [],
+  initialRoom = '',
+  today
+}: {
+  division: StayDivision;
+  /** `maxGuests` is null while URJ has not confirmed the capacity. */
+  listing: { slug: string; name: string; maxGuests?: number | null };
+  /** Accommodation categories of a hotel. An apartment is asked for as a whole. */
+  rooms?: RoomOption[];
+  initialRoom?: string;
+  today: string;
+}) {
+  const { label: listingLabel, basePath, api, slugField, held } = DIVISIONS[division];
   const router = useRouter();
   const [values, setValues] = useState<Values>({
     roomTypeId: initialRoom,
@@ -77,7 +99,9 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
   const trap = useRef<HTMLInputElement>(null);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
-  const room = hotel.roomTypes.find((option) => option.id === values.roomTypeId);
+  const room = rooms.find((option) => option.id === values.roomTypeId);
+  /** What limits the number of guests, once URJ has confirmed a capacity. */
+  const capacity = room ?? listing;
   const nights = values.checkIn && values.checkOut ? countNights(values.checkIn, values.checkOut) : 0;
 
   const control = (name: FieldName, hint = false) => ({
@@ -100,7 +124,7 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
     if (!values.checkOut) found.checkOut = 'Choose a check-out date.';
     else if (values.checkIn && nights < 1) found.checkOut = 'Check-out must be after check-in.';
     if (!Number.isInteger(guests) || guests < 1) found.guests = 'Enter the number of guests.';
-    else if (room?.maxGuests && guests > room.maxGuests) found.guests = `${room.name} takes up to ${plural(room.maxGuests, 'guest')}.`;
+    else if (capacity.maxGuests && guests > capacity.maxGuests) found.guests = `${capacity.name} takes up to ${plural(capacity.maxGuests, 'guest')}.`;
     if (!values.name.trim()) found.name = 'Enter your full name.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) found.email = 'Enter a valid email address.';
     if (!/^(?=(?:\D*\d){5})[+()\d\s.-]{5,40}$/.test(values.phone.trim())) found.phone = 'Enter a phone number using digits, spaces and + ( ) -.';
@@ -126,13 +150,13 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
     setState('sending');
     setMessage('');
     try {
-      const response = await fetch('/api/hotel-reservations', {
+      const response = await fetch(`/api${api}`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           idempotencyKey,
-          hotelSlug: hotel.slug,
+          [slugField]: listing.slug,
           roomTypeId: values.roomTypeId || undefined,
           checkIn: values.checkIn,
           checkOut: values.checkOut,
@@ -147,7 +171,7 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
       if (response.status >= 500 || (response.ok && !json?.data)) throw new Error('No clear answer');
       if (json?.data) {
         setState('sent');
-        router.push(`/hotels/reservations/${json.data.reference}`);
+        router.push(`${basePath}/reservations/${json.data.reference}`);
         return;
       }
       sending.current = false;
@@ -190,11 +214,11 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
     <form onSubmit={submit} noValidate className="mt-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-12" aria-label="Reservation request">
       <div className="min-w-0 space-y-6 lg:col-span-7">
         <Section step="01" title="Your stay">
-          {hotel.roomTypes.length ? (
+          {rooms.length ? (
             <Field name="roomTypeId" label="Accommodation" error={errors.roomTypeId} wide>
               <Select {...control('roomTypeId')}>
                 <option value="">No preference</option>
-                {hotel.roomTypes.map((option) => (
+                {rooms.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.name}
                     {option.maxGuests ? ` (up to ${plural(option.maxGuests, 'guest')})` : ''}
@@ -210,7 +234,7 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
             <input type="date" required min={nextDay(values.checkIn || today)} className={inputClass} {...control('checkOut')} />
           </Field>
           <Field name="guests" label="Number of guests" error={errors.guests}>
-            <input type="number" required inputMode="numeric" min={1} max={room?.maxGuests ?? 50} step={1} className={inputClass} {...control('guests')} />
+            <input type="number" required inputMode="numeric" min={1} max={capacity.maxGuests ?? 50} step={1} className={inputClass} {...control('guests')} />
           </Field>
         </Section>
 
@@ -244,8 +268,8 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
         </h2>
         <dl className="mt-4 divide-y divide-hairline border-y border-hairline text-sm">
           {[
-            ['Hotel', hotel.name],
-            ['Accommodation', room?.name ?? 'No preference'],
+            [listingLabel, listing.name],
+            ...(rooms.length ? [['Accommodation', room?.name ?? 'No preference']] : []),
             ['Check-in', values.checkIn ? formatStayDate(values.checkIn) : '—'],
             ['Check-out', values.checkOut ? formatStayDate(values.checkOut) : '—'],
             ['Length of stay', nights > 0 ? plural(nights, 'night') : '—'],
@@ -260,8 +284,8 @@ export function ReservationForm({ hotel, initialRoom, today }: { hotel: HotelDet
         <div className="mt-5 flex items-start gap-2.5 rounded-sm bg-surface p-3.5 text-xs leading-relaxed text-ink-muted">
           <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
           <p>
-            This sends a <strong className="text-ink">reservation request</strong>, not a booking. Availability has not been checked, no room is
-            held and no payment is taken. Your stay is confirmed only when URJ tells you so.
+            This sends a <strong className="text-ink">reservation request</strong>, not a booking. Availability has not been checked, no{' '}
+            {held} is held and no payment is taken. Your stay is confirmed only when URJ tells you so.
           </p>
         </div>
         {message ? (

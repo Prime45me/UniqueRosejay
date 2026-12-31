@@ -25,7 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Reports', href: '/admin/store/reports', icon: 'history', group: 'workspace' },
   { label: 'Enquiries', href: '/admin/enquiries', icon: 'mail', group: 'workspace', permission: 'orders:read' },
   { label: 'Hotels', href: '/admin/hotels', icon: 'bed', group: 'workspace' },
-  { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace', badge: 'Showcase' },
+  { label: 'Apartments', href: '/admin/apartments', icon: 'building', group: 'workspace' },
   { label: 'Users & access', href: '/admin/users', icon: 'users', group: 'administration', permission: 'admins:read' },
   { label: 'Audit log', href: '/admin/audit', icon: 'history', group: 'administration', permission: 'audit:read' },
   { label: 'Settings', href: '/admin/settings', icon: 'settings', group: 'administration' }
@@ -45,6 +45,9 @@ function pageMeta(pathname: string): { section: string; title: string } {
   if (pathname.startsWith('/admin/hotels/reservations')) return { section: 'Hotels', title: 'Reservation requests' };
   if (pathname.startsWith('/admin/hotels/')) return { section: 'Hotels', title: 'Hotel detail' };
   if (pathname.startsWith('/admin/hotels')) return { section: 'Workspace', title: 'Hotels' };
+  if (pathname.startsWith('/admin/apartments/reservations/')) return { section: 'Apartments · Requests', title: 'Reservation request' };
+  if (pathname.startsWith('/admin/apartments/reservations')) return { section: 'Apartments', title: 'Reservation requests' };
+  if (pathname.startsWith('/admin/apartments/')) return { section: 'Apartments', title: 'Apartment detail' };
   if (pathname.startsWith('/admin/apartments')) return { section: 'Workspace', title: 'Apartments' };
   if (pathname.startsWith('/admin/users')) return { section: 'Administration', title: 'Users & access' };
   if (pathname.startsWith('/admin/settings')) return { section: 'Administration', title: 'Settings' };
@@ -64,7 +67,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   /** Null until loaded, or when the counts cannot be loaded. */
-  const [waiting, setWaiting] = useState<{ newReservationRequests: number; newEnquiries: number } | null>(null);
+  const [waiting, setWaiting] = useState<{ newReservationRequests: number; newApartmentRequests: number; newEnquiries: number } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -171,7 +174,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   const meta = pageMeta(pathname);
   const waitingItems = [
-    { count: waiting?.newReservationRequests ?? 0, label: 'New reservation requests', href: '/admin/hotels/reservations' },
+    { count: waiting?.newReservationRequests ?? 0, label: 'New hotel requests', href: '/admin/hotels/reservations' },
+    { count: waiting?.newApartmentRequests ?? 0, label: 'New apartment requests', href: '/admin/apartments/reservations' },
     { count: waiting?.newEnquiries ?? 0, label: 'New enquiries', href: '/admin/enquiries' }
   ].filter((item) => item.count > 0);
   const waitingTotal = waitingItems.reduce((sum, item) => sum + item.count, 0);

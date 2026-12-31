@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ReservationForm } from '@/components/hotels/ReservationForm';
+import { ReservationForm } from '@/components/stays/ReservationForm';
 import { Container } from '@/components/ui/Container';
 import { Kicker } from '@/components/ui/Typography';
 import { getPublishedHotel } from '@/lib/hotels/api';
@@ -27,7 +27,9 @@ export default async function ReservePage({ params, searchParams }: Props) {
         Tell us when you would like to stay. URJ will reply about availability, the rate and the terms before anything is confirmed.
       </p>
       <ReservationForm
-        hotel={hotel}
+        division="hotel"
+        listing={{ slug: hotel.slug, name: hotel.name }}
+        rooms={hotel.roomTypes}
         initialRoom={hotel.roomTypes.some((option) => option.id === room) ? String(room) : ''}
         today={new Date().toISOString().slice(0, 10)}
       />

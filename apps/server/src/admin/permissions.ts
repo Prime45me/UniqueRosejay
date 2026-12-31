@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   'hotels:read',
   'hotels:manage',
   'apartments:read',
+  'apartments:manage',
   'admins:read',
   'admins:manage',
   'audit:read',

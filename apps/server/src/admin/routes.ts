@@ -58,6 +58,7 @@ import {
   updateAdminVariant
 } from './storeOps.js';
 import { exportInventory, exportOrders, exportProducts, getStoreReport } from './reports.js';
+import { apartmentAdminRouter } from './apartmentRoutes.js';
 import { hotelAdminRouter } from './hotelRoutes.js';
 import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
@@ -781,9 +782,10 @@ adminRouter.post(
   })
 );
 
-// ---- Hotels ---------------------------------------------------------------------------------
+// ---- Hotels and Apartments ------------------------------------------------------------------
 
 adminRouter.use(hotelAdminRouter);
+adminRouter.use(apartmentAdminRouter);
 
 // ---- Administrators & Audit (super_admin) ---------------------------------------------------
 

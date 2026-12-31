@@ -1,8 +1,16 @@
 # Project Status
 
 **Project:** Unique RoseJay Enterprises (URJ)  
-**Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0008`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
+**Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0009`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
+
+## Phase 4B: Apartments (2026-12-30)
+
+- Added apartment listings and details, photographs marked as illustrative or genuine, reservation requests, and their administration. See `docs/APARTMENTS_OPERATIONS.md`. Hotels and Apartments share their request, photograph and administration code.
+- No apartment is recorded, so the public page still shows its showcase and the occupancy statement. Reservation requests are closed by default (`APARTMENT_RESERVATIONS_ENABLED`).
+- Migration `0009_apartments.sql` is applied to `uniquerosejay_test` and, since 2026-12-30, to `uniquerosejay` after a verified backup; existing records were identical before and after.
+- The admin bell counts hotel requests and apartment requests separately.
+- Not committed, merged or deployed.
 
 ## Phase 4A: Hotels (2026-12-30)
 

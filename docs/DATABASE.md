@@ -19,7 +19,9 @@ The project is configured around PostgreSQL and a modular schema that supports t
 - hotel_reservations
 - hotel_reservation_status_history
 - apartments
+- apartment_images
 - apartment_reservations
+- apartment_reservation_status_history
 - payments
 
 ## Design principles
@@ -89,7 +91,7 @@ See `docs/ADMINISTRATION.md` for full security, role, and testing details.
 
 ## Current migration status (verified 2026-12-29)
 
-Both databases have migrations `0001`–`0008`. `0008` was applied to `uniquerosejay` on 2026-12-30 and `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29, after a `pg_dump` backup; existing records were identical before and after.
+Both databases have migrations `0001`–`0009`. `0008` and `0009` were applied to `uniquerosejay` on 2026-12-30 and `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29, after a `pg_dump` backup; existing records were identical before and after.
 
 | Migration | `uniquerosejay` | `uniquerosejay_test` |
 |---|---|---|
@@ -159,3 +161,12 @@ No product in `uniquerosejay` has an invalid currency, and there are no orders (
 - A composite foreign key keeps a request's category within its hotel. Requests also store the hotel and category names the guest saw.
 - `hotel_reservations` refuses check-out on or before check-in, repeated idempotency keys and a second open request for the same stay and email.
 - There is no price, deposit, room-count or availability column, because URJ has not supplied those rules.
+
+## Apartments (migration `0009_apartments.sql`)
+
+- `apartments` has `apartment_images`; `apartment_reservations` has `apartment_reservation_status_history`. All foreign keys restrict deletion, except that removing an administrator keeps the history entry without the link.
+- A detail that URJ has not verified is `NULL`. A published apartment must have a location, summary and description.
+- `apartment_reservations` refuses check-out on or before check-in, repeated idempotency keys and a second open request for the same apartment, dates and email. It stores the apartment name the guest saw.
+- Notifications, audit entries and administrators use the existing shared tables. There is no price, deposit or availability column.
+- **Applying:** it only creates four tables with their indexes and triggers. It needs `0001` (`set_updated_at`) and `0002` (`admin_users`), and locks no table that holds data beyond the brief lock a foreign key to `admin_users` takes. Back up first.
+- **Going back:** start the previous build; it ignores the new tables. Until the migration is applied, the new build also runs without it. If the tables must go, first export any requests, then drop them in this order: `apartment_reservation_status_history`, `apartment_reservations`, `apartment_images`, `apartments`, and delete the `0009` row from the migration record. Dropping them loses every apartment and request.

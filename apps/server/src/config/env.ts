@@ -59,7 +59,9 @@ const envSchema = z
     /** Opens the basket and order requests. Leave false until URJ has approved its commercial terms. */
     STORE_ORDERS_ENABLED: flag,
     /** Opens hotel reservation requests. Leave false until URJ has approved its reservation rules. */
-    HOTEL_RESERVATIONS_ENABLED: flag
+    HOTEL_RESERVATIONS_ENABLED: flag,
+    /** Opens apartment reservation requests. Leave false until URJ has approved its arrangements. */
+    APARTMENT_RESERVATIONS_ENABLED: flag
   })
   .superRefine((value, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });

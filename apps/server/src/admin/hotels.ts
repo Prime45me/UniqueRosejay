@@ -3,69 +3,22 @@ import { pool } from '../db/client.js';
 import { reservationsOpen } from '../hotels/hotels.js';
 import { hasHotelTables } from '../hotels/tables.js';
 import { ApiError } from '../lib/http.js';
-import { recordAuditLog } from './audit.js';
-import type { AuthenticatedAdmin } from './auth.js';
-import type {
-  AddHotelImageBody,
-  CreateHotelBody,
-  CreateRoomTypeBody,
-  UpdateHotelBody,
-  UpdateHotelImageBody,
-  UpdateRoomTypeBody,
-  UploadHotelImageQuery
-} from './hotelSchemas.js';
-import { deleteManagedImage, storeProductImage, validateImageUpload } from './media.js';
-import { deleteManagedImageIfUnreferenced } from './storeOps.js';
-import type { ReorderImagesBody } from './storeOpsSchemas.js';
+import { HOTELS } from '../stays/division.js';
+import type { CreateHotelBody, CreateRoomTypeBody, UpdateHotelBody, UpdateRoomTypeBody } from './hotelSchemas.js';
+import { createStayImages } from './stayImages.js';
+import { createStayRequestAdmin } from './stayRequests.js';
+import { assertPublishable, auditStay, stayCounts, stayTransaction, type Actor } from './stayTools.js';
 
 /*
- * Administrator management of hotels, their accommodation categories and photographs. Every change and its
- * audit entry are written in one transaction. Photographs use the same storage and checks as product images.
+ * Administrator management of hotels and their accommodation categories. Every change and its audit entry are
+ * written in one transaction. Photographs and reservation requests are shared with Apartments.
  */
 
-export interface Actor {
-  admin: AuthenticatedAdmin;
-  ip: string | null;
-}
-
-function mapPgError(err: unknown): never {
-  const { code, constraint = '' } = err as { code?: string; constraint?: string };
-  if (code === '23505') {
-    if (constraint.includes('slug')) throw ApiError.conflict('A hotel with that slug already exists.');
-    if (constraint.includes('room_types_name')) throw ApiError.conflict('This hotel already has a category with that name.');
-    throw ApiError.conflict('This record already exists.');
-  }
-  if (code === '23514') throw ApiError.badRequest('A value is outside what Hotels allows.');
-  throw err;
-}
-
-export async function hotelTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    mapPgError(err);
-  } finally {
-    client.release();
-  }
-}
-
-export const auditHotel = (
-  client: PoolClient,
-  actor: Actor,
-  action: string,
-  entityType: string,
-  entityId: string,
-  metadata: Record<string, unknown>
-) =>
-  recordAuditLog(
-    { actorAdminId: actor.admin.id, actorLabel: actor.admin.email, action, entityType, entityId, metadata, ipAddress: actor.ip },
-    client
-  );
+const hotelTransaction = <T>(work: (client: PoolClient) => Promise<T>) =>
+  stayTransaction(HOTELS, work, (constraint) => {
+    if (constraint.includes('slug')) return 'A hotel with that slug already exists.';
+    if (constraint.includes('room_types_name')) return 'This hotel already has a category with that name.';
+  });
 
 interface HotelRow {
   id: string;
@@ -104,13 +57,7 @@ async function lockHotel(client: PoolClient, id: string): Promise<HotelRow> {
 /** Dashboard and notification counts. Null until migration 0008 is applied. */
 export async function getHotelCounts() {
   if (!(await hasHotelTables())) return null;
-  const { rows } = await pool.query<{ published: number; drafts: number; newRequests: number; inReview: number }>(`
-    SELECT (SELECT count(*)::int FROM hotels WHERE is_published) AS published,
-           (SELECT count(*)::int FROM hotels WHERE NOT is_published) AS drafts,
-           (SELECT count(*)::int FROM hotel_reservations WHERE status = 'REQUESTED') AS "newRequests",
-           (SELECT count(*)::int FROM hotel_reservations WHERE status = 'IN_REVIEW') AS "inReview"
-  `);
-  return { ...rows[0], reservationsOpen: reservationsOpen() };
+  return { ...(await stayCounts(HOTELS)), reservationsOpen: reservationsOpen() };
 }
 
 export async function listAdminHotels() {
@@ -158,7 +105,7 @@ export async function createHotel(actor: Actor, input: CreateHotelBody) {
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [input.slug, input.name, input.location ?? null, input.summary ?? null, input.description ?? null, input.facilities ?? [], input.sortOrder ?? 0]
     );
-    await auditHotel(client, actor, 'hotel.created', 'hotel', rows[0].id, { name: input.name, slug: input.slug });
+    await auditStay(client, actor, 'hotel.created', 'hotel', rows[0].id, { name: input.name, slug: input.slug });
     return rows[0].id;
   });
   return getAdminHotel(id);
@@ -177,17 +124,7 @@ export async function updateHotel(actor: Actor, id: string, input: UpdateHotelBo
       is_published: input.isPublished ?? current.is_published,
       sort_order: input.sortOrder ?? current.sort_order
     };
-    if (next.is_published) {
-      const missing = (['location', 'summary', 'description'] as const).filter((field) => !next[field]);
-      if (missing.length) {
-        throw ApiError.badRequest(
-          current.is_published
-            ? `A published hotel needs a ${missing.join(', ')}. Unpublish it first, or fill this in.`
-            : `Add a ${missing.join(', ')} before publishing.`,
-          missing.map((field) => ({ path: field, message: 'Required to publish' }))
-        );
-      }
-    }
+    if (next.is_published) assertPublishable(HOTELS, next, current.is_published);
     const changed = (Object.keys(next) as (keyof typeof next)[]).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]));
     if (!changed.length) return;
 
@@ -199,10 +136,10 @@ export async function updateHotel(actor: Actor, id: string, input: UpdateHotelBo
     const edits = changed.filter((key) => key !== 'is_published');
     if (edits.length) {
       const pick = (source: typeof next) => Object.fromEntries(edits.map((key) => [key, source[key]]));
-      await auditHotel(client, actor, 'hotel.updated', 'hotel', id, { name: next.name, before: pick(current), after: pick(next) });
+      await auditStay(client, actor, 'hotel.updated', 'hotel', id, { name: next.name, before: pick(current), after: pick(next) });
     }
     if (next.is_published !== current.is_published) {
-      await auditHotel(client, actor, next.is_published ? 'hotel.published' : 'hotel.unpublished', 'hotel', id, { name: next.name, slug: next.slug });
+      await auditStay(client, actor, next.is_published ? 'hotel.published' : 'hotel.unpublished', 'hotel', id, { name: next.name, slug: next.slug });
     }
   });
   return getAdminHotel(id);
@@ -220,7 +157,7 @@ export async function createRoomType(actor: Actor, hotelId: string, input: Creat
        RETURNING id`,
       [hotelId, input.name, input.description ?? null, input.maxGuests ?? null, input.features ?? [], input.sortOrder ?? null, input.isActive ?? true]
     );
-    await auditHotel(client, actor, 'hotel.room_type_created', 'hotel_room_type', rows[0].id, { hotelId, name: input.name });
+    await auditStay(client, actor, 'hotel.room_type_created', 'hotel_room_type', rows[0].id, { hotelId, name: input.name });
   });
   return getAdminHotel(hotelId);
 }
@@ -256,7 +193,7 @@ export async function updateRoomType(actor: Actor, hotelId: string, roomTypeId: 
       `UPDATE hotel_room_types SET name = $2, description = $3, max_guests = $4, features = $5, sort_order = $6, is_active = $7 WHERE id = $1`,
       [roomTypeId, next.name, next.description, next.max_guests, next.features, next.sort_order, next.is_active]
     );
-    await auditHotel(client, actor, 'hotel.room_type_updated', 'hotel_room_type', roomTypeId, { hotelId, before: current, after: next });
+    await auditStay(client, actor, 'hotel.room_type_updated', 'hotel_room_type', roomTypeId, { hotelId, before: current, after: next });
   });
   return getAdminHotel(hotelId);
 }
@@ -269,97 +206,13 @@ export async function deleteRoomType(actor: Actor, hotelId: string, roomTypeId: 
     const used = await client.query('SELECT 1 FROM hotel_reservations WHERE room_type_id = $1 LIMIT 1', [roomTypeId]);
     if (used.rowCount) throw ApiError.conflict('This category has reservation requests, so it cannot be deleted. Hide it instead.');
     await client.query('DELETE FROM hotel_room_types WHERE id = $1', [roomTypeId]);
-    await auditHotel(client, actor, 'hotel.room_type_deleted', 'hotel_room_type', roomTypeId, { hotelId, name: rows[0].name });
+    await auditStay(client, actor, 'hotel.room_type_deleted', 'hotel_room_type', roomTypeId, { hotelId, name: rows[0].name });
   });
   return getAdminHotel(hotelId);
 }
 
-// ---- Photographs ----------------------------------------------------------------------------
+// ---- Photographs and reservation requests ---------------------------------------------------
 
-async function insertImage(client: PoolClient, hotelId: string, image: AddHotelImageBody) {
-  await lockHotel(client, hotelId);
-  const { rows } = await client.query<{ id: string }>(
-    `INSERT INTO hotel_images (hotel_id, src, alt, width, height, is_illustrative, sort_order)
-     VALUES ($1, $2, $3, $4, $5, $6, (SELECT least(coalesce(max(sort_order) + 1, 0), 999) FROM hotel_images WHERE hotel_id = $1))
-     RETURNING id`,
-    [hotelId, image.src, image.alt, image.width, image.height, image.isIllustrative]
-  );
-  return rows[0].id;
-}
+export const hotelImages = createStayImages(HOTELS, getAdminHotel);
 
-export async function addHotelImage(actor: Actor, hotelId: string, input: AddHotelImageBody) {
-  await hotelTransaction(async (client) => {
-    const id = await insertImage(client, hotelId, input);
-    await auditHotel(client, actor, 'hotel.image_added', 'hotel_image', id, { hotelId, src: input.src, isIllustrative: input.isIllustrative });
-  });
-  return getAdminHotel(hotelId);
-}
-
-/** The file is stored before the record and removed again if the record cannot be saved. */
-export async function uploadHotelImage(actor: Actor, hotelId: string, body: unknown, contentType: string | undefined, input: UploadHotelImageQuery) {
-  const image = validateImageUpload(body, contentType);
-  const exists = await pool.query('SELECT 1 FROM hotels WHERE id = $1', [hotelId]);
-  if (!exists.rowCount) throw ApiError.notFound('Hotel not found.');
-  const stored = await storeProductImage(body as Buffer, image);
-  try {
-    await hotelTransaction(async (client) => {
-      const id = await insertImage(client, hotelId, { ...input, src: stored.src, width: image.width, height: image.height });
-      await auditHotel(client, actor, 'hotel.image_uploaded', 'hotel_image', id, {
-        hotelId,
-        src: stored.src,
-        isIllustrative: input.isIllustrative,
-        format: image.format,
-        bytes: image.bytes
-      });
-    });
-  } catch (err) {
-    await deleteManagedImage(stored.src);
-    throw err;
-  }
-  return getAdminHotel(hotelId);
-}
-
-export async function updateHotelImage(actor: Actor, hotelId: string, imageId: string, input: UpdateHotelImageBody) {
-  await hotelTransaction(async (client) => {
-    const { rows } = await client.query<{ alt: string; isIllustrative: boolean }>(
-      'SELECT alt, is_illustrative AS "isIllustrative" FROM hotel_images WHERE id = $1 AND hotel_id = $2 FOR UPDATE',
-      [imageId, hotelId]
-    );
-    const current = rows[0];
-    if (!current) throw ApiError.notFound('Image not found for this hotel.');
-    const next = { alt: input.alt ?? current.alt, isIllustrative: input.isIllustrative ?? current.isIllustrative };
-    await client.query('UPDATE hotel_images SET alt = $2, is_illustrative = $3 WHERE id = $1', [imageId, next.alt, next.isIllustrative]);
-    await auditHotel(client, actor, 'hotel.image_updated', 'hotel_image', imageId, { hotelId, before: current, after: next });
-  });
-  return getAdminHotel(hotelId);
-}
-
-export async function reorderHotelImages(actor: Actor, hotelId: string, { imageIds }: ReorderImagesBody) {
-  await hotelTransaction(async (client) => {
-    await lockHotel(client, hotelId);
-    const { rows } = await client.query<{ id: string }>('SELECT id FROM hotel_images WHERE hotel_id = $1 ORDER BY sort_order, id', [hotelId]);
-    const current = rows.map((row) => row.id);
-    if (current.length !== imageIds.length || !imageIds.every((id) => current.includes(id))) {
-      throw ApiError.conflict('The image list has changed. Reload the hotel and try again.');
-    }
-    await client.query(
-      `UPDATE hotel_images i SET sort_order = o.position - 1
-         FROM unnest($1::uuid[]) WITH ORDINALITY AS o (id, position) WHERE i.id = o.id`,
-      [imageIds]
-    );
-    await auditHotel(client, actor, 'hotel.images_reordered', 'hotel', hotelId, { before: current, after: imageIds });
-  });
-  return getAdminHotel(hotelId);
-}
-
-export async function removeHotelImage(actor: Actor, hotelId: string, imageId: string) {
-  const src = await hotelTransaction(async (client) => {
-    const { rows } = await client.query<{ src: string }>('DELETE FROM hotel_images WHERE id = $1 AND hotel_id = $2 RETURNING src', [imageId, hotelId]);
-    if (!rows[0]) throw ApiError.notFound('Image not found for this hotel.');
-    await auditHotel(client, actor, 'hotel.image_removed', 'hotel_image', imageId, { hotelId, src: rows[0].src });
-    return rows[0].src;
-  });
-  // After the commit. A failure leaves an unused file for media:cleanup, never a record without its file.
-  await deleteManagedImageIfUnreferenced(src).catch(() => false);
-  return getAdminHotel(hotelId);
-}
+export const hotelRequests = createStayRequestAdmin(HOTELS, { auditPrefix: 'reservation', extraColumns: 'r.room_type_name AS "roomTypeName",' });

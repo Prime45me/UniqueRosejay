@@ -98,6 +98,17 @@ export function formatAuditAction(action: string): string {
     'hotel.images_reordered': 'Hotel images reordered',
     'reservation.status_changed': 'Reservation status updated',
     'reservation.notes_updated': 'Reservation notes updated',
+    'apartment.created': 'Apartment created',
+    'apartment.updated': 'Apartment details updated',
+    'apartment.published': 'Apartment published',
+    'apartment.unpublished': 'Apartment unpublished',
+    'apartment.image_added': 'Apartment image added',
+    'apartment.image_uploaded': 'Apartment image uploaded',
+    'apartment.image_updated': 'Apartment image details updated',
+    'apartment.image_removed': 'Apartment image removed',
+    'apartment.images_reordered': 'Apartment images reordered',
+    'apartment_reservation.status_changed': 'Apartment request status updated',
+    'apartment_reservation.notes_updated': 'Apartment request notes updated',
     'report.exported': 'Store records exported'
   };
   return labels[action] ?? action;
@@ -115,6 +126,9 @@ export function formatEntityType(entity: string): string {
     hotel_room_type: 'Room category',
     hotel_image: 'Hotel image',
     hotel_reservation: 'Reservation request',
+    apartment: 'Apartment',
+    apartment_image: 'Apartment image',
+    apartment_reservation: 'Apartment request',
     settings: 'Settings',
     report: 'Report'
   };

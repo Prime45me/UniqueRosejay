@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { ArrowLink } from '@/components/ui/Button';
 import { Media } from '@/components/ui/Media';
 import { Kicker } from '@/components/ui/Typography';
-import { ILLUSTRATIVE_LABEL } from '@/lib/hotels/format';
 import type { HotelSummary } from '@/lib/hotels/types';
+import { ILLUSTRATIVE_LABEL } from '@/lib/stays/format';
 
 /** Wide editorial row for a published hotel, matching the Hotels showcase rows. */
 export function HotelRow({ hotel, reverse }: { hotel: HotelSummary; reverse: boolean }) {

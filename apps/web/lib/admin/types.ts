@@ -1,3 +1,5 @@
+import type { ReservationStatus } from '@/lib/stays/types';
+
 export type AdminRole = 'admin' | 'super_admin';
 export type AdminStatus = 'active' | 'inactive' | 'suspended';
 
@@ -487,7 +489,8 @@ export interface AdminEnquiryDetail extends AdminEnquiryListItem {
 
 // ---- Hotels -----------------------------------------------------------------
 
-export interface AdminHotel {
+/** What hotels and apartments both record. */
+export interface AdminListing {
   id: string;
   slug: string;
   name: string;
@@ -501,10 +504,18 @@ export interface AdminHotel {
   updatedAt: string;
 }
 
-export interface AdminHotelListItem extends AdminHotel {
+interface AdminApartmentFacts {
+  apartmentType: string | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  maxGuests: number | null;
+}
+
+export interface AdminListingItem extends AdminListing, Partial<AdminApartmentFacts> {
   image: { src: string; alt: string } | null;
   imageCount: number;
-  roomTypeCount: number;
+  /** Hotels only. */
+  roomTypeCount?: number;
   openRequests: number;
 }
 
@@ -519,21 +530,29 @@ export interface AdminRoomType {
   requestCount: number;
 }
 
-export interface AdminHotelDetail extends AdminHotel {
-  roomTypes: AdminRoomType[];
+interface AdminListingDetail extends AdminListing {
   images: AdminProductImage[];
   reservationsOpen: boolean;
 }
 
-export type ReservationStatus = 'REQUESTED' | 'IN_REVIEW' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
+export interface AdminHotelDetail extends AdminListingDetail {
+  roomTypes: AdminRoomType[];
+}
+
+export interface AdminApartmentDetail extends AdminListingDetail, AdminApartmentFacts {
+  otherDetails: string | null;
+}
+
+export type { ReservationStatus };
 
 export interface AdminReservationListItem {
   id: string;
   reference: string;
   status: ReservationStatus;
-  hotelId: string;
-  hotelName: string;
-  roomTypeName: string | null;
+  /** Set for the division the request belongs to. */
+  hotelName?: string;
+  roomTypeName?: string | null;
+  apartmentName?: string;
   checkIn: string;
   checkOut: string;
   guests: number;

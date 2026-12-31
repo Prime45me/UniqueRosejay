@@ -67,7 +67,24 @@ Before requests open (`HOTEL_RESERVATIONS_ENABLED`):
 
 ## Apartments
 
-The site states that all apartments are fully occupied, as advised by the client. To change this: real photographs, locations, layouts, terms, and who confirms availability. Tell the developer when occupancy changes, because the statement is fixed text.
+The site states that all apartments are fully occupied, as advised by the client. Until a real apartment is published in the admin area, the public page shows representative interiors. Real apartments and reservation requests are managed in the admin area (`docs/APARTMENTS_OPERATIONS.md`).
+
+To publish an apartment, for each one:
+
+- Verified name, location and description
+- Type, bedrooms, bathrooms and the most guests it takes
+- Facilities that exist today, and any other facts guests should know
+- Photographs of the apartment itself
+
+Before requests open (`APARTMENT_RESERVATIONS_ENABLED`):
+
+- Confirmation that apartments are no longer all occupied. The Apartments page drops its statement when requests open, but the home page text is fixed: tell the developer
+- Short stays, long lets or both; shortest and longest stay
+- Who answers requests, how quickly, and who confirms that an apartment is free
+- Rates, deposit, payment, cancellation and refund terms, and how guests receive them
+- Guest limits, children, and how far ahead guests may ask
+- Check-in and check-out times, and the time zone that decides "today" (UTC is used now)
+- How long guest details are kept
 
 ## Changes already made on reasonable assumptions
 

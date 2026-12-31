@@ -34,6 +34,7 @@
     "media:cleanup": "tsx src/admin/mediaCleanup.ts",
     "test:hardening": "tsx src/tests/storeHardening.integration.ts",
     "test:hotels": "tsx src/tests/hotels.integration.ts",
+    "test:apartments": "tsx src/tests/apartments.integration.ts",
     "test:production": "tsx src/tests/production.integration.ts"
   },
   "dependencies": {

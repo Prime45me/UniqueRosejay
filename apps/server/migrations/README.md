@@ -18,3 +18,4 @@ Business migrations (all are applied to `uniquerosejay` and `uniquerosejay_test`
 - `0006_customer_enquiries.sql` - Additive customer enquiry inbox, status history and notification outbox.
 - `0007_iso_currencies.sql` - Additive ISO 4217 reference table and currency foreign keys.
 - `0008_hotels.sql` - Additive hotels, accommodation categories, photographs and reservation requests.
+- `0009_apartments.sql` - Additive apartments, photographs and reservation requests.

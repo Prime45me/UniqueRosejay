@@ -47,8 +47,8 @@ const SECTIONS: PolicySection[] = [
         </p>
         <p>
           <strong className="text-ink">Hotels and Apartments.</strong> Representative or illustrative photography does not show a URJ
-          property. The pages are not an offer of a room or a home and do not show availability. Where a Hotels page accepts reservation
-          requests, a request is not a confirmed booking, holds no room and involves no payment. A stay is agreed only when URJ confirms it to
+          property. The pages are not an offer of a room or a home and do not show availability. Where a Hotels or Apartments page accepts
+          reservation requests, a request is not a confirmed booking, holds no room or home and involves no payment. A stay is agreed only when URJ confirms it to
           you.
         </p>
       </>

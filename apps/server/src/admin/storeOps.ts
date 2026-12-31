@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../db/client.js';
 import { isIsoCurrency } from '../lib/currency.js';
+import { hasApartmentTables } from '../apartments/tables.js';
 import { hasHotelTables } from '../hotels/tables.js';
 import { ApiError } from '../lib/http.js';
 import { stockStatus, stockStatusSql } from '../store/catalogue.js';
@@ -1278,10 +1279,11 @@ export async function addAdminProductImage(
   }
 }
 
-/** Deletes a managed file only when no product or hotel photograph still uses it. */
+/** Deletes a managed file only when no product, hotel or apartment photograph still uses it. */
 export async function deleteManagedImageIfUnreferenced(src: string): Promise<boolean> {
   const hotels = (await hasHotelTables()) ? 'UNION ALL SELECT 1 FROM hotel_images WHERE src = $1' : '';
-  const { rowCount } = await pool.query(`SELECT 1 FROM product_images WHERE src = $1 ${hotels} LIMIT 1`, [src]);
+  const apartments = (await hasApartmentTables()) ? 'UNION ALL SELECT 1 FROM apartment_images WHERE src = $1' : '';
+  const { rowCount } = await pool.query(`SELECT 1 FROM product_images WHERE src = $1 ${hotels} ${apartments} LIMIT 1`, [src]);
   if (rowCount) return false;
   return deleteManagedImage(src);
 }

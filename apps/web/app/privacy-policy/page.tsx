@@ -28,8 +28,8 @@ const SECTIONS: PolicySection[] = [
             you add.
           </li>
           <li>
-            <strong className="text-ink">Hotel reservation requests, where they are offered:</strong> your name, email address, telephone
-            number, stay dates, number of guests, accommodation preference and any additional requests you add.
+            <strong className="text-ink">Hotel and apartment reservation requests, where they are offered:</strong> your name, email
+            address, telephone number, stay dates, number of guests, accommodation preference and any additional requests you add.
           </li>
           <li>
             <strong className="text-ink">Technical information:</strong> details such as your IP address, which help us keep the website
