@@ -87,14 +87,17 @@ const server = app.listen(env.PORT, () => {
   }
 });
 
+// Half-hourly, so that a hosted database that sleeps when idle (such as Neon) can do so between checks.
+const BACKGROUND_CHECK_MS = 30 * 60 * 1000;
+
 if (env.paystack) {
   if (env.NODE_ENV === 'production' && env.paystack.isTest) console.warn('PAYSTACK_SECRET_KEY is a test key: orders can be marked as paid without real money.');
   setInterval(() => {
     expireUnpaidOrders().catch((error) => console.error('Could not check unpaid orders:', (error as Error).message));
-  }, 5 * 60 * 1000).unref();
+  }, BACKGROUND_CHECK_MS).unref();
 }
 
-if (env.email) setInterval(() => void deliverInBackground(), 5 * 60 * 1000).unref();
+if (env.email) setInterval(() => void deliverInBackground(), BACKGROUND_CHECK_MS).unref();
 
 /** Finish in-flight requests, then close database connections, when the host stops or replaces the process. */
 let stopping = false;

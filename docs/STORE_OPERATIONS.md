@@ -239,7 +239,7 @@ Checkout takes payment when all of these are true: `PAYSTACK_SECRET_KEY` is set,
 - **Amounts:** items + delivery charge (once per order, only when an address is needed) + tax (a percentage of the items, not of delivery, rounded to two decimals). The API calculates them and refuses an order whose total differs from the one the customer saw.
 - **Paying:** the order is saved and its stock reserved first (`AWAITING_PAYMENT`). The customer pays on Paystack's page, so card and mobile money details never reach URJ. The order page offers payment again if it fails or is abandoned.
 - **Confirmation:** the customer's return and Paystack's webhook only prompt a check. The order becomes `PAID` when Paystack itself reports success with the same amount and currency. A mismatch is stored as `REVIEW` for a person to examine.
-- **Not paid:** after `PAYMENT_HOLD_MINUTES` (60) the order is cancelled and its stock restored, unless Paystack still has the payment in progress or cannot be reached. The API checks every five minutes; `npm run orders:expire -w apps/server` does it at once.
+- **Not paid:** after `PAYMENT_HOLD_MINUTES` (60) the order is cancelled and its stock restored, unless Paystack still has the payment in progress or cannot be reached. The API checks every 30 minutes, so stock can be held up to 30 minutes longer; `npm run orders:expire -w apps/server` does it at once.
 - **Refunds:** make them in the Paystack dashboard. A full refund or reversal changes the order to `REFUNDED` through the webhook. A partial refund is not recorded. Cancelling a paid order does not refund it; the order shows a warning and stays in **Paid to process** until it is refunded.
 - **Webhook URL** to enter in Paystack, once the API is deployed: `https://www.uniquerosejay.com/api/store/payments/paystack/webhook`. Paystack cannot reach a local computer, where the order page and the admin order page make the check instead.
 
@@ -323,4 +323,4 @@ Sent through Resend from `EMAIL_FROM` when `RESEND_API_KEY` is set on the API. W
 - Customer replies go to the contact email in Settings. Without one, the email points to the contact page. Replies to staff alerts go to the customer.
 - The staff link uses the first address in `CORS_ORIGINS`.
 - The order page in the admin area lists each email and its result. "Sent" means Resend accepted it; bounces are shown only in the Resend dashboard.
-- `npm run emails:send:prod --workspace apps/server` sends due emails at once. The API does this by itself every five minutes.
+- `npm run emails:send:prod --workspace apps/server` sends due emails at once. New emails are sent straight away; the API retries failed ones every 30 minutes.
