@@ -18,6 +18,7 @@ const API = `http://127.0.0.1:${PORT}/api`;
 const EMPTY_SCHEMA = 'urj_reports_empty';
 const env: NodeJS.ProcessEnv = {
   ...process.env,
+  MEDIA_PROVIDER: 'local',
   DATABASE_URL: TEST_DB,
   PORT: String(PORT),
   NODE_ENV: 'test',

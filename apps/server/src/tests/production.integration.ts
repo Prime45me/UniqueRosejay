@@ -27,6 +27,7 @@ const tsx = resolve(root, '../../node_modules/tsx/dist/cli.mjs');
 const SITE = 'https://www.urj.invalid';
 const production: NodeJS.ProcessEnv = {
   ...process.env,
+  MEDIA_PROVIDER: 'local',
   DATABASE_URL: TEST_DB,
   NODE_ENV: 'production',
   CORS_ORIGINS: SITE,

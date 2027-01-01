@@ -30,11 +30,14 @@ export async function startFakeCloudinary() {
     if (state.mode === 'down') return json(500, { error: { message: 'temporarily unavailable' } });
 
     if (url.pathname.startsWith(delivery)) {
-      const [, id, format] = /^(.+)\.(\w+)$/.exec(decodeURIComponent(url.pathname.slice(delivery.length))) ?? [];
+      // Like a real account that optimises by default: only fl_original returns the stored file unchanged.
+      const path = decodeURIComponent(url.pathname.slice(delivery.length));
+      const original = path.startsWith('fl_original/');
+      const [, id, format] = /^(.+)\.(\w+)$/.exec(original ? path.slice('fl_original/'.length) : path) ?? [];
       const file = files.get(id);
       if (!file || file.format !== format) return json(404, { error: { message: 'not found' } });
       res.writeHead(200, { 'content-type': 'image/x-not-trusted' });
-      return res.end(file.bytes);
+      return res.end(original ? file.bytes : Buffer.from('recompressed'));
     }
     if (!url.pathname.startsWith(api)) return json(404, { error: { message: 'unknown path' } });
     if (req.headers.authorization !== expectedAuth) {

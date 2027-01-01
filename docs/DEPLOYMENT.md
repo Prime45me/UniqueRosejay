@@ -52,7 +52,7 @@ Visitor ──HTTPS──> Reverse proxy (TLS) ──> Next.js :3000 ──/api/
 
 ### Uploaded images
 
-Two storage options are built in. Neither has been tried on a production host yet.
+Two storage options are built in. Neither has been tried on a production host yet; Cloudinary has been tested with the real account.
 
 | | Cloudinary (recommended) | Persistent volume |
 |---|---|---|
@@ -65,7 +65,9 @@ Two storage options are built in. Neither has been tried on a production host ye
 - **Existing files stay where they are.** The API looks on its own disk first, then in Cloudinary. Nothing is moved or deleted by switching. If uploaded files already exist, keep their folder in place, or have a copy to Cloudinary planned and approved separately. Site photographs under `/images/` are part of the website and are not affected.
 - **Switching back** to `local` hides images that exist only in Cloudinary until the setting is restored.
 - **Account setup:** use a separate Cloudinary environment for URJ. Do not add a default upload preset that renames or converts files; the API rejects such uploads. Files are stored under `CLOUDINARY_FOLDER` with random names and can be opened by anyone who has the Cloudinary address.
-- **Tested** against a local stand-in that follows Cloudinary's published API. A real account has **not** been tried, because no credentials exist. Do the image check in the verification checklist before launch.
+- **Original files:** the API asks Cloudinary for the unchanged file (`fl_original`). Accounts that optimise by default otherwise return a recompressed file, sometimes in another format.
+- **One folder per database:** give each copy of the site its own `CLOUDINARY_FOLDER` (local development uses `urj/local`). `media:cleanup --apply` removes files its own database does not use, so a shared folder would lose the other site's images.
+- **Tested** with URJ's real account on 2027-01-01 from a local API and the test database: upload (JPEG, WebP, PNG), viewing after a restart, replacing and deleting. Not yet tried from a production host; do the image check in the verification checklist before launch.
 
 ## Environment checklist
 

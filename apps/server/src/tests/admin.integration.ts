@@ -61,6 +61,7 @@ const PORT = 4900 + Math.floor(Math.random() * 100);
 const BASE = `http://127.0.0.1:${PORT}/api/admin`;
 const env: NodeJS.ProcessEnv = {
   ...process.env,
+  MEDIA_PROVIDER: 'local',
   DATABASE_URL: TEST_DB,
   PORT: String(PORT),
   NODE_ENV: 'test',

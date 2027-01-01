@@ -51,7 +51,7 @@ const mediaDir = mkdtempSync(join(tmpdir(), 'urj-media-'));
 const brokenMediaPath = join(mediaDir, 'not-a-directory');
 writeFileSync(brokenMediaPath, 'this file blocks directory creation');
 
-const baseEnv: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: TEST_DB, NODE_ENV: 'test', CORS_ORIGINS: ORIGIN, MEDIA_STORAGE_DIR: mediaDir, STORE_SHOW_DEMO_PRODUCTS: 'true', STORE_ORDERS_ENABLED: 'true' };
+const baseEnv: NodeJS.ProcessEnv = { ...process.env, MEDIA_PROVIDER: 'local', DATABASE_URL: TEST_DB, NODE_ENV: 'test', CORS_ORIGINS: ORIGIN, MEDIA_STORAGE_DIR: mediaDir, STORE_SHOW_DEMO_PRODUCTS: 'true', STORE_ORDERS_ENABLED: 'true' };
 
 /**
  * Runs a script without blocking this process. A blocked event loop would miss the API closing idle

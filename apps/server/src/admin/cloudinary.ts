@@ -61,7 +61,8 @@ export async function deleteFromCloudinary(name: string): Promise<boolean> {
 export async function fetchFromCloudinary(name: string): Promise<Buffer | null> {
   const { deliveryBase, cloudName } = settings();
   const extension = name.slice(name.lastIndexOf('.'));
-  const res = await fetch(`${deliveryBase}/${cloudName}/image/upload/${publicId(name)}${extension}`, {
+  // fl_original: accounts that optimise by default would otherwise return a recompressed file in another format.
+  const res = await fetch(`${deliveryBase}/${cloudName}/image/upload/fl_original/${publicId(name)}${extension}`, {
     redirect: 'error',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });

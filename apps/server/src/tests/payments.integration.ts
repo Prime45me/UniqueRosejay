@@ -23,6 +23,7 @@ async function main() {
   const paystack = await startFakePaystack();
   const env: NodeJS.ProcessEnv = {
     ...process.env,
+    MEDIA_PROVIDER: 'local',
     DATABASE_URL: TEST_DB,
     PORT: String(PORT),
     NODE_ENV: 'test',

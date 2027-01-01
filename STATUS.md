@@ -2,13 +2,19 @@
 
 **Project:** Unique RoseJay Enterprises (URJ)  
 **Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0011`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
-**Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
+**Next action:** Choose hosting, collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
 
 ## Order emails with Resend (2027-01-01)
 
 - Customers are emailed about order requests, payments and cancellations; staff are emailed about new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
 - `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
 - Not built yet: emails for hotel and apartment requests, enquiries and password resets.
+
+## Image storage with Cloudinary (2027-01-01)
+
+- URJ's real Cloudinary account works: upload, viewing after a restart, replacing and deleting were tested with the test database. Local development now stores new uploads in `urj/local`; images uploaded earlier stay on disk.
+- Fixed: the account recompresses images by default, so a PNG came back as a JPEG. The API now asks for the original file.
+- The test suites always use local storage or the stand-in, never the account in `.env`.
 
 ## GHS prices and the notification bell (2027-01-01)
 
@@ -117,7 +123,7 @@
 - Customer accounts or authentication (administrator authentication is now implemented in Phase 3B)
 - Hotels and Apartments operational administration
 - Per-administrator permission overrides (the role policy is fixed: see `docs/ADMINISTRATION.md`)
-- Production media storage setup (Cloudinary is supported but has no account yet; uploads go to local disk by default)
+- Production media storage setup (the Cloudinary account is tested; production still needs its own folder)
 - Payment processing, shipping, tax or foreign exchange
 
 ## Phase 2
