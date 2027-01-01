@@ -188,7 +188,7 @@ Phase 3E.5 adds internal fulfilment preparation without changing order lifecycle
 
 ### Customer enquiries
 
-The public `/contact` form stores submissions in `customer_enquiries` and creates a provider-independent `notification_outbox` row with status `NOT_CONFIGURED`. No email or SMS is sent.
+The public `/contact` form stores submissions in `customer_enquiries` and records the event in `notification_outbox`. Once email is set up, each one is emailed to the staff alert address in Settings (see Order emails). The visitor gets a reference, not an email.
 
 - Public submissions require name, email, category and a 10–4000 character message; phone is optional.
 - A honeypot field and a 5-submission-per-15-minute public rate limit provide basic abuse protection.
@@ -320,6 +320,7 @@ Sent through Resend from `EMAIL_FROM` when `RESEND_API_KEY` is set on the API. W
 | Cancelled by an administrator | Order cancelled, with what happens to any payment | - |
 | Not paid in time | Not paid, order cancelled | - |
 | Late, second or wrong payment | - | Payment needs checking |
+| Website enquiry | - | New enquiry, with the message |
 
 - Nothing is sent when an order is only waiting for payment.
 - Each email is queued in the same database transaction as its event, so a failing email service never blocks an order or a payment.

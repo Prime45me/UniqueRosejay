@@ -1,5 +1,5 @@
 /*
- * Order emails, over real HTTP against a real PostgreSQL database and local stand-ins for Resend and Paystack.
+ * Order and enquiry emails, over real HTTP against a real PostgreSQL database and local stand-ins for Resend and Paystack.
  *
  *   TEST_DATABASE_URL=postgresql://…/uniquerosejay_test npm run test:emails -w apps/server
  *
@@ -50,6 +50,8 @@ async function main() {
   const cleanUp = async () => {
     await db.query('TRUNCATE admin_audit_logs, admin_sessions, admin_users RESTART IDENTITY CASCADE');
     await db.query(`DELETE FROM notification_outbox WHERE event_reference IN (SELECT reference FROM orders WHERE contact_email LIKE '%@${DOMAIN}')`);
+    await db.query(`DELETE FROM notification_outbox WHERE event_reference IN (SELECT reference FROM customer_enquiries WHERE email LIKE '%@${DOMAIN}')`);
+    await db.query(`DELETE FROM customer_enquiries WHERE email LIKE '%@${DOMAIN}'`);
     await db.query(`DELETE FROM stock_adjustments WHERE order_id IN ${mine} OR product_id IN (SELECT id FROM products WHERE slug LIKE 'email-test-%')`);
     for (const table of ['payments', 'order_fulfilment_history', 'order_status_history', 'order_items']) await db.query(`DELETE FROM ${table} WHERE order_id IN ${mine}`);
     await db.query(`DELETE FROM orders WHERE contact_email LIKE '%@${DOMAIN}'`);
@@ -158,6 +160,28 @@ async function main() {
         assert.equal(/undefined|null|NaN|\{\{|\$\{/.test(email.html + email.text + email.subject), false);
         assert.match(email.text, /GHS 1,200\.00/);
       }
+    });
+
+    console.log('Enquiries');
+    await check('an enquiry is emailed to staff only, escaped, and a reply goes to the visitor', async () => {
+      const res = await new Browser(API).call('POST', '/store/enquiries', {
+        name: 'Kofi <b>Owusu</b>', email: `visitor@${DOMAIN}`, category: 'Hotels', message: 'Is breakfast <script>alert(1)</script> included?\nThank you.', website: ''
+      });
+      assert.equal(res.status, 201, JSON.stringify(res.json));
+      const reference = res.data.reference as string;
+      for (let n = 0; n < 60 && (await queue(reference)).some((row) => row.status === 'PENDING'); n += 1) await sleep(200);
+      assert.deepEqual(await states(reference), ['CUSTOMER_ENQUIRY_RECEIVED NOT_CONFIGURED', 'STAFF_CUSTOMER_ENQUIRY_RECEIVED SENT']);
+      const emails = mail(reference);
+      assert.equal(emails.length, 1);
+      assert.deepEqual([emails[0].to, emails[0].reply_to, emails[0].subject], [[`staff@${DOMAIN}`], `visitor@${DOMAIN}`, `New Hotels enquiry ${reference}`]);
+      assert.equal(/<script|<b>/.test(emails[0].html), false);
+      assert.match(emails[0].text, /Is breakfast .* included\?\nThank you\./);
+      const { id } = (await db.query('SELECT id FROM customer_enquiries WHERE reference = $1', [reference])).rows[0];
+      assert.ok(emails[0].text.includes(`${ORIGIN}/admin/enquiries/${id}`));
+      const shown = async () => (await admin.call('GET', '/admin/notifications')).data.events.filter((event: any) => event.reference === reference).map((event: any) => event.emailFailed);
+      assert.deepEqual(await shown(), [false], 'the bell lists it once');
+      await db.query(`UPDATE notification_outbox SET delivery_status = 'FAILED' WHERE event_reference = $1 AND notification_type LIKE 'STAFF%'`, [reference]);
+      assert.deepEqual(await shown(), [true]);
     });
 
     console.log('Paid orders');

@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import type { OrderEmailType } from './outbox.js';
 
-/* The wording and layout of order emails. Every value from a customer or the catalogue is escaped. */
+/* The wording and layout of order and enquiry emails. Every value from a customer or the catalogue is escaped. */
 
 export interface EmailOrder {
   reference: string;
@@ -30,6 +30,18 @@ export interface EmailOrder {
 const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const amount = (value: string, currency: string) =>
   `${currency.trim()} ${Number(value).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const page = (subject: string, heading: string, content: string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f5f2ee;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1c1a18">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4ded6"><tr><td style="padding:28px 24px">
+<p style="margin:0 0 20px;font-family:Georgia,serif;font-size:18px;font-weight:bold">Unique RoseJay Enterprises</p>
+<h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;line-height:1.25">${escape(heading)}</h1>
+${content}
+</td></tr></table></td></tr></table></body></html>`;
+const button = (link: string, label: string) =>
+  `<p style="margin:22px 0 0"><a href="${escape(link)}" style="display:inline-block;padding:11px 20px;background:#1c1a18;color:#ffffff;text-decoration:none">${label}</a></p>`;
 
 /** Only a plain name is repeated to a customer, so the form cannot be used to send someone else a message. */
 function greeting(name: string) {
@@ -120,14 +132,7 @@ export function renderOrderEmail(type: OrderEmailType, order: EmailOrder, canRep
 
   const row = (label: string, value: string, bold = false) =>
     `<tr><td style="padding:6px 12px 6px 0;${bold ? 'font-weight:bold' : ''}">${escape(label)}</td><td align="right" style="padding:6px 0;white-space:nowrap;${bold ? 'font-weight:bold' : ''}">${escape(value)}</td></tr>`;
-  const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(subject)}</title></head>
-<body style="margin:0;padding:24px 12px;background:#f5f2ee;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1c1a18">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4ded6"><tr><td style="padding:28px 24px">
-<p style="margin:0 0 20px;font-family:Georgia,serif;font-size:18px;font-weight:bold">Unique RoseJay Enterprises</p>
-<h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;line-height:1.25">${escape(heading)}</h1>
-${intro.map((line) => `<p style="margin:0 0 12px">${escape(line)}</p>`).join('\n')}
+  const html = page(subject, heading, `${intro.map((line) => `<p style="margin:0 0 12px">${escape(line)}</p>`).join('\n')}
 <p style="margin:18px 0 6px"><strong>Order ${escape(order.reference)}</strong></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4ded6;font-size:14px">
 ${items.map((item) => row(item.label, item.value)).join('\n')}
@@ -136,9 +141,8 @@ ${items.map((item) => row(item.label, item.value)).join('\n')}
 ${totals.map((total) => row(total.label, total.value, total.label === 'Total')).join('\n')}
 </table>
 ${customer.length ? `<p style="margin:18px 0 6px"><strong>Customer</strong></p>\n${customer.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px">${escape(label)}: ${escape(value)}</p>`).join('\n')}` : ''}
-${link ? `<p style="margin:22px 0 0"><a href="${escape(link)}" style="display:inline-block;padding:11px 20px;background:#1c1a18;color:#ffffff;text-decoration:none">Open the order</a></p>` : ''}
-${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(closing)}</p>` : ''}
-</td></tr></table></td></tr></table></body></html>`;
+${link ? button(link, 'Open the order') : ''}
+${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(closing)}</p>` : ''}`);
 
   const text = [
     'Unique RoseJay Enterprises', '', heading, '', ...intro, '', `Order ${order.reference}`,
@@ -146,6 +150,36 @@ ${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(cl
     ...(customer.length ? ['', 'Customer', ...customer.map(([label, value]) => `${label}: ${value}`)] : []),
     ...(link ? ['', `Open the order: ${link}`] : []),
     ...(closing ? ['', closing] : [])
+  ].join('\n');
+  return { subject, html, text };
+}
+
+export interface EmailEnquiry {
+  id: string;
+  reference: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  category: string;
+  message: string;
+}
+
+/** Tells staff about a new website enquiry. Replying to it writes to the visitor. */
+export function renderEnquiryEmail(enquiry: EmailEnquiry) {
+  const subject = `New ${enquiry.category === 'General inquiry' ? 'general' : enquiry.category} enquiry ${enquiry.reference}`;
+  const heading = 'New website enquiry';
+  const intro = 'Someone has sent an enquiry through the website. Reply to this email to answer them.';
+  const details = [['Name', enquiry.name], ['Email', enquiry.email], ['Phone', enquiry.phone ?? 'Not given']];
+  const link = env.corsOrigins[0] ? `${env.corsOrigins[0]}/admin/enquiries/${enquiry.id}` : null;
+  const html = page(subject, heading, `<p style="margin:0 0 12px">${intro}</p>
+<p style="margin:18px 0 6px"><strong>Enquiry ${escape(enquiry.reference)}</strong></p>
+${details.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px">${label}: ${escape(value)}</p>`).join('\n')}
+<p style="margin:16px 0 0;padding:14px 16px;background:#f5f2ee;white-space:pre-wrap">${escape(enquiry.message)}</p>
+${link ? button(link, 'Open the enquiry') : ''}`);
+  const text = [
+    'Unique RoseJay Enterprises', '', heading, '', intro, '', `Enquiry ${enquiry.reference}`,
+    ...details.map(([label, value]) => `${label}: ${value}`), '', enquiry.message,
+    ...(link ? ['', `Open the enquiry: ${link}`] : [])
   ].join('\n');
   return { subject, html, text };
 }

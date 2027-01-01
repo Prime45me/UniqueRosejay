@@ -135,7 +135,7 @@ async function main() {
       assert.equal(stored.rows[0].email, 'phase3e6@urj.invalid');
       assert.equal(stored.rows[0].status, 'NEW');
       const outbox = await db.query<{ delivery_status: string; recipient_address: string }>(
-        'SELECT delivery_status, recipient_address FROM notification_outbox WHERE event_reference = $1',
+        'SELECT delivery_status, recipient_address FROM notification_outbox WHERE event_reference = $1 ORDER BY id',
         [reference]
       );
       assert.equal(outbox.rows[0].delivery_status, 'NOT_CONFIGURED');

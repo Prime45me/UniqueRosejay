@@ -3,10 +3,10 @@ import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { loadSettings } from '../settings/settings.js';
 import { EmailError, sendEmail } from './resend.js';
-import { renderOrderEmail, type EmailOrder } from './templates.js';
+import { renderEnquiryEmail, renderOrderEmail, type EmailEnquiry, type EmailOrder } from './templates.js';
 
 /*
- * Order emails.
+ * Order emails, and the staff email about a new enquiry.
  *
  * An email is queued in notification_outbox inside the transaction that makes it true, so it exists only if the
  * change was saved, and a slow or failing email service can never stop an order or a payment. It is sent
@@ -16,6 +16,8 @@ import { renderOrderEmail, type EmailOrder } from './templates.js';
 
 const ORDER_EMAILS = ['ORDER_RECEIVED', 'ORDER_PAID', 'ORDER_CANCELLED', 'ORDER_NOT_PAID', 'STAFF_ORDER_RECEIVED', 'STAFF_ORDER_PAID', 'STAFF_PAYMENT_CHECK'] as const;
 export type OrderEmailType = (typeof ORDER_EMAILS)[number];
+/** Without STAFF_ this is the name of the enquiry's own event, so the admin bell marks that event when the email fails. */
+const ENQUIRY_EMAIL = 'STAFF_CUSTOMER_ENQUIRY_RECEIVED';
 
 /** Minutes to wait after each failed attempt. The last one ends within a day, while Resend still recognises repeats. */
 const RETRY_MINUTES = [1, 5, 30, 120, 360, 720];
@@ -28,6 +30,18 @@ export async function queueOrderEmails(client: PoolClient, reference: string, ..
        FROM unnest($2::text[]) AS t`,
     [reference, types, env.email ? 'PENDING' : 'NOT_CONFIGURED']
   );
+  sendSoon();
+}
+
+export async function queueEnquiryEmail(client: PoolClient, reference: string) {
+  await client.query(
+    `INSERT INTO notification_outbox (notification_type, event_reference, template_id, delivery_status) VALUES ($1, $2, lower($1), $3)`,
+    [ENQUIRY_EMAIL, reference, env.email ? 'PENDING' : 'NOT_CONFIGURED']
+  );
+  sendSoon();
+}
+
+function sendSoon() {
   if (!env.email) return;
   // The caller commits in a moment. Anything missed here is picked up by the regular sweep.
   for (const delay of [1000, 10_000]) setTimeout(() => void deliverInBackground(), delay).unref();
@@ -51,6 +65,23 @@ async function loadOrder(reference: string): Promise<EmailOrder | undefined> {
   return rows[0];
 }
 
+async function loadEnquiry(reference: string): Promise<EmailEnquiry | undefined> {
+  const { rows } = await pool.query<EmailEnquiry>('SELECT id, reference, name, email, phone, category, message FROM customer_enquiries WHERE reference = $1', [reference]);
+  return rows[0];
+}
+
+/** The email for one queued row, with the address of the customer it is about. */
+async function prepare(type: OrderEmailType | typeof ENQUIRY_EMAIL, reference: string, canReply: boolean) {
+  if (type === ENQUIRY_EMAIL) {
+    const enquiry = await loadEnquiry(reference);
+    if (!enquiry) throw new EmailError('The enquiry no longer exists.', false);
+    return { customer: enquiry.email, content: renderEnquiryEmail(enquiry) };
+  }
+  const order = await loadOrder(reference);
+  if (!order) throw new EmailError('The order no longer exists.', false);
+  return { customer: order.contact_email, content: renderOrderEmail(type, order, canReply) };
+}
+
 let running: Promise<number> | null = null;
 
 /** Sends what is due and returns how many were sent. Several servers can run this at once. */
@@ -67,14 +98,14 @@ async function deliverDue(): Promise<number> {
   let sent = 0;
   for (let n = 0; n < 50; n += 1) {
     // Claiming counts the attempt first, so a crash while sending leads to a later retry, not to a loop.
-    const { rows } = await pool.query<{ id: string; notification_type: OrderEmailType; event_reference: string; recipient_address: string | null; attempt_count: number }>(
+    const { rows } = await pool.query<{ id: string; notification_type: OrderEmailType | typeof ENQUIRY_EMAIL; event_reference: string; recipient_address: string | null; attempt_count: number }>(
       `UPDATE notification_outbox SET attempt_count = attempt_count + 1, updated_at = now()
         WHERE id = (SELECT id FROM notification_outbox
                      WHERE delivery_status = 'PENDING' AND notification_type = ANY($1)
                        AND (attempt_count = 0 OR updated_at < now() - make_interval(mins => ($2::int[])[least(attempt_count, cardinality($2::int[]))]))
                      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING id::text, notification_type, event_reference, recipient_address, attempt_count`,
-      [ORDER_EMAILS, RETRY_MINUTES]
+      [[...ORDER_EMAILS, ENQUIRY_EMAIL], RETRY_MINUTES]
     );
     const email = rows[0];
     if (!email) break;
@@ -92,10 +123,9 @@ async function deliverDue(): Promise<number> {
       continue;
     }
     try {
-      const order = await loadOrder(email.event_reference);
-      if (!order) throw new EmailError('The order no longer exists.', false);
+      const { customer, content } = await prepare(email.notification_type, email.event_reference, contactEmail !== null);
       const id = await sendEmail(
-        { to, ...renderOrderEmail(email.notification_type, order, contactEmail !== null), replyTo: staff ? order.contact_email : contactEmail },
+        { to, ...content, replyTo: staff ? customer : contactEmail },
         // The reference keeps keys from a local and a live database apart, as both can use one Resend account.
         `urj-${email.event_reference}-${email.id}`
       );

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { pool } from '../db/client.js';
+import { queueEnquiryEmail } from '../emails/outbox.js';
 import type { CreateEnquiryBody } from './schemas.js';
 
 function enquiryReference(): string {
@@ -26,6 +27,7 @@ export async function createCustomerEnquiry(input: CreateEnquiryBody) {
        VALUES ('CUSTOMER_ENQUIRY_RECEIVED', $1, $2, 'customer_enquiry_received', 'NOT_CONFIGURED')`,
       [reference, input.email]
     );
+    await queueEnquiryEmail(client, reference);
     await client.query('COMMIT');
     return { reference };
   } catch (error) {
