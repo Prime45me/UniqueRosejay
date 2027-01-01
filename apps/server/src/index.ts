@@ -7,6 +7,7 @@ import { adminRouter } from './admin/routes.js';
 import { apartmentReservationRouter, apartmentRouter } from './apartments/routes.js';
 import { env } from './config/env.js';
 import { pool } from './db/client.js';
+import { deliverInBackground } from './emails/outbox.js';
 import { hotelReservationRouter, hotelRouter } from './hotels/routes.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
 import { healthRouter } from './routes/health.js';
@@ -92,6 +93,8 @@ if (env.paystack) {
     expireUnpaidOrders().catch((error) => console.error('Could not check unpaid orders:', (error as Error).message));
   }, 5 * 60 * 1000).unref();
 }
+
+if (env.email) setInterval(() => void deliverInBackground(), 5 * 60 * 1000).unref();
 
 /** Finish in-flight requests, then close database connections, when the host stops or replaces the process. */
 let stopping = false;

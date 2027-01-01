@@ -13,7 +13,7 @@ While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `PO
 
 ### Hotels (see `HOTELS_OPERATIONS.md`)
 
-- `GET /api/site` — public contact details and whether apartments take requests
+- `GET /api/site` — public contact details and whether apartments take requests, checkout takes payment and order emails are sent
 - `GET /api/hotels` — published hotels; `meta.reservationsOpen`
 - `GET /api/hotels/:slug` — one published hotel with images, accommodation categories and facilities
 - `POST /api/hotel-reservations` — send a reservation request (`idempotencyKey`, `hotelSlug`, `roomTypeId?`, `checkIn`, `checkOut`, `guests`, `contact`, `specialRequests?`); `201`, or `200` for a repeat

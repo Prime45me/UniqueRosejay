@@ -86,6 +86,8 @@ Set these in the host's secret/configuration store. Do not upload `.env`.
 | `STORE_SHOW_DEMO_PRODUCTS` | API | unset or `false` | API refuses to start if `true` |
 | `STORE_ORDERS_ENABLED` | API | `false` until URJ approves ordering | `true` opens the basket and order requests |
 | `PAYSTACK_SECRET_KEY` | API | Secret key from Paystack; `sk_live_` only when URJ is ready to take real money | Unset: checkout sends order requests. A test key in production logs a warning, because orders can be marked paid without real money. A live key outside production stops the API |
+| `RESEND_API_KEY` | API | Resend key for order emails: **Sending access** only, limited to the sending domain | Unset: no email is sent |
+| `EMAIL_FROM` | API | Sender, for example `Unique RoseJay <orders@mail.uniquerosejay.com>` (the default). The domain must be verified in Resend | Emails are refused if the domain is not verified |
 | `PAYMENT_HOLD_MINUTES` | API | Optional; default `60` (15–1440) | How long an unpaid order keeps its stock |
 | `HOTEL_RESERVATIONS_ENABLED` | API | `false` until URJ approves its reservation rules | `true` opens hotel reservation requests for published hotels. Once a switch in Settings has been used, the switch decides instead |
 | `APARTMENT_RESERVATIONS_ENABLED` | API | `false` until URJ approves its arrangements and occupancy changes | `true` opens reservation requests for published apartments and removes the occupancy statement from the Apartments page. Once a switch in Settings has been used, the switch decides instead |

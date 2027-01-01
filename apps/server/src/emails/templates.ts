@@ -1,0 +1,151 @@
+import { env } from '../config/env.js';
+import type { OrderEmailType } from './outbox.js';
+
+/* The wording and layout of order emails. Every value from a customer or the catalogue is escaped. */
+
+export interface EmailOrder {
+  reference: string;
+  payment_status: string;
+  currency: string;
+  items_subtotal: string;
+  fulfilment_charge: string | null;
+  tax_amount: string | null;
+  total: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  fulfilment_label: string;
+  address_line1: string | null;
+  address_line2: string | null;
+  locality: string | null;
+  administrative_area: string | null;
+  postal_code: string | null;
+  country_code: string | null;
+  customer_notes: string | null;
+  /** Payments taken in Paystack's test mode, so nobody mistakes them for real money. */
+  is_test: boolean;
+  items: { name: string; options: Record<string, string>; quantity: number; total: string }[];
+}
+
+const escape = (value: string) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const amount = (value: string, currency: string) =>
+  `${currency.trim()} ${Number(value).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Only a plain name is repeated to a customer, so the form cannot be used to send someone else a message. */
+function greeting(name: string) {
+  const plain = name.trim();
+  return /^[\p{L}\p{M}'’. -]{1,60}$/u.test(plain) && !/\.\S/.test(plain) ? `Hello ${plain.split(/\s+/)[0]},` : 'Hello,';
+}
+
+const CUSTOMER: Record<string, (order: EmailOrder) => { subject: string; heading: string; lines: string[] }> = {
+  ORDER_RECEIVED: (o) => ({
+    subject: `We have received your order request ${o.reference}`,
+    heading: 'Order request received',
+    lines: ['Thank you. We have received your order request and will contact you about availability, any charges and how to pay.', 'No payment has been taken.']
+  }),
+  ORDER_PAID: (o) => ({
+    subject: `Payment received for order ${o.reference}`,
+    heading: 'Payment received',
+    lines: ['Thank you. We have received your payment and are preparing your order.', 'We will contact you to arrange delivery or collection.']
+  }),
+  ORDER_CANCELLED: (o) => ({
+    subject: `Your order ${o.reference} has been cancelled`,
+    heading: 'Order cancelled',
+    lines: [
+      'Your order has been cancelled.',
+      o.payment_status === 'PAID'
+        ? 'You have paid for this order, so we will contact you about your refund.'
+        : o.payment_status === 'REFUNDED'
+          ? 'Your payment has been refunded.'
+          : 'No payment was taken for it.'
+    ]
+  }),
+  ORDER_NOT_PAID: (o) => ({
+    subject: `Your order ${o.reference} was not paid and has been cancelled`,
+    heading: 'Order not completed',
+    lines: ['We did not receive a payment for this order, so it has been cancelled and the items are available to others again.', 'If you still want them, please place a new order.']
+  })
+};
+
+const STAFF: Record<string, (order: EmailOrder) => { subject: string; heading: string; lines: string[] }> = {
+  STAFF_ORDER_RECEIVED: (o) => ({
+    subject: `New order request ${o.reference}`,
+    heading: 'New order request',
+    lines: ['A customer has sent an order request. No payment has been taken. Contact them to confirm it.']
+  }),
+  STAFF_ORDER_PAID: (o) => ({
+    subject: `New paid order ${o.reference}`,
+    heading: 'New paid order',
+    lines: ['A customer has paid for an order. It is ready for you to confirm and prepare.']
+  }),
+  STAFF_PAYMENT_CHECK: (o) => ({
+    subject: `Check a payment for order ${o.reference}`,
+    heading: 'A payment needs checking',
+    lines: ['A payment for this order does not match what was expected: it came after the order was cancelled, was a second payment, or was for a different amount.', 'Open the order to see its status history, then check the payment in your Paystack dashboard.']
+  })
+};
+
+export function renderOrderEmail(type: OrderEmailType, order: EmailOrder, canReply: boolean) {
+  const staff = type.startsWith('STAFF_');
+  const { subject, heading, lines } = (staff ? STAFF : CUSTOMER)[type](order);
+  const intro = [...(staff ? [] : [greeting(order.contact_name)]), ...lines];
+  if (order.is_test) intro.push('This was a test payment. No real money was taken.');
+
+  const items = order.items.map((item) => ({
+    label: [item.name, ...Object.values(item.options ?? {})].join(', ') + ` × ${item.quantity}`,
+    value: amount(item.total, order.currency)
+  }));
+  const charged = order.fulfilment_charge !== null && order.tax_amount !== null;
+  const totals = [
+    { label: 'Items', value: amount(order.items_subtotal, order.currency) },
+    ...(charged
+      ? [
+          { label: order.fulfilment_label, value: Number(order.fulfilment_charge) ? amount(order.fulfilment_charge!, order.currency) : 'Free' },
+          { label: 'Tax', value: amount(order.tax_amount!, order.currency) },
+          { label: 'Total', value: amount(order.total, order.currency) }
+        ]
+      : [{ label: `${order.fulfilment_label} and tax`, value: 'To be confirmed' }])
+  ];
+  const customer = staff
+    ? [
+        ['Name', order.contact_name],
+        ['Email', order.contact_email],
+        ['Phone', order.contact_phone],
+        [order.fulfilment_label, [order.address_line1, order.address_line2, order.locality, order.administrative_area, order.postal_code, order.country_code].filter(Boolean).join(', ') || 'No address needed'],
+        ...(order.customer_notes ? [['Instructions', order.customer_notes]] : [])
+      ]
+    : [];
+  const link = staff && env.corsOrigins[0] ? `${env.corsOrigins[0]}/admin/store/orders/${order.reference}` : null;
+  const closing = staff ? null : canReply ? 'Questions? Reply to this email and include your order reference.' : 'This address does not receive replies. Please use the contact page on our website.';
+
+  const row = (label: string, value: string, bold = false) =>
+    `<tr><td style="padding:6px 12px 6px 0;${bold ? 'font-weight:bold' : ''}">${escape(label)}</td><td align="right" style="padding:6px 0;white-space:nowrap;${bold ? 'font-weight:bold' : ''}">${escape(value)}</td></tr>`;
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(subject)}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f5f2ee;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1c1a18">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4ded6"><tr><td style="padding:28px 24px">
+<p style="margin:0 0 20px;font-family:Georgia,serif;font-size:18px;font-weight:bold">Unique RoseJay Enterprises</p>
+<h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;line-height:1.25">${escape(heading)}</h1>
+${intro.map((line) => `<p style="margin:0 0 12px">${escape(line)}</p>`).join('\n')}
+<p style="margin:18px 0 6px"><strong>Order ${escape(order.reference)}</strong></p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4ded6;font-size:14px">
+${items.map((item) => row(item.label, item.value)).join('\n')}
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4ded6;font-size:14px">
+${totals.map((total) => row(total.label, total.value, total.label === 'Total')).join('\n')}
+</table>
+${customer.length ? `<p style="margin:18px 0 6px"><strong>Customer</strong></p>\n${customer.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px">${escape(label)}: ${escape(value)}</p>`).join('\n')}` : ''}
+${link ? `<p style="margin:22px 0 0"><a href="${escape(link)}" style="display:inline-block;padding:11px 20px;background:#1c1a18;color:#ffffff;text-decoration:none">Open the order</a></p>` : ''}
+${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(closing)}</p>` : ''}
+</td></tr></table></td></tr></table></body></html>`;
+
+  const text = [
+    'Unique RoseJay Enterprises', '', heading, '', ...intro, '', `Order ${order.reference}`,
+    ...[...items, ...totals].map((line) => `${line.label}: ${line.value}`),
+    ...(customer.length ? ['', 'Customer', ...customer.map(([label, value]) => `${label}: ${value}`)] : []),
+    ...(link ? ['', `Open the order: ${link}`] : []),
+    ...(closing ? ['', closing] : [])
+  ].join('\n');
+  return { subject, html, text };
+}

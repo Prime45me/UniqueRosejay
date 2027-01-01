@@ -60,7 +60,7 @@ const sameValue = (key: keyof SiteSettings, before: unknown, after: unknown) =>
 const PRIVATE = /^(contact|staff)/;
 
 export async function getAdminSettings() {
-  return { ...(await loadSettings()), canSave: await hasSettingsTable(), canSetCharges: await hasPaymentTables(), paystackReady: env.paystack !== null, paystackTest: env.paystack?.isTest ?? false };
+  return { ...(await loadSettings()), canSave: await hasSettingsTable(), canSetCharges: await hasPaymentTables(), paystackReady: env.paystack !== null, paystackTest: env.paystack?.isTest ?? false, emailReady: env.email !== null };
 }
 
 export async function updateAdminSettings(actor: AuthenticatedAdmin, input: UpdateSettingsBody, ipAddress: string | null) {

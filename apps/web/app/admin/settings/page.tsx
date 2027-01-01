@@ -129,7 +129,9 @@ export default function AdminSettingsPage() {
                       label: 'Staff alert email',
                       kind: 'email',
                       maxLength: 254,
-                      hint: 'Where new orders, requests and enquiries will be sent. Email sending is not connected yet, so nothing is sent for now.'
+                      hint: settings.emailReady
+                        ? 'Gets an email for each paid order, order request and payment that needs checking. Replies go to the customer. Hotel, apartment and website enquiries are not emailed yet.'
+                        : 'Where order alerts will be sent. Email sending is not connected yet, so nothing is sent for now.'
                     }
                   ]}
                 />

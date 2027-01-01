@@ -304,3 +304,23 @@ npm run test:hardening  --workspace apps/server   # Phase 3D: media, idempotency
 ```
 
 The hardening suite uses its own temporary media directory and removes it afterwards. It never writes to `apps/server/storage`.
+
+## Order emails
+
+Sent through Resend from `EMAIL_FROM` when `RESEND_API_KEY` is set on the API. Without the key, events are recorded as `NOT_CONFIGURED` and are never sent later.
+
+| Event | Customer | Staff alert email (Settings) |
+| --- | --- | --- |
+| Order request without online payment | Order request received | New order request |
+| Payment confirmed by Paystack | Payment received | New paid order |
+| Cancelled by an administrator | Order cancelled, with what happens to any payment | - |
+| Not paid in time | Not paid, order cancelled | - |
+| Late, second or wrong payment | - | Payment needs checking |
+
+- Nothing is sent when an order is only waiting for payment.
+- Each email is queued in the same database transaction as its event, so a failing email service never blocks an order or a payment.
+- Emails go out within seconds. Failures are retried after 1, 5, 30, 120, 360 and 720 minutes, then marked `FAILED`. An address or content that Resend refuses fails at once. Retries cannot deliver an email twice within 24 hours.
+- Customer replies go to the contact email in Settings. Without one, the email points to the contact page. Replies to staff alerts go to the customer.
+- The staff link uses the first address in `CORS_ORIGINS`.
+- The order page in the admin area lists each email and its result. "Sent" means Resend accepted it; bounces are shown only in the Resend dashboard.
+- `npm run emails:send:prod --workspace apps/server` sends due emails at once. The API does this by itself every five minutes.

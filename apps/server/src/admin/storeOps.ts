@@ -3,6 +3,7 @@ import { pool } from '../db/client.js';
 import { isIsoCurrency } from '../lib/currency.js';
 import { hasApartmentTables } from '../apartments/tables.js';
 import { hasHotelTables } from '../hotels/tables.js';
+import { listOrderEmails, queueOrderEmails } from '../emails/outbox.js';
 import { ApiError } from '../lib/http.js';
 import { listOrderPayments } from '../payments/payments.js';
 import { stockStatus, stockStatusSql } from '../store/catalogue.js';
@@ -2362,7 +2363,9 @@ export async function getAdminOrder(reference: string, client?: PoolClient) {
   ]);
 
   const payments = await listOrderPayments(o.id, db);
+  const emails = await listOrderEmails(o.reference, db);
   return {
+    emails,
     id: o.id,
     reference: o.reference,
     status: o.status,
@@ -2605,6 +2608,7 @@ export async function transitionAdminOrderStatus(
       [order.id, input.status, historyNote, actor.email]
     );
 
+    if (input.status === 'CANCELLED') await queueOrderEmails(client, order.reference, 'ORDER_CANCELLED');
     const restocked = restock ? await restockOrder(client, order, { id: actor.id, label: actor.email }) : [];
 
     await recordAuditLog(

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
+import { queueOrderEmails } from '../emails/outbox.js';
 import { ApiError } from '../lib/http.js';
 import { settings } from '../settings/settings.js';
 import { hasPaymentTables } from './tables.js';
@@ -79,7 +80,7 @@ async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promi
 /** Records what Paystack says about one payment. Safe to repeat. */
 async function applyResult(paymentId: string, orderId: string, result: PaystackTransaction) {
   await inTransaction(async (client) => {
-    const order = (await client.query<{ status: string; payment_status: string }>('SELECT status, payment_status FROM orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
+    const order = (await client.query<{ reference: string; status: string; payment_status: string }>('SELECT reference, status, payment_status FROM orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
     const payment = (await client.query<PaymentRow>(`SELECT ${PAYMENT_COLUMNS} FROM payments WHERE id = $1 FOR UPDATE`, [paymentId])).rows[0];
     const note = (text: string) =>
       client.query(`INSERT INTO order_status_history (order_id, status, note, changed_by) VALUES ($1, $2, $3, 'Paystack')`, [orderId, order.status, text]);
@@ -107,13 +108,17 @@ async function applyResult(paymentId: string, orderId: string, result: PaystackT
     }
     if (String(result.amount) !== payment.subunits || result.currency !== payment.currency.trim()) {
       await save('REVIEW');
+      await queueOrderEmails(client, order.reference, 'STAFF_PAYMENT_CHECK');
       return void (await note(`Payment ${payment.reference} does not match this order's total. Check it in Paystack before continuing.`));
     }
     await save('SUCCESS');
     if (order.payment_status === 'PAID') {
+      await queueOrderEmails(client, order.reference, 'STAFF_PAYMENT_CHECK');
       return void (await note(`A second payment (${payment.reference}) was received. Refund it in Paystack.`));
     }
     await client.query(`UPDATE orders SET payment_status = 'PAID' WHERE id = $1`, [orderId]);
+    if (order.status === 'CANCELLED') await queueOrderEmails(client, order.reference, 'STAFF_PAYMENT_CHECK');
+    else await queueOrderEmails(client, order.reference, 'ORDER_PAID', 'STAFF_ORDER_PAID');
     await note(
       order.status === 'CANCELLED'
         ? `Payment ${payment.reference} arrived after this order was cancelled. Refund it in Paystack.`
@@ -275,6 +280,7 @@ export async function expireUnpaidOrders(): Promise<string[]> {
           [order.id]
         );
         await restockOrder(client, order, { id: null, label: 'Automatic (not paid)' });
+        await queueOrderEmails(client, order.reference, 'ORDER_NOT_PAID');
         return true;
       });
       if (done) cancelled.push(order.reference);

@@ -4,6 +4,12 @@
 **Current phase:** Production deployment readiness and website completion (the website-only version is live at https://www.uniquerosejay.com; the API, admin area and production database are not deployed). Both local databases have migrations `0001`–`0011`; `0005`–`0007` were applied to `uniquerosejay` on 2026-12-29 after a backup.
 **Next action:** Choose hosting, create the Cloudinary account (or a persistent volume), collect the items in `docs/CLIENT_REQUIREMENTS.md`, then follow `docs/DEPLOYMENT.md`.
 
+## Order emails with Resend (2027-01-01)
+
+- Customers are emailed about order requests, payments and cancellations; staff are emailed about new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
+- `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
+- Not built yet: emails for hotel and apartment requests, enquiries and password resets.
+
 ## Online payment with Paystack (2026-12-31)
 
 - Checkout takes payment through Paystack's own page once a test or live key is configured and a super administrator has set the delivery charge and tax in Settings. Until then, and for products not priced in the main currency, checkout sends an order request as before. See "Online payment" in `docs/STORE_OPERATIONS.md`.
@@ -15,7 +21,7 @@
 - Admin Settings now edits public contact details, reservation switches, main currency, low-stock level and the staff alert address, and shows your own sign-ins. See `docs/ADMINISTRATION.md`.
 - New products suggest GHS. Existing products and orders keep their currency.
 - Reservation forms have a number field with minus and plus buttons; enlargeable images have their own pointer.
-- Migration `0010_site_settings.sql` was applied to `uniquerosejay` on 2026-12-31 after a backup. No email is sent.
+- Migration `0010_site_settings.sql` was applied to `uniquerosejay` on 2026-12-31 after a backup.
 
 ## Phase 4B: Apartments (2026-12-30)
 

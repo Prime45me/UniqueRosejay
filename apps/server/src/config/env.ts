@@ -67,6 +67,19 @@ const envSchema = z
     PAYSTACK_TEST_ORIGIN: z.string().optional(),
     /** How long an unpaid order keeps its stock before it is cancelled. */
     PAYMENT_HOLD_MINUTES: z.coerce.number().int().min(15).max(1440).default(60),
+    /** Resend key. Server-side only; "Sending access" is enough. Without it no email is sent. */
+    RESEND_API_KEY: z.preprocess(
+      (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+      z.string().trim().regex(/^re_[A-Za-z0-9_]+$/, 'must be a Resend API key, starting with re_').optional()
+    ),
+    /** Who emails come from. The domain must be verified in Resend. */
+    EMAIL_FROM: z
+      .string()
+      .trim()
+      .regex(/^[^<>\r\n]{1,80} <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>$/, 'must look like Unique RoseJay <orders@mail.example.com>')
+      .default('Unique RoseJay <orders@mail.uniquerosejay.com>'),
+    /** Replaces Resend with a local stand-in for the integration tests. Test mode only. */
+    RESEND_TEST_ORIGIN: z.string().optional(),
     /** Opens hotel reservation requests. Leave false until URJ has approved its reservation rules. */
     HOTEL_RESERVATIONS_ENABLED: flag,
     /** Opens apartment reservation requests. Leave false until URJ has approved its arrangements. */
@@ -81,6 +94,7 @@ const envSchema = z
     }
     if (value.CLOUDINARY_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('CLOUDINARY_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
     if (value.PAYSTACK_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('PAYSTACK_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
+    if (value.RESEND_TEST_ORIGIN && value.NODE_ENV !== 'test') issue('RESEND_TEST_ORIGIN', 'is only allowed when NODE_ENV is test');
     if (value.PAYSTACK_SECRET_KEY?.startsWith('sk_live_') && value.NODE_ENV !== 'production') {
       issue('PAYSTACK_SECRET_KEY', 'must be a test key outside production, so that no real money is taken');
     }
@@ -113,7 +127,7 @@ if (!result.success) {
   process.exit(1);
 }
 const parsed = result.data;
-const { POSTGRES_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER, CLOUDINARY_TEST_ORIGIN, PAYSTACK_SECRET_KEY, PAYSTACK_TEST_ORIGIN, ...config } = parsed;
+const { POSTGRES_PASSWORD, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER, CLOUDINARY_TEST_ORIGIN, PAYSTACK_SECRET_KEY, PAYSTACK_TEST_ORIGIN, RESEND_API_KEY, EMAIL_FROM, RESEND_TEST_ORIGIN, ...config } = parsed;
 const databaseUrl = new URL(config.DATABASE_URL);
 // An explicit process-level DATABASE_URL takes precedence over a password loaded from dotenv.
 const useSeparatePostgresPassword =
@@ -145,6 +159,11 @@ export const env = {
         apiBase: PAYSTACK_TEST_ORIGIN ?? 'https://api.paystack.co'
       }
     : null,
+  /** Set only when Resend is configured. Tests never reach the real service. Server-side only; never log this object. */
+  email:
+    RESEND_API_KEY && (config.NODE_ENV !== 'test' || RESEND_TEST_ORIGIN)
+      ? { apiKey: RESEND_API_KEY, from: EMAIL_FROM, apiBase: RESEND_TEST_ORIGIN ?? 'https://api.resend.com' }
+      : null,
   DATABASE_URL: databaseUrl.toString(),
   corsOrigins: config.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())

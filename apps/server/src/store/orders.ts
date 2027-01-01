@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { pool } from '../db/client.js';
+import { queueOrderEmails } from '../emails/outbox.js';
 import { isIsoCurrency } from '../lib/currency.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken, newToken, safeEqualHex } from '../lib/security.js';
@@ -203,6 +204,8 @@ export async function createOrder(cartId: string | null, body: CreateOrderBody) 
       [orderId, paymentStatus === 'AWAITING_PAYMENT' ? 'Order submitted by customer; waiting for payment' : 'Order request submitted by customer; no payment taken']
     );
     await client.query('DELETE FROM cart_items WHERE cart_id = $1', [cartId]);
+    // An order that is waiting for payment is confirmed by email once it is paid.
+    if (paymentStatus !== 'AWAITING_PAYMENT') await queueOrderEmails(client, reference, 'ORDER_RECEIVED', 'STAFF_ORDER_RECEIVED');
 
     await client.query('COMMIT');
     return { reference, paymentStatus, accessToken, replayed: false };

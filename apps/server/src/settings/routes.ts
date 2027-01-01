@@ -17,6 +17,7 @@ siteRouter.get(
     sendData(res, {
       contact: { email: contactEmail, phone: contactPhone, whatsapp: contactWhatsapp, address: contactAddress },
       onlinePaymentOpen: env.STORE_ORDERS_ENABLED && (await canPayOnline(settings().primaryCurrency)),
+      orderEmailsOpen: env.email !== null,
       apartmentRequestsOpen: apartmentReservationsOpen && (await listApartments()).length > 0
     });
   })

@@ -9,7 +9,7 @@ Internal document. The public site does not mention these gaps; it leaves unconf
 | **Policy review and approval** | The Privacy, Terms, Returns and Cancellation pages are conservative **first drafts**. They have not been approved by URJ or checked by a lawyer. | `apps/web/app/*-policy`, `terms-and-conditions` |
 | **Rights to 14 photographs** | The original `public/images/urj/*.jpg` files have no licence record (`docs/ASSET_ATTRIBUTION.md`). Confirm the rights in writing or replace them. | `public/images/urj` |
 | **Email, telephone, address** | None has been confirmed, so the site offers only the enquiry form. | `CONTACT` in `apps/web/lib/site.ts` |
-| **Who answers enquiries** | No email is sent. Someone must check **Admin → Enquiries** regularly. | Operations |
+| **Who answers enquiries** | No email is sent for enquiries. Someone must check **Admin → Enquiries** regularly. | Operations |
 | **Domain, hosting, database, backups** | Required to deploy. | `docs/DEPLOYMENT.md` |
 | **First administrator** | Name and email of the `super_admin`. | `admin:provision:prod` |
 

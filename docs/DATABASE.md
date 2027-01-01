@@ -134,7 +134,7 @@ Additive fulfilment-preparation schema only. Validated on `uniquerosejay_test`, 
 Additive customer-contact schema only. Validated on `uniquerosejay_test`, then applied to `uniquerosejay` on 2026-12-29.
 - `customer_enquiries`: persistent public submissions, status and internal administrative notes.
 - `customer_enquiry_status_history`: append-only status and actor attribution.
-- `notification_outbox`: provider-independent event log with `PENDING`, `NOT_CONFIGURED`, `SENT` and `FAILED` states.
+- `notification_outbox`: provider-independent event log with `PENDING`, `NOT_CONFIGURED`, `SENT` and `FAILED` states. Order emails are sent from it; other events are only recorded.
 - Indexes support status/date, email and event lookups.
 - Existing orders, products, inventory and fulfilment records are unchanged.
 

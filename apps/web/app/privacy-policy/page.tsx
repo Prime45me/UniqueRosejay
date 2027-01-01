@@ -11,7 +11,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/privacy-policy'
 });
 
-const sections = (onlinePayment: boolean): PolicySection[] => [
+const sections = (onlinePayment: boolean, orderEmails: boolean): PolicySection[] => [
   {
     id: 'information-we-collect',
     title: 'Information we collect',
@@ -98,6 +98,7 @@ const sections = (onlinePayment: boolean): PolicySection[] => [
           personal information, it is so that they can provide that service to us.
           {EMAILJS ? ' Enquiries sent through this website are delivered to us by an email delivery service, EmailJS.' : ''}
           {onlinePayment ? ' When you pay online, we send Paystack your email address, the amount and your order reference so that it can process the payment.' : ''}
+          {orderEmails ? ' Emails about your order are sent for us by an email delivery service, Resend, which receives your email address and the details in the email.' : ''}
         </p>
         <p>
           We may also share information where the law requires it, or where it is reasonably needed to protect people, property or legal
@@ -153,13 +154,13 @@ const sections = (onlinePayment: boolean): PolicySection[] => [
 ];
 
 export default async function PrivacyPolicyPage() {
-  const { onlinePaymentOpen } = await getSiteDetails();
+  const { onlinePaymentOpen, orderEmailsOpen } = await getSiteDetails();
   return (
     <PolicyPageShell
       title="Privacy policy"
       path="/privacy-policy"
       intro={`This policy explains what personal information ${SITE.name} (${SITE.abbreviation}) collects through this website, why we collect it and how to contact us about it.`}
-      sections={sections(onlinePaymentOpen)}
+      sections={sections(onlinePaymentOpen, orderEmailsOpen)}
     />
   );
 }

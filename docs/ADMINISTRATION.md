@@ -55,14 +55,14 @@ Remove-Item Env:ADMIN_PROVISION_PASSWORD
   - Main currency: suggested for new products. Existing prices are never converted.
   - Low-stock level: used by the Store, inventory, dashboard and reports.
   - Delivery charge and tax (migration `0011`): added at checkout. Checkout takes payment only while both are set and Paystack is configured; clearing one returns it to order requests. See `docs/STORE_OPERATIONS.md`.
-  - Staff alert email: stored for the future email service. **Nothing is sent yet**, and the address is never public.
+  - Staff alert email: receives order alerts once email is set up (see `STORE_OPERATIONS.md`, Order emails). Hotel, apartment and website enquiries are not emailed yet. The address is never public.
 - **Your account** (any role): where you are signed in, sign out everywhere, and change your password. A `super_admin` can also change their own name.
 
 Changes are audited as `settings.updated`. Contact values are not copied into the audit log. Before migration `0010` is applied everything works as before, and saving returns `503 SETTINGS_NOT_READY`.
 
 ## Passwords (Phase 3E)
 
-Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. No email is sent, and there is no public "forgot password" endpoint, because the platform has no verified email delivery.
+Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. No email is sent, and there is no public "forgot password" endpoint, because password emails are not built yet.
 
 - **Change your own password** (`/admin/settings`, any role): needs the current password and the new one twice. You are signed out everywhere and sign in again.
 - **Reset another administrator's password** (`/admin/users`, `admins:manage`): the `super_admin` re-enters **their own** password, so an unattended or stolen session cannot take over accounts. Share the new password privately. Resetting does not reactivate an inactive account.

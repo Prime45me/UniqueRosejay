@@ -63,7 +63,7 @@ async function main() {
       assert.deepEqual(data, {
         contactEmail: null, contactPhone: null, contactWhatsapp: null, contactAddress: null, staffAlertEmail: null,
         hotelReservationsOpen: true, apartmentReservationsOpen: false, primaryCurrency: 'GHS', lowStockThreshold: 3, canSave: true,
-        deliveryCharge: null, taxPercent: null, canSetCharges: true, paystackReady: false, paystackTest: false
+        deliveryCharge: null, taxPercent: null, canSetCharges: true, paystackReady: false, paystackTest: false, emailReady: false
       });
     });
 

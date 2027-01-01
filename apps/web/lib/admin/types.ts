@@ -32,6 +32,7 @@ export interface AdminSettings {
   canSetCharges: boolean;
   paystackReady: boolean;
   paystackTest: boolean;
+  emailReady: boolean;
 }
 
 export interface AdminOwnSession {
@@ -419,6 +420,14 @@ export interface AdminOrderDetail {
     isTest: boolean;
     paidAt: string | null;
     createdAt: string;
+  }[];
+  emails: {
+    type: string;
+    recipient: string | null;
+    status: 'PENDING' | 'NOT_CONFIGURED' | 'SENT' | 'FAILED';
+    failure: string | null;
+    createdAt: string;
+    deliveredAt: string | null;
   }[];
   currency: string;
   itemsSubtotal: string;

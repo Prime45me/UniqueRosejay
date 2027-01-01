@@ -23,6 +23,17 @@ function orderTone(status: OrderStatus): 'pending' | 'positive' | 'negative' {
   return 'positive';
 }
 
+const EMAIL_NAME: Record<string, string> = {
+  ORDER_RECEIVED: 'Customer: order request received',
+  ORDER_PAID: 'Customer: payment received',
+  ORDER_CANCELLED: 'Customer: order cancelled',
+  ORDER_NOT_PAID: 'Customer: not paid, order cancelled',
+  STAFF_ORDER_RECEIVED: 'Staff: new order request',
+  STAFF_ORDER_PAID: 'Staff: new paid order',
+  STAFF_PAYMENT_CHECK: 'Staff: payment needs checking'
+};
+const EMAIL_RESULT = { PENDING: 'Waiting to send', NOT_CONFIGURED: 'Not sent', SENT: 'Sent', FAILED: 'Failed' };
+
 const PAYMENT_RESULT = {
   PENDING: 'Started, not paid yet',
   SUCCESS: 'Paid',
@@ -394,6 +405,26 @@ export default function AdminOrderDetailPage() {
                       </span>
                     </span>
                     <span className="font-mono tabular-nums text-admin-obsidian">{formatMoney(payment.amount, payment.currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {order.emails.length > 0 ? (
+            <div className="border-t border-admin-line px-5 py-4 text-xs">
+              <h3 className="font-mono text-[10px] uppercase tracking-[0.14em] text-admin-muted">Emails</h3>
+              <ul className="mt-2 divide-y divide-admin-line">
+                {order.emails.map((email) => (
+                  <li key={`${email.type}-${email.createdAt}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block text-admin-obsidian">{EMAIL_NAME[email.type] ?? email.type}</span>
+                      <span className="break-words text-admin-muted">
+                        {email.recipient ? `${email.recipient} · ` : ''}
+                        {formatDateTime(email.deliveredAt ?? email.createdAt)}
+                        {email.failure ? ` · ${email.failure}` : ''}
+                      </span>
+                    </span>
+                    <span className={email.status === 'FAILED' ? 'text-admin-wine' : 'text-admin-obsidian'}>{EMAIL_RESULT[email.status]}</span>
                   </li>
                 ))}
               </ul>
