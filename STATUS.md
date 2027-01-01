@@ -31,7 +31,7 @@
 
 - Admin Settings now edits public contact details, reservation switches, main currency, low-stock level and the staff alert address, and shows your own sign-ins. See `docs/ADMINISTRATION.md`.
 - New products suggest GHS. Existing products and orders keep their currency.
-- Reservation forms have a number field with minus and plus buttons; enlargeable images have their own pointer.
+- Reservation forms have a number field with minus and plus buttons; enlargeable images use the standard hand pointer.
 - Migration `0010_site_settings.sql` was applied to `uniquerosejay` on 2026-12-31 after a backup.
 
 ## Phase 4B: Apartments (2026-12-30)
