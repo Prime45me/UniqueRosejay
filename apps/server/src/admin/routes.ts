@@ -22,7 +22,6 @@ import {
 } from './schemas.js';
 import {
   createAdminUser,
-  getAdminNotifications,
   getAdminOverview,
   getAdminStoreSummary,
   listAdminUsers,
@@ -63,6 +62,7 @@ import { apartmentAdminRouter } from './apartmentRoutes.js';
 import { hotelAdminRouter } from './hotelRoutes.js';
 import { listOwnSessions, signOutEverywhere } from './sessions.js';
 import { getAdminSettings, updateAdminSettings, updateSettingsBody, type UpdateSettingsBody } from './settings.js';
+import { getAdminNotifications } from './notifications.js';
 import { getAdminEnquiry, listAdminEnquiries, listAdminNotificationOutbox, updateAdminEnquiry } from './enquiries.js';
 import {
   addProductImageBody,

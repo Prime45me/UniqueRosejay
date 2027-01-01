@@ -312,7 +312,13 @@ async function main() {
     await check('apartment requests are counted apart from hotel requests, without guest details', async () => {
       const { data } = await reader.call('GET', '/admin/notifications');
       assert.equal(data.newApartmentRequests, 3);
-      assert.deepEqual(Object.keys(data).sort(), ['newApartmentRequests', 'newEnquiries', 'newReservationRequests']);
+      assert.deepEqual(Object.keys(data).sort(), ['events', 'newApartmentRequests', 'newEnquiries', 'newOrders', 'newReservationRequests']);
+      const received = data.events.filter((event: any) => event.type === 'APARTMENT_RESERVATION_RECEIVED');
+      assert.equal(received.length, 3);
+      for (const event of received) {
+        assert.deepEqual(Object.keys(event).sort(), ['createdAt', 'emailFailed', 'href', 'id', 'reference', 'type']);
+        assert.equal((await reader.call('GET', event.href.replace('/admin/apartments/reservations/', '/admin/apartment-reservations/'))).data.reference, event.reference);
+      }
       assert.equal(data.newReservationRequests, await count("hotel_reservations WHERE status = 'REQUESTED'"));
       const overview = await reader.call('GET', '/admin/overview');
       assert.equal(overview.data.divisions.find((d: any) => d.key === 'apartments').operationalStatus, 'listings_live');

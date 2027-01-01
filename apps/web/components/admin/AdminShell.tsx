@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAdmin } from '@/components/admin/AdminProvider';
+import { NotificationBell } from '@/components/admin/NotificationBell';
 import { PageSlot } from '@/components/layout/PageSlot';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { formatRole, initialsFor } from '@/lib/admin/format';
@@ -65,15 +66,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  /** Null until loaded, or when the counts cannot be loaded. */
-  const [waiting, setWaiting] = useState<{ newReservationRequests: number; newApartmentRequests: number; newEnquiries: number } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState('');
   const [signingOut, setSigningOut] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
-  const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -98,7 +95,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMobileOpen(false);
     setMenuOpen(false);
-    setNotifOpen(false);
     setCommandOpen(false);
   }, [pathname]);
 
@@ -110,7 +106,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
       } else if (e.key === 'Escape') {
         setCommandOpen(false);
         setMenuOpen(false);
-        setNotifOpen(false);
         setMobileOpen(false);
       }
     };
@@ -121,27 +116,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
     };
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
-
-  // Counts are refreshed on every page change and each time the panel opens. Nothing is pushed.
-  const adminId = admin?.id;
-  useEffect(() => {
-    if (!adminId) return;
-    let current = true;
-    fetch('/api/admin/notifications', { credentials: 'same-origin', cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null)
-      .then((body) => {
-        if (current) setWaiting(body?.data ?? null);
-      });
-    return () => {
-      current = false;
-    };
-  }, [adminId, pathname, notifOpen]);
 
   const commandResults = useMemo(() => {
     const q = commandQuery.trim().toLowerCase();
@@ -173,12 +151,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   const meta = pageMeta(pathname);
-  const waitingItems = [
-    { count: waiting?.newReservationRequests ?? 0, label: 'New hotel requests', href: '/admin/hotels/reservations' },
-    { count: waiting?.newApartmentRequests ?? 0, label: 'New apartment requests', href: '/admin/apartments/reservations' },
-    { count: waiting?.newEnquiries ?? 0, label: 'New enquiries', href: '/admin/enquiries' }
-  ].filter((item) => item.count > 0);
-  const waitingTotal = waitingItems.reduce((sum, item) => sum + item.count, 0);
   const workspaceItems = NAV_ITEMS.filter((i) => i.group === 'workspace');
   const adminItems = NAV_ITEMS.filter((i) => i.group === 'administration');
 
@@ -386,43 +358,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               </kbd>
             </button>
 
-            {/* Work waiting for an answer. In-app only: no email or SMS is sent. */}
-            <div ref={notifRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((o) => !o)}
-                aria-label={waitingTotal ? `Notifications, ${waitingTotal} waiting` : 'Notifications'}
-                aria-expanded={notifOpen}
-                className="relative flex h-9 w-9 items-center justify-center rounded-sm border border-admin-line text-admin-charcoal transition-colors hover:bg-admin-linen"
-              >
-                <Icon name="bell" className="h-4 w-4" />
-                {waitingTotal ? (
-                  <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-admin-wine px-1 text-center font-mono text-[10px] leading-[18px] text-white" aria-hidden>
-                    {waitingTotal > 99 ? '99+' : waitingTotal}
-                  </span>
-                ) : null}
-              </button>
-              {notifOpen ? (
-                <div className="absolute right-0 mt-2 w-72 rounded-sm border border-admin-line bg-white p-4 shadow-lg">
-                  <p className="text-xs font-semibold text-admin-obsidian">Waiting for an answer</p>
-                  {waitingItems.length ? (
-                    <ul className="mt-2 divide-y divide-admin-line border-y border-admin-line">
-                      {waitingItems.map((item) => (
-                        <li key={item.href}>
-                          <Link href={item.href} className="flex items-center justify-between py-2.5 text-xs text-admin-charcoal hover:text-admin-wine">
-                            {item.label}
-                            <span className="font-mono font-medium text-admin-obsidian">{item.count}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-2 text-xs text-admin-muted">{waiting ? 'No new reservation requests or enquiries.' : 'Could not load the latest counts.'}</p>
-                  )}
-                  <p className="mt-2 text-[11px] leading-relaxed text-admin-subtle">Email and SMS alerts are not set up, so check here.</p>
-                </div>
-              ) : null}
-            </div>
+            <NotificationBell adminId={admin.id} />
 
             {/* Profile / logout menu */}
             <div ref={menuRef} className="relative">

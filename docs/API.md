@@ -22,7 +22,7 @@ While `STORE_ORDERS_ENABLED` is not `true`, `POST /api/store/cart/items` and `PO
 - `POST /api/admin/hotels/:id/room-types`, `PATCH|DELETE /api/admin/hotels/:id/room-types/:roomTypeId`
 - `POST /api/admin/hotels/:id/images`, `POST …/images/upload`, `PATCH …/images/order`, `PATCH|DELETE …/images/:imageId`
 - `GET /api/admin/hotel-reservations` (`q`, `status`, `hotelId`, `from`, `to`, `page`, `pageSize`), `GET|PATCH /api/admin/hotel-reservations/:id`
-- `GET /api/admin/notifications` — counts of new hotel requests, apartment requests and enquiries
+- `GET /api/admin/notifications` — the notification bell: the 20 latest events, and counts of orders, hotel requests, apartment requests and enquiries waiting for an answer
 
 ### Apartments (see `APARTMENTS_OPERATIONS.md`)
 

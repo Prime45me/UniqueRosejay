@@ -71,7 +71,7 @@ Money is `NUMERIC(19,4)` with `char(3)` currency. Every table has `updated_at` t
 
 Store categories only (safe for production, adds missing rows): `npm run db:seed:categories -w apps/server`.
 
-Demo data (refused when `NODE_ENV=production`): `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; USD used only as a demonstration currency). Never run by `db:migrate`.
+Demo data (refused when `NODE_ENV=production`): `npm run db:seed:demo -w apps/server` (idempotent; every product `is_demo = true`; prices in GHS). Never run by `db:migrate`.
 
 ## Migration 0002_admin (applied to `uniquerosejay` and `uniquerosejay_test`)
 
@@ -153,7 +153,7 @@ UNION ALL SELECT 'orders', id::text, currency FROM orders WHERE currency NOT IN 
 UNION ALL SELECT 'order_items', id::text, currency FROM order_items WHERE currency NOT IN (SELECT code FROM currencies);
 ```
 
-No product in `uniquerosejay` has an invalid currency, and there are no orders (checked 2026-12-29). Product `polo`, reported on 2026-12-27 with currency `GHC`, has since been changed to `USD`. A later migration can now run `VALIDATE CONSTRAINT`.
+No product in `uniquerosejay` has an invalid currency, and there are no orders (checked 2026-12-29). Product `polo`, reported on 2026-12-27 with currency `GHC`, was changed to `USD` and then, with every other product, to `GHS` on 2027-01-01. A later migration can now run `VALIDATE CONSTRAINT`.
 
 ## Settings (migration `0010_site_settings.sql`)
 

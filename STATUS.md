@@ -10,6 +10,11 @@
 - `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
 - Not built yet: emails for hotel and apartment requests, enquiries and password resets.
 
+## GHS prices and the notification bell (2027-01-01)
+
+- Every product in `uniquerosejay` is now priced in GHS. Only the currency changed: the amounts were not converted and URJ must check them. Orders already placed keep USD.
+- The admin bell lists the 20 latest events (orders, payments, cancellations, hotel and apartment requests, enquiries), whether or not an email was sent. It checks every 30 seconds while the page is visible. Which events are new is remembered per browser.
+
 ## Online payment with Paystack (2026-12-31)
 
 - Checkout takes payment through Paystack's own page once a test or live key is configured and a super administrator has set the delivery charge and tax in Settings. Until then, and for products not priced in the main currency, checkout sends an order request as before. See "Online payment" in `docs/STORE_OPERATIONS.md`.
@@ -64,7 +69,7 @@
 
 - Administrators can change their own password, a `super_admin` can reset another administrator's, and `npm run admin:recover` recovers a locked-out `super_admin` from the server. Every change signs the account out everywhere and is audited. See `docs/ADMINISTRATION.md`.
 - Currency codes are checked against the current ISO 4217 list in the API, and in the database by `0007`, applied to `uniquerosejay` on 2026-12-29.
-- No invalid currency remains in `uniquerosejay` (checked 2026-12-29); product `polo`, earlier stored as `GHC`, is now `USD`.
+- No invalid currency remains in `uniquerosejay` (checked 2026-12-29); product `polo`, earlier stored as `GHC`, was corrected.
 - Committed and merged to `main`; the API and admin area are not deployed.
 
 ## Production readiness (2026-12-23)

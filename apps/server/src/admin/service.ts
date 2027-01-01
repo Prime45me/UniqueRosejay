@@ -196,22 +196,6 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
   };
 }
 
-/** What is waiting for an answer, limited to the areas this administrator may read. In-app only: nothing is sent. */
-export async function getAdminNotifications(actor: AuthenticatedAdmin) {
-  const [hotels, apartments, enquiries] = await Promise.all([
-    hasPermission(actor.role, 'hotels:read') ? getHotelCounts() : null,
-    hasPermission(actor.role, 'apartments:read') ? getApartmentCounts() : null,
-    hasPermission(actor.role, 'orders:read')
-      ? pool.query<{ n: number }>("SELECT count(*)::int AS n FROM customer_enquiries WHERE status = 'NEW'")
-      : null
-  ]);
-  return {
-    newReservationRequests: hotels?.newRequests ?? 0,
-    newApartmentRequests: apartments?.newRequests ?? 0,
-    newEnquiries: enquiries?.rows[0].n ?? 0
-  };
-}
-
 export async function getAdminStoreSummary() {
   const [products, orders, fulfilmentMethods] = await Promise.all([
     pool.query<{

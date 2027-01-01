@@ -96,7 +96,8 @@ async function deliverDue(): Promise<number> {
       if (!order) throw new EmailError('The order no longer exists.', false);
       const id = await sendEmail(
         { to, ...renderOrderEmail(email.notification_type, order, contactEmail !== null), replyTo: staff ? order.contact_email : contactEmail },
-        `urj-email-${email.id}`
+        // The reference keeps keys from a local and a live database apart, as both can use one Resend account.
+        `urj-${email.event_reference}-${email.id}`
       );
       await finish('SENT', to, null);
       sent += 1;

@@ -214,6 +214,8 @@ async function main() {
       await Promise.all([send(), send()]);
       await settled(placed.reference);
       assert.equal(mail(placed.reference).length, 2);
+      // Two databases can share one Resend account, so the keys must not depend on row numbers alone.
+      assert.ok(mail(placed.reference).every((email) => email.key.includes(placed.reference)));
       assert.ok((await queue(placed.reference)).every((row) => row.failure === null));
     });
     await check('a refused address fails at once, and endless failures stop', async () => {
@@ -233,6 +235,18 @@ async function main() {
       await due(placed.reference);
       await send();
       assert.equal(resend.state.requests, before);
+    });
+    await check('the admin bell lists each event once, newest first, marks failed emails, and needs a sign-in', async () => {
+      assert.equal((await new Browser(API).call('GET', '/admin/notifications')).status, 401);
+      const { events } = (await admin.call('GET', '/admin/notifications')).data;
+      const orders = (await db.query(`SELECT reference FROM orders WHERE contact_email = $1`, [`buyer@${DOMAIN}`])).rows.map((row) => row.reference);
+      const shown = events.filter((event: any) => orders.includes(event.reference));
+      assert.deepEqual(shown.map((event: any) => event.type), [
+        'STAFF_ORDER_PAID', 'STAFF_ORDER_PAID', 'STAFF_PAYMENT_CHECK', 'ORDER_NOT_PAID', 'ORDER_CANCELLED', 'STAFF_ORDER_PAID', 'STAFF_ORDER_RECEIVED', 'STAFF_ORDER_RECEIVED'
+      ]);
+      assert.deepEqual(shown.map((event: any) => event.emailFailed), [true, ...Array(7).fill(false)]);
+      assert.ok(shown.every((event: any) => event.href === `/admin/store/orders/${event.reference}`));
+      assert.equal(JSON.stringify(events).includes('@'), false, 'no customer details');
     });
     await check('events recorded earlier without email, and other kinds of event, are never sent', async () => {
       const { rows } = await db.query(`INSERT INTO notification_outbox (notification_type, event_reference, recipient_address, template_id, delivery_status)

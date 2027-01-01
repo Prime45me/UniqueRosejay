@@ -9,7 +9,7 @@ import { CATEGORIES, GROUPS } from './categories.js';
  *
  * Idempotent: categories, products and variants are upserted by slug/SKU. Every product row is
  * flagged is_demo = true and the storefront labels it as demonstration content. Prices are
- * illustrative and use USD purely as a demonstration currency; no currency policy is implied.
+ * illustrative and use GHS, the main currency.
  */
 
 if (env.NODE_ENV === 'production') {
@@ -18,7 +18,7 @@ if (env.NODE_ENV === 'production') {
 }
 
 const IMG = '/images/urj';
-const DEMO_CURRENCY = 'USD';
+const DEMO_CURRENCY = 'GHS';
 
 interface SeedImage {
   src: string;
