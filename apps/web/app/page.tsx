@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
 import { REPRESENTATIVE_NOTE, RepresentativeNote } from '@/components/stays/ShowcaseCard';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -7,6 +8,7 @@ import { CollectionTiles } from '@/components/store/Lookbook';
 import { ArrowLink, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { NewArrivals } from '@/components/store/NewArrivals';
 import { Media } from '@/components/ui/Media';
 import { Reveal } from '@/components/ui/Reveal';
 import { Kicker, SectionHeader } from '@/components/ui/Typography';
@@ -167,6 +169,11 @@ export default async function HomePage() {
           </ul>
         </Container>
       </section>
+
+      {/* Newest products: streamed in, so the page never waits for the catalogue */}
+      <Suspense fallback={null}>
+        <NewArrivals className="mx-auto w-full max-w-site px-4 pt-16 sm:px-6 lg:px-8 lg:pt-20" />
+      </Suspense>
 
       {/* Store sections */}
       <Container as="section" className="pt-16 lg:pt-20">

@@ -277,6 +277,8 @@ export interface AdminProductListItem {
   isPublished: boolean;
   isFeatured: boolean;
   isDemo: boolean;
+  /** Marked as a demonstration, so customers cannot see it even when it is published. */
+  hiddenAsDemo: boolean;
   archivedAt: string | null;
   sortOrder: number;
   variantCount: number;
@@ -309,6 +311,8 @@ export interface AdminProductDetail {
   isPublished: boolean;
   isFeatured: boolean;
   isDemo: boolean;
+  /** Marked as a demonstration, so customers cannot see it even when it is published. */
+  hiddenAsDemo: boolean;
   archivedAt: string | null;
   sortOrder: number;
   createdAt: string;

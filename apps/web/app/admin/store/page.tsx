@@ -466,7 +466,7 @@ export default function AdminStoreProductsPage() {
                               tone={p.isPublished ? 'positive' : 'neutral'}
                             />
                           )}
-                          {p.isDemo ? <StatusPill label="Demo" tone="pending" /> : null}
+                          {p.isDemo ? <StatusPill label={p.hiddenAsDemo ? 'Demo · hidden' : 'Demo'} tone="pending" /> : null}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3.5 text-right font-mono tabular-nums text-admin-charcoal">
@@ -513,7 +513,9 @@ export default function AdminStoreProductsPage() {
                                   title: p.isPublished ? 'Unpublish product?' : 'Publish product?',
                                   description: p.isPublished
                                     ? `"${p.name}" will immediately be hidden from the public Store catalogue.`
-                                    : `"${p.name}" will become visible in the public Store catalogue (provided it has at least one active variant).`,
+                                    : p.hiddenAsDemo
+                                      ? `"${p.name}" is marked as a demonstration, so customers will not see it. Open it to remove that mark.`
+                                      : `"${p.name}" will become visible in the public Store catalogue (provided it has at least one active variant).`,
                                   confirmLabel: p.isPublished ? 'Unpublish' : 'Publish',
                                   payload: { isPublished: !p.isPublished }
                                 })
@@ -839,7 +841,7 @@ export default function AdminStoreProductsPage() {
                     onChange={(e) => setFormDemo(e.target.checked)}
                     className="h-3.5 w-3.5 rounded-sm border-admin-line accent-admin-obsidian"
                   />
-                  Mark as demonstration item
+                  Demonstration item (never shown to customers)
                 </label>
               </div>
 

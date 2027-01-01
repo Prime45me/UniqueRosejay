@@ -407,6 +407,24 @@ export default function AdminProductDetailPage() {
         <FeedbackBanner feedback={feedback} onDismiss={dismissFeedback} />
       </div>
 
+      {product.hiddenAsDemo && product.isPublished && !isArchived ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-700/30 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <p>
+            <span className="font-semibold">Customers cannot see this product.</span> It is published, but marked as a demonstration record, which
+            the Store always hides.
+          </p>
+          {canManage ? (
+            <button
+              type="button"
+              onClick={() => void patchFlags({ isDemo: false }, 'This is now a real product and is live in the Store.')}
+              className="rounded-sm bg-admin-obsidian px-3 py-2 font-medium text-white hover:bg-admin-charcoal"
+            >
+              Show it in the Store
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* Header bar */}
       <section className="flex flex-col justify-between gap-4 rounded-sm border border-admin-line bg-white px-6 py-5 lg:flex-row lg:items-center">
         <div>
@@ -424,7 +442,7 @@ export default function AdminProductDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {product.isPublished && !isArchived ? (
+          {product.isPublished && !isArchived && !product.hiddenAsDemo ? (
             <Link
               href={`/store/${product.slug}`}
               className="inline-flex items-center gap-1.5 rounded-sm border border-admin-line px-3 py-2 text-xs font-medium text-admin-charcoal hover:bg-admin-linen"
@@ -441,7 +459,9 @@ export default function AdminProductDetailPage() {
                   title: product.isPublished ? 'Unpublish product?' : 'Publish product?',
                   description: product.isPublished
                     ? 'This product will be removed from the public Store immediately.'
-                    : 'This product will become publicly visible in the Store.',
+                    : product.hiddenAsDemo
+                      ? 'This product is marked as a demonstration, so customers will not see it until that mark is removed.'
+                      : 'This product will become publicly visible in the Store.',
                   confirmLabel: product.isPublished ? 'Unpublish' : 'Publish',
                   onConfirm: () =>
                     patchFlags(
@@ -682,7 +702,7 @@ export default function AdminProductDetailPage() {
                   onChange={(e) => setIsDemo(e.target.checked)}
                   className="h-3.5 w-3.5 accent-admin-obsidian"
                 />
-                Demonstration record
+                Demonstration record (never shown to customers on the live Store)
               </label>
             </div>
 

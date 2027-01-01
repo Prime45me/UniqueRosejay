@@ -197,6 +197,42 @@ async function main() {
       assert.equal((await call(closed, 'GET', '/store/cart')).json.data.orderingEnabled, false);
     });
 
+    await check('administration says when a published product is hidden as a demonstration, and can put it on sale', async () => {
+      const email = `production-check-${Date.now()}@example.invalid`;
+      const password = `Check-${randomBytes(12).toString('hex')}-9A`;
+      const run = spawnSync(process.execPath, [tsx, 'src/admin/provision.ts', '--email', email, '--name', 'Production Check', '--role', 'super_admin', '--confirm'], {
+        cwd: root,
+        env: { ...production, ADMIN_PROVISION_PASSWORD: password },
+        encoding: 'utf8'
+      });
+      assert.equal(run.status, 0, run.stderr);
+      try {
+        const login = await fetch(`${closed}/admin/auth/login`, {
+          method: 'POST',
+          headers: { origin: SITE, 'content-type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        assert.equal(login.status, 200);
+        const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+        const { id } = (await db.query<{ id: string }>('SELECT id FROM products WHERE slug = $1', [slug])).rows[0];
+        const path = `/admin/store/products/${id}`;
+
+        const hidden = await call(closed, 'PATCH', path, { isDemo: true }, { cookie });
+        assert.equal(hidden.status, 200, JSON.stringify(hidden.json));
+        assert.equal(hidden.json.data.isPublished, true);
+        assert.equal(hidden.json.data.hiddenAsDemo, true);
+        assert.equal((await call(closed, 'GET', `/store/products/${slug}`)).status, 404);
+
+        const shown = await call(closed, 'PATCH', path, { isDemo: false }, { cookie });
+        assert.equal(shown.json.data.hiddenAsDemo, false);
+        assert.equal((await call(closed, 'GET', `/store/products/${slug}`)).status, 200);
+        const newest = await call(closed, 'GET', '/store/products?sort=newest&pageSize=4');
+        assert.equal(newest.json.data[0].slug, slug);
+      } finally {
+        await db.query('DELETE FROM admin_users WHERE email = $1', [email]);
+      }
+    });
+
     await check('with ordering open, demonstration products still cannot be added or reserve stock', async () => {
       assert.equal((await call(open, 'POST', '/store/cart/items', { variantId: demo.rows[0].variant_id, quantity: 1 })).status, 404);
       const add = await call(open, 'POST', '/store/cart/items', { variantId: realVariant, quantity: 1 });

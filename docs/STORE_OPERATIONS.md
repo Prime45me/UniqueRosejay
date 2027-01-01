@@ -98,6 +98,10 @@ Removes baskets and administrator sessions that expired more than 7 days ago. Th
 
 A product needs at least one active variant to be published, because the public Store hides products without one. The last active variant of a published product cannot be switched off until the product is unpublished or another variant is active. Products published earlier without an active variant stay editable and can be unpublished.
 
+The newest published products appear under **New in the Store** on the home page and the Store page. "Newest" follows the date a product was created, not the date it was published.
+
+A product marked as a **demonstration record** is never shown to customers on the live Store, even when published. Administration shows it as "Demo · hidden", and its page has a **Show it in the Store** button that removes the mark.
+
 ### Archiving and deleting a product
 
 - **Archive** hides a product from the Store and keeps everything. It can be restored later as a draft.

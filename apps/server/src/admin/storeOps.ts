@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { isIsoCurrency } from '../lib/currency.js';
 import { hasApartmentTables } from '../apartments/tables.js';
@@ -42,6 +43,9 @@ import type {
   UpdateProductBody,
   UpdateVariantBody
 } from './storeOpsSchemas.js';
+
+/** A demonstration record never appears in the public Store, even when published (see PUBLIC_PRODUCT). */
+const hiddenAsDemo = (isDemo: boolean) => isDemo && !env.STORE_SHOW_DEMO_PRODUCTS;
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
 
@@ -670,6 +674,7 @@ export async function listAdminProducts(q: AdminProductListQuery) {
       isPublished: r.is_published,
       isFeatured: r.is_featured,
       isDemo: r.is_demo,
+      hiddenAsDemo: hiddenAsDemo(r.is_demo),
       archivedAt: r.archived_at ? r.archived_at.toISOString() : null,
       sortOrder: r.sort_order,
       variantCount: r.variant_count,
@@ -787,6 +792,7 @@ export async function getAdminProduct(id: string) {
     isPublished: p.is_published,
     isFeatured: p.is_featured,
     isDemo: p.is_demo,
+    hiddenAsDemo: hiddenAsDemo(p.is_demo),
     archivedAt: p.archived_at ? p.archived_at.toISOString() : null,
     sortOrder: p.sort_order,
     createdAt: p.created_at.toISOString(),

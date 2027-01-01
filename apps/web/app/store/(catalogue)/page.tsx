@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
 import { ActiveFilters, CategoryNav, Pagination, storeHref, type CatalogueState } from '@/components/store/CatalogueControls';
 import { CollectionTiles, LookbookGrid, LookbookNote } from '@/components/store/Lookbook';
+import { NewArrivals } from '@/components/store/NewArrivals';
 import { StoreProductCard } from '@/components/store/StoreProductCard';
 import { StoreToolbar } from '@/components/store/StoreToolbar';
 import { ButtonLink } from '@/components/ui/Button';
@@ -128,6 +129,8 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
   const nothingListed = products.length === 0 && !filtering && state.page === 1;
   const showsDemo = products.some((product) => product.isDemo);
   const showControls = !catalogueEmpty && !nothingListed;
+  // With only a few products the main grid already shows them all, so it carries the "new" heading itself.
+  const fewProducts = meta.total <= 4;
   const lookbook = nothingListed ? itemsForCategory(state.category) : [];
 
   return (
@@ -251,6 +254,8 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
           ) : null}
         </div>
 
+        {landing && !fewProducts ? <NewArrivals className="mt-12" /> : null}
+
         {!showControls ? (
           landing ? null : lookbook.length ? (
             <section aria-label="Pieces" className="mt-10 space-y-6">
@@ -279,7 +284,9 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
                 {filtering
                   ? 'Matching products'
                   : landing
-                    ? 'Featured across the Store'
+                    ? fewProducts
+                      ? 'New in the Store'
+                      : 'Featured across the Store'
                     : (activeCategory?.name ?? activeGroup?.name ?? 'Products')}
               </h2>
               <p className="font-mono text-xs text-ink-muted" role="status">
