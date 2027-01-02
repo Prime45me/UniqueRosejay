@@ -4,18 +4,16 @@ import { notFound } from 'next/navigation';
 import { EnquiryBand } from '@/components/enquiry/EnquiryBand';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { CategoryNav } from '@/components/store/CatalogueControls';
+import { BuyableProducts } from '@/components/store/BuyableProducts';
 import { LookbookGrid, LookbookNote } from '@/components/store/Lookbook';
 import { Container } from '@/components/ui/Container';
 import { ImageViewerTrigger } from '@/components/ui/ImageViewer';
 import { Kicker } from '@/components/ui/Typography';
 import { categoryDirectory } from '@/lib/content';
 import { breadcrumbJsonLd, pageMetadata } from '@/lib/seo';
-import { collectionHref, COLLECTIONS, getCollection, itemsIn } from '@/lib/store/collections';
+import { collectionHref, getCollection, itemsIn, storeCategoryFor } from '@/lib/store/collections';
 
 type Params = { params: Promise<{ collection: string }> };
-
-export const dynamicParams = false;
-export const generateStaticParams = () => COLLECTIONS.map(({ slug }) => ({ collection: slug }));
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const collection = getCollection((await params).collection);
@@ -64,6 +62,7 @@ export default async function CollectionPage({ params }: Params) {
       <div className="mt-8">
         <CategoryNav groups={categoryDirectory()} active={collection.slug} />
       </div>
+      <BuyableProducts category={storeCategoryFor(collection.slug)} className="mt-12" />
       <h2 className="sr-only">Pieces in {collection.title}</h2>
       <div className="mt-8 space-y-6">
         <LookbookGrid items={itemsIn(collection.slug)} priority />

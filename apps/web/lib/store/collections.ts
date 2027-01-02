@@ -246,6 +246,9 @@ export const COLLECTIONS: Collection[] = [
 export const collectionHref = (slug: CollectionSlug) => `/store/collections/${slug}`;
 export const getCollection = (slug: string) => COLLECTIONS.find((collection) => collection.slug === slug);
 export const itemsIn = (slug: CollectionSlug) => LOOKBOOK.filter((item) => item.collections.includes(slug));
+/** The Store category whose products belong beside a section's photographs. */
+export const storeCategoryFor = (slug: CollectionSlug): LookbookItem['category'] =>
+  slug === 'bags' || slug === 'shoes' ? 'bags-shoes' : 'dresses-clothing';
 export const getLookbookItem = (slug?: string) => LOOKBOOK.find((item) => item.slug === slug);
 
 /** Pieces for a Store category or group slug, used while the catalogue lists no products there. */
