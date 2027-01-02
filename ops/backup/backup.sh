@@ -4,8 +4,10 @@
 set -Eeuo pipefail
 
 : "${DATABASE_URL:?}" "${BUCKET:?}" "${MEDIA_ORIGIN:?}"
+# Everything after the last ://, because the address on the api service was once pasted twice in a row.
+DB="postgresql://${DATABASE_URL##*://}"
 # Dump over a direct connection: Neon's pooled address is not meant for pg_dump.
-DB=${DATABASE_URL/-pooler./.}
+DB=${DB/-pooler./.}
 STORE="bucket:$BUCKET"
 STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
 WORK=$(mktemp -d)
