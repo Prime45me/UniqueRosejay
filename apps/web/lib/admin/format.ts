@@ -85,6 +85,7 @@ export function formatAuditAction(action: string): string {
     'variant.created': 'Variant created',
     'variant.updated': 'Variant updated',
     'inventory.adjusted': 'Stock adjusted',
+    'order.test_deleted': 'Test order deleted',
     'order.status_changed': 'Order status updated',
     'order.fulfilment_note_updated': 'Fulfilment note updated',
     'order.handover_recorded': 'Order handover recorded',

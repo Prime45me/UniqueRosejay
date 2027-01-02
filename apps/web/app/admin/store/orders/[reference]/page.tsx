@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminDialog, FeedbackBanner, apiErrorMessage } from '@/components/admin/AdminDialog';
 import { EmptyState, Panel, SkeletonLine, StatusPill } from '@/components/admin/AdminPrimitives';
@@ -46,6 +46,7 @@ const PAYMENT_RESULT = {
 export default function AdminOrderDetailPage() {
   const params = useParams<{ reference: string }>();
   const reference = String(params.reference ?? '');
+  const router = useRouter();
   const { hasPermission } = useAdmin();
   const canManage = hasPermission('orders:manage');
   const canAudit = hasPermission('audit:read');
@@ -64,6 +65,9 @@ export default function AdminOrderDetailPage() {
   const [handoverNote, setHandoverNote] = useState('');
   const [fulfilmentSaving, setFulfilmentSaving] = useState(false);
   const [handoverSaving, setHandoverSaving] = useState(false);
+
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const cancelling = targetStatus === 'CANCELLED';
   const noteRequired = cancelling && !restockItems;
@@ -151,6 +155,24 @@ export default function AdminOrderDetailPage() {
       setDialogError('Could not reach the administration API. Check the order history before retrying.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const deleteTestOrder = async () => {
+    if (!order) return;
+    setDeleting(true);
+    setDialogError(null);
+    try {
+      const res = await fetch(`/api/admin/store/orders/${encodeURIComponent(order.reference)}`, { method: 'DELETE', credentials: 'same-origin' });
+      if (!res.ok) {
+        setDialogError(apiErrorMessage(await res.json().catch(() => null), 'The test order could not be deleted.'));
+        return;
+      }
+      router.push('/admin/store/orders');
+    } catch {
+      setDialogError('Could not reach the administration API. Check the order list before retrying.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -244,6 +266,7 @@ export default function AdminOrderDetailPage() {
   }
 
   const addr = order.fulfilment.address;
+  const isTestOrder = order.payments.length > 0 && order.payments.every((payment) => payment.isTest);
 
   return (
     <div className="space-y-6">
@@ -260,7 +283,28 @@ export default function AdminOrderDetailPage() {
 
       <FeedbackBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-      {order.paymentStatus === 'PAID' && order.status === 'CANCELLED' ? (
+      {isTestOrder && canManage ? (
+        <section className="flex flex-col gap-3 rounded-sm border border-admin-line bg-white px-5 py-4 text-xs text-admin-charcoal sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            <strong className="text-admin-obsidian">Test order.</strong> No real money was taken.{' '}
+            {order.status === 'CANCELLED' ? 'You can delete it when you no longer need it.' : 'To delete it, cancel it first.'}
+          </p>
+          {order.status === 'CANCELLED' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDialogError(null);
+                setConfirmingDelete(true);
+              }}
+              className="shrink-0 rounded-sm border border-admin-wine/40 px-4 py-2 text-xs font-medium text-admin-wine hover:bg-admin-wine/5"
+            >
+              Delete test order
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {order.paymentStatus === 'PAID' && order.status === 'CANCELLED' && !isTestOrder ? (
         <p role="alert" className="rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-5 py-4 text-xs text-admin-wine">
           This order is cancelled, but it was paid. Refund the payment in your Paystack dashboard.
         </p>
@@ -705,6 +749,40 @@ export default function AdminOrderDetailPage() {
         </AdminDialog>
       ) : null}
 
+      {confirmingDelete ? (
+        <AdminDialog open onClose={() => setConfirmingDelete(false)} labelledBy="delete-order-title" busy={deleting}>
+          <h3 id="delete-order-title" className="font-display text-xl font-semibold text-admin-obsidian">
+            Delete test order?
+          </h3>
+          <p className="mt-2 text-xs leading-relaxed text-admin-charcoal">
+            <span className="font-mono text-admin-obsidian">{order.reference}</span>, its payments, history and email records will be deleted. This cannot be undone.
+          </p>
+          {dialogError ? (
+            <div role="alert" className="mt-4 rounded-sm border border-admin-wine/30 bg-admin-wine/5 px-3 py-2 text-xs text-admin-wine">
+              {dialogError}
+            </div>
+          ) : null}
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+            <button
+              type="button"
+              data-autofocus
+              disabled={deleting}
+              onClick={() => setConfirmingDelete(false)}
+              className="rounded-sm border border-admin-line px-4 py-2 text-xs font-medium text-admin-charcoal hover:bg-admin-linen disabled:opacity-50"
+            >
+              Keep order
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={deleteTestOrder}
+              className="rounded-sm bg-admin-wine px-4 py-2 text-xs font-medium text-white hover:bg-admin-wine-deep disabled:opacity-60"
+            >
+              {deleting ? 'Deleting…' : 'Delete test order'}
+            </button>
+          </div>
+        </AdminDialog>
+      ) : null}
     </div>
   );
 }

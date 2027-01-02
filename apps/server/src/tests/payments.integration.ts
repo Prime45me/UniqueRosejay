@@ -304,6 +304,45 @@ async function main() {
       await webhook('refund.processed', { transaction_reference: id });
       assert.equal((await notes(reference)).filter((note) => note.includes('refunded')).length, 1);
     });
+    await check('only a cancelled test order can be deleted, and only then can its product', async () => {
+      const variant = await makeProduct('GHS', '10');
+      const product = (await db.query('SELECT product_id FROM product_variants WHERE id = $1', [variant])).rows[0].product_id as string;
+      const guest = await shopper(variant);
+      const { total } = (await guest.call('GET', '/store/cart/quote?method=delivery')).data;
+      const { reference } = (await submit(guest, { expectedTotal: total })).data;
+      const path = `/admin/store/orders/${reference}`;
+      const left = async () => (await db.query('SELECT stock_quantity FROM product_variants WHERE id = $1', [variant])).rows[0].stock_quantity;
+      const remove = (browser = admin, url = path) => browser.call('DELETE', url, undefined, { origin: ORIGIN });
+
+      assert.match((await remove()).json.error.message, /Only orders paid in Paystack test mode/, 'no payment attempt: may be a real request');
+      const id = await open(guest, reference);
+      paystack.pay(id);
+      await webhook('charge.success', { reference: id });
+      assert.match((await remove()).json.error.message, /Cancel this test order first/);
+      const blocked = await remove(admin, `/admin/store/products/${product}`);
+      assert.equal(blocked.status, 409);
+      assert.ok(blocked.json.error.message.includes(reference), 'says which test order is in the way');
+      assert.equal((await admin.call('POST', `${path}/status`, { status: 'CANCELLED' })).status, 200);
+      assert.equal(await left(), 100);
+
+      await db.query('UPDATE payments SET is_test = false WHERE reference = $1', [id]);
+      assert.equal((await remove()).status, 409, 'a real payment is never deleted');
+      assert.match((await remove(admin, `/admin/store/products/${product}`)).json.error.message, /part of past orders/);
+      await db.query('UPDATE payments SET is_test = true WHERE reference = $1', [id]);
+      assert.equal((await remove(reader)).status, 403);
+      assert.equal((await remove(new Browser(API))).status, 401);
+      assert.equal((await admin.call('DELETE', path, undefined, { origin: 'https://evil.example' })).status, 403);
+
+      assert.equal((await remove()).status, 200);
+      assert.equal(await row(reference), undefined);
+      assert.equal((await db.query('SELECT 1 FROM notification_outbox WHERE event_reference = $1', [reference])).rowCount, 0);
+      assert.equal(await left(), 100, 'deleting does not change stock');
+      const log = (await db.query(`SELECT metadata FROM admin_audit_logs WHERE action = 'order.test_deleted'`)).rows;
+      assert.deepEqual([log.length, log[0].metadata.reference, JSON.stringify(log).includes('buyer@')], [1, reference, false]);
+      assert.equal(await webhook('charge.success', { reference: id }), 200, 'a late message about it is harmless');
+      assert.equal((await remove()).status, 404);
+      assert.equal((await remove(admin, `/admin/store/products/${product}`)).status, 200);
+    });
     await check('the secret key is never logged', () => {
       assert.equal(server.log().includes(FAKE_SECRET), false);
     });

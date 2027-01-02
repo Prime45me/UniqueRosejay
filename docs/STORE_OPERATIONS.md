@@ -107,6 +107,7 @@ A product marked as a **demonstration record** is never shown to customers on th
 - **Archive** hides a product from the Store and keeps everything. It can be restored later as a draft.
 - **Delete** is permanent and has no undo. It removes the product, its variants, its images and its stock history, and takes it out of customers' baskets. Uploaded image files are removed too, unless another product uses them.
 - A product that is part of any order, including a cancelled one, cannot be deleted: the request returns `409` and changes nothing. Archive it instead, so past orders stay complete.
+- **Test orders** are the exception. An order whose payments were all made in Paystack's test mode has a **Delete test order** button once it is cancelled (`DELETE /api/admin/store/orders/:reference`, `orders:manage`). It removes the order with its payments, history and email records, and leaves an `order.test_deleted` audit entry. Stock history stays. After that the product can be deleted. Real orders, and orders with no payment attempt, can never be deleted.
 - If a customer orders while an administrator deletes, only one succeeds.
 - The audit log keeps a `product.deleted` entry with the name, address, price, SKUs and last stock levels.
 

@@ -185,7 +185,7 @@ It currently holds only demonstration products and has migrations `0001`–`0009
 - [ ] An `admin` account can view but not change records
 - [ ] An uploaded product image appears in the Store, can be replaced and deleted, and another is still there **after a redeploy**
 - [ ] `/robots.txt` and `/sitemap.xml` show the real domain
-- [ ] Backups of the database and media folder run, and a restore has been tried
+- [ ] Backups of the database and photographs run, and a restore has been tried (see `BACKUPS.md`)
 
 ## Later releases and rollback
 

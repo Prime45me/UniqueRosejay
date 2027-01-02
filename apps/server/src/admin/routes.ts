@@ -57,6 +57,7 @@ import {
   recordAdminOrderHandover,
   updateAdminProductImage,
   uploadAdminProductImage,
+  deleteTestOrder,
   transitionAdminOrderStatus,
   updateAdminOrderFulfilment,
   updateAdminProduct,
@@ -808,6 +809,19 @@ adminRouter.get(
   requireAdminAuth,
   requirePermission('orders:read'),
   asyncHandler(async (_req, res) => sendData(res, await listAdminNotificationOutbox()))
+);
+
+adminRouter.delete(
+  '/store/orders/:reference',
+  requireAllowedOrigin,
+  adminApiLimit,
+  requireAdminAuth,
+  requirePermission('orders:manage'),
+  validate('params', adminOrderRefParams),
+  asyncHandler(async (req, res) => {
+    const { admin } = getAdminContext(req);
+    sendData(res, await deleteTestOrder(admin, String(req.params.reference), req.ip ? String(req.ip) : null));
+  })
 );
 
 adminRouter.post(

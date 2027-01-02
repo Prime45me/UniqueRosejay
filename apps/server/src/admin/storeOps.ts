@@ -1150,6 +1150,55 @@ export async function updateAdminProduct(
   }
 }
 
+/** True for an order `o` paid for only in Paystack's test mode. An order with no payment attempt may be a real request. */
+const TEST_ORDER = '(SELECT coalesce(bool_and(p.is_test), false) FROM payments p WHERE p.order_id = o.id)';
+
+/**
+ * Permanently deletes a cancelled order that was only ever paid for in Paystack's test mode. Every other order
+ * is refused, because it is a business record. Cancelling first settles the stock; its history entries stay.
+ */
+export async function deleteTestOrder(actor: AuthenticatedAdmin, reference: string, ipAddress: string | null) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string; status: OrderStatus; currency: string; items_subtotal: string; is_test: boolean }>(
+      `SELECT o.id, o.status, o.currency, o.items_subtotal::text, ${TEST_ORDER} AS is_test FROM orders o WHERE o.reference = $1 FOR UPDATE OF o`,
+      [reference]
+    );
+    const order = rows[0];
+    if (!order) throw ApiError.notFound('Order not found.');
+    if (!order.is_test) throw ApiError.conflict('Only orders paid in Paystack test mode can be deleted. Real orders are kept as business records.');
+    if (order.status !== 'CANCELLED') throw ApiError.conflict('Cancel this test order first, so its stock is settled. Then delete it.');
+
+    await client.query('UPDATE stock_adjustments SET order_id = NULL WHERE order_id = $1', [order.id]);
+    await client.query('DELETE FROM notification_outbox WHERE event_reference = $1', [reference]);
+    await client.query('DELETE FROM payments WHERE order_id = $1', [order.id]);
+    await client.query('DELETE FROM order_fulfilment_history WHERE order_id = $1', [order.id]);
+    await client.query('DELETE FROM order_status_history WHERE order_id = $1', [order.id]);
+    const items = await client.query<{ sku: string; quantity: number }>('DELETE FROM order_items WHERE order_id = $1 RETURNING sku, quantity', [order.id]);
+    await client.query('DELETE FROM orders WHERE id = $1', [order.id]);
+    await recordAuditLog(
+      {
+        actorAdminId: actor.id,
+        actorLabel: actor.email,
+        action: 'order.test_deleted',
+        entityType: 'order',
+        entityId: order.id,
+        metadata: { reference, itemsSubtotal: order.items_subtotal, currency: order.currency.trim(), items: items.rows },
+        ipAddress
+      },
+      client
+    );
+    await client.query('COMMIT');
+    return { deleted: true, reference };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    mapPgError(err, 'deleting test order');
+  } finally {
+    client.release();
+  }
+}
+
 /**
  * Permanently deletes a product that has never been ordered, with its variants, images and stock history.
  * A product on any order is refused: past orders keep pointing at it, so it can only be archived.
@@ -1179,8 +1228,17 @@ export async function deleteAdminProduct(actor: AuthenticatedAdmin, id: string, 
       'SELECT sku, stock_quantity FROM product_variants WHERE product_id = $1 ORDER BY id FOR UPDATE',
       [id]
     );
-    const ordered = await client.query('SELECT 1 FROM order_items WHERE product_id = $1 LIMIT 1', [id]);
-    if (ordered.rowCount) {
+    const ordered = await client.query<{ reference: string; is_test: boolean }>(
+      `SELECT o.reference, ${TEST_ORDER} AS is_test FROM orders o WHERE o.id IN (SELECT order_id FROM order_items WHERE product_id = $1) ORDER BY o.created_at`,
+      [id]
+    );
+    if (ordered.rows.length) {
+      const references = ordered.rows.map((order) => order.reference);
+      if (ordered.rows.every((order) => order.is_test)) {
+        throw ApiError.conflict(
+          `This product is only in test orders (${references.slice(0, 5).join(', ')}${references.length > 5 ? ' and others' : ''}). Open each one under Orders, cancel it if needed and choose "Delete test order". Then delete the product.`
+        );
+      }
       throw ApiError.conflict(
         product.archived_at
           ? 'This product is part of past orders, so it cannot be deleted. It is archived and hidden from the Store.'
