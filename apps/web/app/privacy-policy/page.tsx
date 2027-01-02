@@ -98,7 +98,7 @@ const sections = (onlinePayment: boolean, orderEmails: boolean): PolicySection[]
           personal information, it is so that they can provide that service to us.
           {EMAILJS ? ' Enquiries sent through this website are delivered to us by an email delivery service, EmailJS.' : ''}
           {onlinePayment ? ' When you pay online, we send Paystack your email address, the amount and your order reference so that it can process the payment.' : ''}
-          {orderEmails ? ' Emails about your order or enquiry are sent for us by an email delivery service, Resend, which receives your contact details and the content of the email.' : ''}
+          {orderEmails ? ' Emails about your order, enquiry or reservation request are sent for us by an email delivery service, Resend, which receives your contact details and the content of the email.' : ''}
         </p>
         <p>
           We may also share information where the law requires it, or where it is reasonably needed to protect people, property or legal

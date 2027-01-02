@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from '../db/client.js';
+import { queueStayEmails } from '../emails/outbox.js';
 import { ApiError } from '../lib/http.js';
 import { hashToken, newToken, safeEqualHex } from '../lib/security.js';
 import type { StayDivision } from './division.js';
@@ -13,7 +14,7 @@ import type { StayRequestBody } from './schemas.js';
  * price or takes a payment, and only an administrator can move it to CONFIRMED.
  *
  * Integrity:
- *  - The request, its first history entry and its notification record are written in one transaction.
+ *  - The request, its first history entry and its queued emails are written in one transaction.
  *  - Repeating a submission with the same idempotency key returns the first request.
  *  - A partial unique index refuses a second open request by the same person for the same stay, including when
  *    both arrive at once.
@@ -28,19 +29,6 @@ function newReference({ referencePrefix }: StayDivision) {
 }
 
 export const reservationCookieName = (reference: string) => `urj_stay_${reference}`;
-
-/**
- * Records the event in the shared notification outbox. No email or SMS provider is connected, so it is stored
- * as NOT_CONFIGURED and nothing is sent.
- */
-export async function recordStayNotification(client: PoolClient, division: StayDivision, event: string, reference: string, recipient: string) {
-  const type = `${division.event}_${event}`;
-  await client.query(
-    `INSERT INTO notification_outbox (notification_type, event_reference, recipient_address, template_id, delivery_status)
-     VALUES ($1, $2, $3, $4, 'NOT_CONFIGURED')`,
-    [type, reference, recipient, type.toLowerCase()]
-  );
-}
 
 export function capacityError(name: string, maxGuests: number) {
   const message = `${name} takes up to ${maxGuests} guest${maxGuests === 1 ? '' : 's'}`;
@@ -94,7 +82,7 @@ export async function createStayRequest(division: StayDivision, body: StayReques
        VALUES ($1, 'REQUESTED', 'Request submitted by the guest; nothing confirmed and no payment taken', 'guest')`,
       [rows[0].id]
     );
-    await recordStayNotification(client, division, 'RECEIVED', reference, email);
+    await queueStayEmails(client, division, 'RECEIVED', reference, email);
     await client.query('COMMIT');
     return { reference, status: 'REQUESTED', accessToken, replayed: false };
   } catch (error) {

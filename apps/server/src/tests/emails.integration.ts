@@ -1,5 +1,5 @@
 /*
- * Order and enquiry emails, over real HTTP against a real PostgreSQL database and local stand-ins for Resend and Paystack.
+ * Order, enquiry and reservation emails, over real HTTP against a real PostgreSQL database and local stand-ins for Resend and Paystack.
  *
  *   TEST_DATABASE_URL=postgresql://…/uniquerosejay_test npm run test:emails -w apps/server
  *
@@ -33,6 +33,8 @@ async function main() {
     CORS_ORIGINS: ORIGIN,
     STORE_SHOW_DEMO_PRODUCTS: 'false',
     STORE_ORDERS_ENABLED: 'true',
+    HOTEL_RESERVATIONS_ENABLED: 'true',
+    APARTMENT_RESERVATIONS_ENABLED: 'true',
     PAYSTACK_SECRET_KEY: FAKE_SECRET,
     PAYSTACK_TEST_ORIGIN: paystack.origin,
     PAYMENT_HOLD_MINUTES: '60',
@@ -52,6 +54,12 @@ async function main() {
     await db.query(`DELETE FROM notification_outbox WHERE event_reference IN (SELECT reference FROM orders WHERE contact_email LIKE '%@${DOMAIN}')`);
     await db.query(`DELETE FROM notification_outbox WHERE event_reference IN (SELECT reference FROM customer_enquiries WHERE email LIKE '%@${DOMAIN}')`);
     await db.query(`DELETE FROM customer_enquiries WHERE email LIKE '%@${DOMAIN}'`);
+    for (const owner of ['hotel', 'apartment']) {
+      await db.query(`DELETE FROM notification_outbox WHERE event_reference IN (SELECT reference FROM ${owner}_reservations WHERE guest_email LIKE '%@${DOMAIN}')`);
+      await db.query(`DELETE FROM ${owner}_reservation_status_history WHERE reservation_id IN (SELECT id FROM ${owner}_reservations WHERE guest_email LIKE '%@${DOMAIN}')`);
+      await db.query(`DELETE FROM ${owner}_reservations WHERE guest_email LIKE '%@${DOMAIN}'`);
+      await db.query(`DELETE FROM ${owner}s WHERE slug = 'email-test-stay'`);
+    }
     await db.query(`DELETE FROM stock_adjustments WHERE order_id IN ${mine} OR product_id IN (SELECT id FROM products WHERE slug LIKE 'email-test-%')`);
     for (const table of ['payments', 'order_fulfilment_history', 'order_status_history', 'order_items']) await db.query(`DELETE FROM ${table} WHERE order_id IN ${mine}`);
     await db.query(`DELETE FROM orders WHERE contact_email LIKE '%@${DOMAIN}'`);
@@ -183,6 +191,58 @@ async function main() {
       await db.query(`UPDATE notification_outbox SET delivery_status = 'FAILED' WHERE event_reference = $1 AND notification_type LIKE 'STAFF%'`, [reference]);
       assert.deepEqual(await shown(), [true]);
     });
+
+    console.log('Reservation requests');
+    for (const owner of ['hotel', 'apartment'] as const) {
+      await check(`a ${owner} request emails the guest and staff; a decision emails the guest`, async () => {
+        await db.query(`INSERT INTO ${owner}s (name, slug, location, summary, description, is_published) VALUES ('Test & Stay', 'email-test-stay', 'Accra', 'Summary', 'Description', true)`);
+        const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+        const ask = async (offset: number) => {
+          const res = await new Browser(API).call('POST', `/${owner}-reservations`, {
+            idempotencyKey: randomUUID(), [`${owner}Slug`]: 'email-test-stay', checkIn: day(offset), checkOut: day(offset + 2), guests: 2,
+            contact: { name: 'Esi Boateng', email: `guest@${DOMAIN}`, phone: '+233 20 000 0000' }, specialRequests: 'Cot <script>alert(1)</script>', website: ''
+          });
+          assert.equal(res.status, 201, JSON.stringify(res.json));
+          return res.data.reference as string;
+        };
+        const reference = await ask(10);
+        await settled(reference);
+        const event = `${owner.toUpperCase()}_RESERVATION`;
+        assert.deepEqual(await states(reference), [`${event}_RECEIVED SENT`, `STAFF_${event}_RECEIVED SENT`]);
+        const [guest, staff] = [`guest@${DOMAIN}`, `staff@${DOMAIN}`].map((to) => mail(reference).find((email) => email.to[0] === to)!);
+        assert.deepEqual([guest.reply_to, staff.reply_to], [`hello@${DOMAIN}`, `guest@${DOMAIN}`]);
+        assert.match(guest.text, /^Hello Esi,$/m);
+        assert.match(guest.text, /not yet a confirmed booking/);
+        assert.match(guest.text, /: Test & Stay$/m);
+        assert.equal(guest.text.includes('Cot'), false, 'a guest email repeats no free text');
+        assert.match(staff.text, /Cot <script>/);
+        const { id } = (await db.query(`SELECT id FROM ${owner}_reservations WHERE reference = $1`, [reference])).rows[0];
+        assert.ok(staff.text.includes(`${ORIGIN}/admin/${owner}s/reservations/${id}`));
+        const decide = (target: string, status: string) => admin.call('PATCH', `/admin/${owner}-reservations/${target}`, { status, note: 'Private reason' });
+        assert.equal((await decide(id, 'IN_REVIEW')).status, 200);
+        assert.equal((await queue(reference)).length, 2, 'starting a review sends nothing');
+        const confirmed = await decide(id, 'CONFIRMED');
+        assert.equal(confirmed.data.emailReady, true);
+        await settled(reference);
+        assert.match(mail(reference).at(-1)!.subject, /^Your stay is confirmed/);
+        assert.equal((await decide(id, 'CANCELLED')).status, 200);
+        await settled(reference);
+        assert.match(mail(reference).at(-1)!.subject, /has been cancelled$/);
+        const other = await ask(20);
+        const otherId = (await db.query(`SELECT id FROM ${owner}_reservations WHERE reference = $1`, [other])).rows[0].id;
+        assert.equal((await decide(otherId, 'DECLINED')).status, 200);
+        await settled(other);
+        assert.match(mail(other).at(-1)!.subject, /^We could not accept/);
+        const all = [...mail(reference), ...mail(other)];
+        assert.equal(all.length, 7);
+        for (const email of all) {
+          assert.equal(/<script|Private reason|undefined|null|Invalid/.test(email.html), false);
+          assert.equal(/Private reason|undefined|null|Invalid/.test(email.text + email.subject), false);
+        }
+        const events = (await admin.call('GET', '/admin/notifications')).data.events.filter((item: any) => item.reference === reference);
+        assert.deepEqual(events.map((item: any) => item.type), [`${event}_CANCELLED`, `${event}_CONFIRMED`, `${event}_RECEIVED`]);
+      });
+    }
 
     console.log('Paid orders');
     await save({ deliveryCharge: '30', taxPercent: '15' });

@@ -1,7 +1,9 @@
+import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
+import { queueStayEmails } from '../emails/outbox.js';
+import type { StayEvent } from '../emails/templates.js';
 import { ApiError } from '../lib/http.js';
 import type { StayDivision } from '../stays/division.js';
-import { recordStayNotification } from '../stays/requests.js';
 import type { ReservationListQuery, ReservationStatus, UpdateReservationBody } from './staySchemas.js';
 import { auditStay, stayTransaction, type Actor } from './stayTools.js';
 
@@ -44,8 +46,9 @@ export function createStayRequestAdmin(division: StayDivision, { auditPrefix, ex
         [id]
       ),
       pool.query(
-        `SELECT id::text, notification_type AS "notificationType", delivery_status AS "deliveryStatus", created_at AS "createdAt"
-           FROM notification_outbox WHERE event_reference = $1 ORDER BY created_at DESC, id DESC`,
+        `SELECT id::text, notification_type AS "notificationType", delivery_status AS "deliveryStatus",
+                failure_message AS "failure", coalesce(delivered_at, created_at) AS "createdAt"
+           FROM notification_outbox WHERE event_reference = $1 ORDER BY id DESC`,
         [reservation.reference]
       )
     ]);
@@ -53,7 +56,8 @@ export function createStayRequestAdmin(division: StayDivision, { auditPrefix, ex
       ...reservation,
       allowedStatuses: TRANSITIONS[reservation.status as ReservationStatus],
       history: history.rows,
-      outbox: outbox.rows
+      outbox: outbox.rows,
+      emailReady: env.email !== null
     };
   };
 
@@ -112,7 +116,7 @@ export function createStayRequestAdmin(division: StayDivision, { auditPrefix, ex
              VALUES ($1, $2, $3, $4, $5)`,
             [id, input.status, input.note || null, actor.admin.id, actor.admin.email]
           );
-          if (input.status !== 'IN_REVIEW') await recordStayNotification(client, division, input.status, current.reference, current.guest_email);
+          if (input.status !== 'IN_REVIEW') await queueStayEmails(client, division, input.status as StayEvent, current.reference, current.guest_email);
           await auditStay(client, actor, `${auditPrefix}.status_changed`, entity, id, {
             reference: current.reference,
             before: { status: current.status },

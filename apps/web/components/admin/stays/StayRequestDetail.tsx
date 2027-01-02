@@ -18,11 +18,20 @@ const actionsFor = (held: string): Record<ReservationStatus, { button: string; t
   CONFIRMED: {
     button: 'Confirm stay',
     title: 'Confirm this stay?',
-    description: `The system does not check that ${held === 'apartment' ? 'an apartment' : 'a room'} is free. Confirm only when URJ has checked the ${held}, agreed the rate and terms, and told the guest.`
+    description: `The system does not check that ${held === 'apartment' ? 'an apartment' : 'a room'} is free. Confirm only when URJ has checked the ${held}, and agreed the rate and terms with the guest.`
   },
   DECLINED: { button: 'Decline', title: 'Decline this request?', description: 'This is final. The guest would have to send a new request.' },
   CANCELLED: { button: 'Cancel request', title: 'Cancel this request?', description: 'This is final. The guest would have to send a new request.' }
 });
+
+const EMAIL_RESULT = { PENDING: 'Waiting to send', NOT_CONFIGURED: 'Not sent', SENT: 'Sent', FAILED: 'Failed' };
+const emailName = (type: string) =>
+  ({
+    RECEIVED: type.startsWith('STAFF_') ? 'Staff: new request' : 'Guest: request received',
+    CONFIRMED: 'Guest: stay confirmed',
+    DECLINED: 'Guest: request declined',
+    CANCELLED: 'Guest: request cancelled'
+  })[type.split('_').pop()!] ?? type;
 
 /** One reservation request: what the guest asked, its history, the decision and staff notes. */
 export function StayRequestDetail({ division }: { division: StayDivision }) {
@@ -145,7 +154,11 @@ export function StayRequestDetail({ division }: { division: StayDivision }) {
                 <p>This account has read-only access to reservation requests.</p>
               ) : request.allowedStatuses.length ? (
                 <>
-                  <p>Contact the guest yourself: changing the status sends no email or SMS.</p>
+                  <p>
+                    {request.emailReady
+                      ? 'Confirming, declining or cancelling emails the guest. Starting a review does not.'
+                      : 'Contact the guest yourself: email is not connected, so changing the status sends nothing.'}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {request.allowedStatuses.map((status) => (
                       <button
@@ -199,13 +212,21 @@ export function StayRequestDetail({ division }: { division: StayDivision }) {
             </div>
           </Panel>
 
-          <Panel kicker="Notifications" title="Email and SMS">
-            <p className="px-5 pt-4 text-xs leading-relaxed text-admin-muted">No email or SMS provider is connected, so nothing has been sent. Each event is only recorded.</p>
+          <Panel kicker="Notifications" title="Emails">
+            {request.emailReady ? null : (
+              <p className="px-5 pt-4 text-xs leading-relaxed text-admin-muted">Email is not connected, so new events are only recorded.</p>
+            )}
             <ul className="divide-y divide-admin-line pb-2">
               {request.outbox.map((event) => (
                 <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs">
-                  <span className="min-w-0 break-all font-mono text-[11px] text-admin-obsidian">{event.notificationType}</span>
-                  <StatusPill label={event.deliveryStatus === 'NOT_CONFIGURED' ? 'Not sent' : event.deliveryStatus} tone="pending" />
+                  <span className="min-w-0">
+                    <span className="block text-admin-obsidian">{emailName(event.notificationType)}</span>
+                    <span className="break-words text-admin-muted">
+                      {formatDateTime(event.createdAt)}
+                      {event.failure ? ` · ${event.failure}` : ''}
+                    </span>
+                  </span>
+                  <StatusPill label={EMAIL_RESULT[event.deliveryStatus]} tone={event.deliveryStatus === 'SENT' ? 'positive' : event.deliveryStatus === 'FAILED' ? 'negative' : 'pending'} />
                 </li>
               ))}
             </ul>
@@ -216,7 +237,7 @@ export function StayRequestDetail({ division }: { division: StayDivision }) {
       <ConfirmDialog
         open={target !== null}
         title={target ? actions[target].title : ''}
-        description={target ? actions[target].description : ''}
+        description={target ? `${actions[target].description}${request.emailReady && target !== 'IN_REVIEW' ? ' The guest is emailed at once.' : ''}` : ''}
         confirmLabel={target ? actions[target].button : ''}
         destructive={target === 'DECLINED' || target === 'CANCELLED'}
         busy={busy}

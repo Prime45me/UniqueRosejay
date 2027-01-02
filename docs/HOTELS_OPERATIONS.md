@@ -16,7 +16,7 @@ Keep requests closed until URJ has decided the items marked "before requests ope
 
 1. `/hotels` lists published hotels. `/hotels/[slug]` shows the location, description, photographs, accommodation categories and facilities that were recorded; an empty section is left out.
 2. `/hotels/[slug]/reserve` takes the accommodation choice (or "No preference"), dates, guests, contact details and additional requests.
-3. `/hotels/reservations/[reference]` shows the reference, the status and what was asked for. It opens only in the browser that sent the request. No email is sent.
+3. `/hotels/reservations/[reference]` shows the reference, the status and what was asked for. It opens only in the browser that sent the request.
 
 ## Administrator workflow
 
@@ -46,7 +46,7 @@ Confirming records a decision made by staff. Check the room and tell the guest f
 
 ## Notifications
 
-The bell in the admin area counts new reservation requests and enquiries. New requests and decisions are also written to `notification_outbox` as `NOT_CONFIGURED`. No email or SMS is sent.
+The bell in the admin area counts new reservation requests and enquiries. Once email is set up, the guest is emailed about a new request and each decision (not when a review starts), and staff about each new request. See "Order emails" in `STORE_OPERATIONS.md`. No SMS is sent.
 
 ## Audit
 

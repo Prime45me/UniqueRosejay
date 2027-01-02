@@ -46,7 +46,7 @@ async function main() {
   await db.connect();
   const clear = async () => {
     await db.query('TRUNCATE apartment_reservation_status_history, apartment_reservations, apartment_images, apartments RESTART IDENTITY');
-    await db.query("DELETE FROM notification_outbox WHERE notification_type LIKE 'APARTMENT_%'");
+    await db.query("DELETE FROM notification_outbox WHERE notification_type LIKE '%APARTMENT_%'");
   };
   await clear();
   await db.query('TRUNCATE admin_audit_logs, admin_sessions, admin_users RESTART IDENTITY CASCADE');
@@ -212,8 +212,11 @@ async function main() {
       assert.deepEqual([rows[0].status, rows[0].internal_notes, rows[0].check_in, rows[0].check_out, rows[0].guest_email], ['REQUESTED', null, day(10), day(12), 'guest@urj.invalid']);
       assert.ok(![...guest.cookies.values()].includes(rows[0].access_token_hash), 'only a hash of the access token is stored');
       assert.equal(await count('apartment_reservation_status_history WHERE reservation_id = $1', [reservationId]), 1);
-      const outbox = await db.query('SELECT notification_type, delivery_status FROM notification_outbox WHERE event_reference = $1', [reference]);
-      assert.deepEqual(outbox.rows, [{ notification_type: 'APARTMENT_RESERVATION_RECEIVED', delivery_status: 'NOT_CONFIGURED' }]);
+      const outbox = await db.query('SELECT notification_type, delivery_status FROM notification_outbox WHERE event_reference = $1 ORDER BY id', [reference]);
+      assert.deepEqual(outbox.rows, [
+        { notification_type: 'APARTMENT_RESERVATION_RECEIVED', delivery_status: 'NOT_CONFIGURED' },
+        { notification_type: 'STAFF_APARTMENT_RESERVATION_RECEIVED', delivery_status: 'NOT_CONFIGURED' }
+      ]);
     });
 
     await check('only the browser that made the request can read it', async () => {

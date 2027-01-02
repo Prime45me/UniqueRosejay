@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
 import type { OrderEmailType } from './outbox.js';
 
-/* The wording and layout of order and enquiry emails. Every value from a customer or the catalogue is escaped. */
+/* The wording and layout of order, enquiry and reservation emails. Every value from a customer or the catalogue is escaped. */
 
 export interface EmailOrder {
   reference: string;
@@ -48,6 +48,9 @@ function greeting(name: string) {
   const plain = name.trim();
   return /^[\p{L}\p{M}'’. -]{1,60}$/u.test(plain) && !/\.\S/.test(plain) ? `Hello ${plain.split(/\s+/)[0]},` : 'Hello,';
 }
+
+const closingFor = (record: 'order' | 'request', canReply: boolean) =>
+  canReply ? `Questions? Reply to this email and include your ${record} reference.` : 'This address does not receive replies. Please use the contact page on our website.';
 
 const CUSTOMER: Record<string, (order: EmailOrder) => { subject: string; heading: string; lines: string[] }> = {
   ORDER_RECEIVED: (o) => ({
@@ -128,7 +131,7 @@ export function renderOrderEmail(type: OrderEmailType, order: EmailOrder, canRep
       ]
     : [];
   const link = staff && env.corsOrigins[0] ? `${env.corsOrigins[0]}/admin/store/orders/${order.reference}` : null;
-  const closing = staff ? null : canReply ? 'Questions? Reply to this email and include your order reference.' : 'This address does not receive replies. Please use the contact page on our website.';
+  const closing = staff ? null : closingFor('order', canReply);
 
   const row = (label: string, value: string, bold = false) =>
     `<tr><td style="padding:6px 12px 6px 0;${bold ? 'font-weight:bold' : ''}">${escape(label)}</td><td align="right" style="padding:6px 0;white-space:nowrap;${bold ? 'font-weight:bold' : ''}">${escape(value)}</td></tr>`;
@@ -154,6 +157,36 @@ ${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(cl
   return { subject, html, text };
 }
 
+interface Message {
+  subject: string;
+  heading: string;
+  lines: string[];
+  title: string;
+  details: [string, string][];
+  /** Free text, shown to staff only. */
+  quote?: string | null;
+  link?: { url: string; label: string } | null;
+  closing?: string;
+}
+
+function renderMessage({ subject, heading, lines, title, details, quote, link, closing }: Message) {
+  const html = page(subject, heading, `${lines.map((line) => `<p style="margin:0 0 12px">${escape(line)}</p>`).join('\n')}
+<p style="margin:18px 0 6px"><strong>${escape(title)}</strong></p>
+${details.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px">${label}: ${escape(value)}</p>`).join('\n')}
+${quote ? `<p style="margin:16px 0 0;padding:14px 16px;background:#f5f2ee;white-space:pre-wrap">${escape(quote)}</p>` : ''}
+${link ? button(link.url, link.label) : ''}
+${closing ? `<p style="margin:22px 0 0;font-size:13px;color:#6b645c">${escape(closing)}</p>` : ''}`);
+  const text = [
+    'Unique RoseJay Enterprises', '', heading, '', ...lines, '', title, ...details.map(([label, value]) => `${label}: ${value}`),
+    ...(quote ? ['', quote] : []),
+    ...(link ? ['', `${link.label}: ${link.url}`] : []),
+    ...(closing ? ['', closing] : [])
+  ].join('\n');
+  return { subject, html, text };
+}
+
+const adminLink = (path: string, label: string) => (env.corsOrigins[0] ? { url: `${env.corsOrigins[0]}/admin/${path}`, label } : null);
+
 export interface EmailEnquiry {
   id: string;
   reference: string;
@@ -165,21 +198,83 @@ export interface EmailEnquiry {
 }
 
 /** Tells staff about a new website enquiry. Replying to it writes to the visitor. */
-export function renderEnquiryEmail(enquiry: EmailEnquiry) {
-  const subject = `New ${enquiry.category === 'General inquiry' ? 'general' : enquiry.category} enquiry ${enquiry.reference}`;
-  const heading = 'New website enquiry';
-  const intro = 'Someone has sent an enquiry through the website. Reply to this email to answer them.';
-  const details = [['Name', enquiry.name], ['Email', enquiry.email], ['Phone', enquiry.phone ?? 'Not given']];
-  const link = env.corsOrigins[0] ? `${env.corsOrigins[0]}/admin/enquiries/${enquiry.id}` : null;
-  const html = page(subject, heading, `<p style="margin:0 0 12px">${intro}</p>
-<p style="margin:18px 0 6px"><strong>Enquiry ${escape(enquiry.reference)}</strong></p>
-${details.map(([label, value]) => `<p style="margin:0 0 4px;font-size:14px">${label}: ${escape(value)}</p>`).join('\n')}
-<p style="margin:16px 0 0;padding:14px 16px;background:#f5f2ee;white-space:pre-wrap">${escape(enquiry.message)}</p>
-${link ? button(link, 'Open the enquiry') : ''}`);
-  const text = [
-    'Unique RoseJay Enterprises', '', heading, '', intro, '', `Enquiry ${enquiry.reference}`,
-    ...details.map(([label, value]) => `${label}: ${value}`), '', enquiry.message,
-    ...(link ? ['', `Open the enquiry: ${link}`] : [])
-  ].join('\n');
-  return { subject, html, text };
+export const renderEnquiryEmail = (enquiry: EmailEnquiry) =>
+  renderMessage({
+    subject: `New ${enquiry.category === 'General inquiry' ? 'general' : enquiry.category} enquiry ${enquiry.reference}`,
+    heading: 'New website enquiry',
+    lines: ['Someone has sent an enquiry through the website. Reply to this email to answer them.'],
+    title: `Enquiry ${enquiry.reference}`,
+    details: [['Name', enquiry.name], ['Email', enquiry.email], ['Phone', enquiry.phone ?? 'Not given']],
+    quote: enquiry.message,
+    link: adminLink(`enquiries/${enquiry.id}`, 'Open the enquiry')
+  });
+
+export type StayEvent = 'RECEIVED' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
+
+export interface EmailStay {
+  id: string;
+  reference: string;
+  listing: string;
+  room_type: string | null;
+  check_in: string;
+  check_out: string;
+  guests: number;
+  guest_name: string;
+  guest_email: string;
+  guest_phone: string;
+  special_requests: string | null;
+}
+
+const GUEST: Record<StayEvent, (reference: string, held: string) => { subject: string; heading: string; lines: string[] }> = {
+  RECEIVED: (reference, held) => ({
+    subject: `We have received your reservation request ${reference}`,
+    heading: 'Reservation request received',
+    lines: [
+      'Thank you. We have received your request and will contact you about availability, the rate and the terms.',
+      `This is not yet a confirmed booking: no ${held} is held for you and no payment has been taken.`
+    ]
+  }),
+  CONFIRMED: (reference) => ({
+    subject: `Your stay is confirmed: ${reference}`,
+    heading: 'Your stay is confirmed',
+    lines: ['We have confirmed this stay. No payment has been taken on our website.']
+  }),
+  DECLINED: (reference, held) => ({
+    subject: `We could not accept your reservation request ${reference}`,
+    heading: 'Request not accepted',
+    lines: [`We are sorry, but we could not accept this request. No ${held} is held for you.`, 'You are welcome to ask about other dates.']
+  }),
+  CANCELLED: (reference, held) => ({
+    subject: `Your reservation request ${reference} has been cancelled`,
+    heading: 'Reservation cancelled',
+    lines: [`This reservation has been cancelled. No ${held} is held for you.`, 'Contact us if you did not expect this.']
+  })
+};
+
+const stayDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Without `staff`, the guest's email: it repeats none of the free text from the form. */
+export function renderStayEmail(owner: 'hotel' | 'apartment', event: StayEvent, staff: boolean, stay: EmailStay, canReply: boolean) {
+  const details: [string, string][] = [
+    [owner === 'hotel' ? 'Hotel' : 'Apartment', stay.listing],
+    ...(owner === 'hotel' ? [['Accommodation', stay.room_type ?? 'No preference'] as [string, string]] : []),
+    ['Check-in', stayDate(stay.check_in)],
+    ['Check-out', stayDate(stay.check_out)],
+    ['Guests', String(stay.guests)]
+  ];
+  const title = `Request ${stay.reference}`;
+  if (staff) {
+    return renderMessage({
+      subject: `New ${owner} reservation request ${stay.reference}`,
+      heading: `New ${owner} reservation request`,
+      lines: ['A guest has asked about a stay. Nothing is booked yet. Check availability, then contact them. Replying to this email writes to the guest.'],
+      title,
+      details: [...details, ['Name', stay.guest_name], ['Email', stay.guest_email], ['Phone', stay.guest_phone]],
+      quote: stay.special_requests,
+      link: adminLink(`${owner}s/reservations/${stay.id}`, 'Open the request')
+    });
+  }
+  const { lines, ...rest } = GUEST[event](stay.reference, owner === 'hotel' ? 'room' : 'apartment');
+  return renderMessage({ ...rest, lines: [greeting(stay.guest_name), ...lines], title, details, closing: closingFor('request', canReply) });
 }

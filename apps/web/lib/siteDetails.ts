@@ -9,7 +9,7 @@ export interface SiteDetails {
   apartmentRequestsOpen: boolean;
   /** True while the Store takes payment at checkout. */
   onlinePaymentOpen: boolean;
-  /** True while order emails are sent through Resend. */
+  /** True while emails to customers and guests are sent through Resend. */
   orderEmailsOpen: boolean;
 }
 

@@ -8,7 +8,8 @@
 
 - Customers are emailed about order requests, payments and cancellations; staff are emailed about website enquiries, new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
 - `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
-- Not built yet: emails for hotel and apartment requests and password resets.
+- Guests are emailed about hotel and apartment requests and decisions, and staff about new requests.
+- Not built yet: password resets by email.
 
 ## Image storage with Cloudinary (2027-01-01)
 

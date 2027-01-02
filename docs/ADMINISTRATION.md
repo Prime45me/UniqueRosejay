@@ -55,7 +55,7 @@ Remove-Item Env:ADMIN_PROVISION_PASSWORD
   - Main currency: suggested for new products. Existing prices are never converted.
   - Low-stock level: used by the Store, inventory, dashboard and reports.
   - Delivery charge and tax (migration `0011`): added at checkout. Checkout takes payment only while both are set and Paystack is configured; clearing one returns it to order requests. See `docs/STORE_OPERATIONS.md`.
-  - Staff alert email: receives enquiry and order alerts once email is set up (see `STORE_OPERATIONS.md`, Order emails). Hotel and apartment reservation requests are not emailed yet. The address is never public.
+  - Staff alert email: receives enquiry, reservation request and order alerts once email is set up (see `STORE_OPERATIONS.md`, Order emails). The address is never public.
 - **Your account** (any role): where you are signed in, sign out everywhere, and change your password. A `super_admin` can also change their own name.
 
 Changes are audited as `settings.updated`. Contact values are not copied into the audit log. Before migration `0010` is applied everything works as before, and saving returns `503 SETTINGS_NOT_READY`.

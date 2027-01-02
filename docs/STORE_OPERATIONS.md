@@ -321,6 +321,8 @@ Sent through Resend from `EMAIL_FROM` when `RESEND_API_KEY` is set on the API. W
 | Not paid in time | Not paid, order cancelled | - |
 | Late, second or wrong payment | - | Payment needs checking |
 | Website enquiry | - | New enquiry, with the message |
+| Hotel or apartment request | Request received, not yet a booking | New request |
+| Request confirmed, declined or cancelled by an administrator | The decision, without staff notes | - |
 
 - Nothing is sent when an order is only waiting for payment.
 - Each email is queued in the same database transaction as its event, so a failing email service never blocks an order or a payment.

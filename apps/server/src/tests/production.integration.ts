@@ -10,6 +10,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { runScript } from './support.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
 if (!TEST_DB) {
@@ -200,11 +201,8 @@ async function main() {
     await check('administration says when a published product is hidden as a demonstration, and can put it on sale', async () => {
       const email = `production-check-${Date.now()}@example.invalid`;
       const password = `Check-${randomBytes(12).toString('hex')}-9A`;
-      const run = spawnSync(process.execPath, [tsx, 'src/admin/provision.ts', '--email', email, '--name', 'Production Check', '--role', 'super_admin', '--confirm'], {
-        cwd: root,
-        env: { ...production, ADMIN_PROVISION_PASSWORD: password },
-        encoding: 'utf8'
-      });
+      // Not spawnSync: blocking here for over 5 seconds would leave a connection the server has closed in use.
+      const run = await runScript({ ...production, ADMIN_PROVISION_PASSWORD: password }, 'src/admin/provision.ts', ['--email', email, '--name', 'Production Check', '--role', 'super_admin', '--confirm']);
       assert.equal(run.status, 0, run.stderr);
       try {
         const login = await fetch(`${closed}/admin/auth/login`, {

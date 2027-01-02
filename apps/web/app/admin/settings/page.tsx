@@ -130,8 +130,8 @@ export default function AdminSettingsPage() {
                       kind: 'email',
                       maxLength: 254,
                       hint: settings.emailReady
-                        ? 'Gets an email for each website enquiry, paid order, order request and payment that needs checking. Replies go to the customer. Hotel and apartment reservation requests are not emailed yet.'
-                        : 'Where enquiry and order alerts will be sent. Email sending is not connected yet, so nothing is sent for now.'
+                        ? 'Gets an email for each website enquiry, hotel or apartment request, paid order, order request and payment that needs checking. Replies go to the customer.'
+                        : 'Where enquiry, reservation and order alerts will be sent. Email sending is not connected yet, so nothing is sent for now.'
                     }
                   ]}
                 />

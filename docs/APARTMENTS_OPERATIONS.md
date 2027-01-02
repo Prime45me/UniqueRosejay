@@ -28,7 +28,7 @@ The Apartments text on the home page is fixed and still says that all apartments
 
 1. `/apartments` lists published apartments. `/apartments/[slug]` shows the location, description, photographs, type, bedrooms, bathrooms, capacity, facilities and other details that were recorded; anything not recorded is left out.
 2. `/apartments/[slug]/reserve` takes dates, guests, contact details and additional requests.
-3. `/apartments/reservations/[reference]` shows the reference (`URJ-AR-…`), the status and what was asked for. It opens only in the browser that sent the request. No email is sent.
+3. `/apartments/reservations/[reference]` shows the reference (`URJ-AR-…`), the status and what was asked for. It opens only in the browser that sent the request.
 
 ## Administrator workflow
 
@@ -51,7 +51,7 @@ Statuses and their order are the same as for Hotels: New, In review, Confirmed, 
 
 ## Notifications
 
-The bell in the admin area counts new apartment requests separately from hotel requests and enquiries, without guest details, and links to the request list. New requests and decisions are also written to the shared `notification_outbox` (`APARTMENT_RESERVATION_*`) as `NOT_CONFIGURED`. No email or SMS is sent.
+The bell in the admin area counts new apartment requests separately from hotel requests and enquiries, without guest details, and links to the request list. Once email is set up, guests and staff are emailed exactly as for Hotels. No SMS is sent.
 
 ## Audit
 

@@ -2,11 +2,12 @@ import type { PoolClient } from 'pg';
 import { env } from '../config/env.js';
 import { pool } from '../db/client.js';
 import { loadSettings } from '../settings/settings.js';
+import { APARTMENTS, HOTELS, type StayDivision } from '../stays/division.js';
 import { EmailError, sendEmail } from './resend.js';
-import { renderEnquiryEmail, renderOrderEmail, type EmailEnquiry, type EmailOrder } from './templates.js';
+import { renderEnquiryEmail, renderOrderEmail, renderStayEmail, type EmailEnquiry, type EmailOrder, type EmailStay, type StayEvent } from './templates.js';
 
 /*
- * Order emails, and the staff email about a new enquiry.
+ * Emails about orders, enquiries and hotel or apartment reservation requests.
  *
  * An email is queued in notification_outbox inside the transaction that makes it true, so it exists only if the
  * change was saved, and a slow or failing email service can never stop an order or a payment. It is sent
@@ -18,6 +19,14 @@ const ORDER_EMAILS = ['ORDER_RECEIVED', 'ORDER_PAID', 'ORDER_CANCELLED', 'ORDER_
 export type OrderEmailType = (typeof ORDER_EMAILS)[number];
 /** Without STAFF_ this is the name of the enquiry's own event, so the admin bell marks that event when the email fails. */
 const ENQUIRY_EMAIL = 'STAFF_CUSTOMER_ENQUIRY_RECEIVED';
+/** One email per event for the guest, and one for staff about each new request. */
+const STAY_EMAILS = new Map<string, { division: StayDivision; event: StayEvent; staff: boolean }>(
+  [HOTELS, APARTMENTS].flatMap((division) => [
+    ...(['RECEIVED', 'CONFIRMED', 'DECLINED', 'CANCELLED'] as const).map((event) => [`${division.event}_${event}`, { division, event, staff: false }] as const),
+    [`STAFF_${division.event}_RECEIVED`, { division, event: 'RECEIVED', staff: true }] as const
+  ])
+);
+const EMAILS = [...ORDER_EMAILS, ENQUIRY_EMAIL, ...STAY_EMAILS.keys()];
 
 /** Minutes to wait after each failed attempt. The last one ends within a day, while Resend still recognises repeats. */
 const RETRY_MINUTES = [1, 5, 30, 120, 360, 720];
@@ -38,6 +47,19 @@ export async function queueEnquiryEmail(client: PoolClient, reference: string) {
     `INSERT INTO notification_outbox (notification_type, event_reference, template_id, delivery_status) VALUES ($1, $2, lower($1), $3)`,
     [ENQUIRY_EMAIL, reference, env.email ? 'PENDING' : 'NOT_CONFIGURED']
   );
+  sendSoon();
+}
+
+/** Queues the guest's email, and the staff one when the request is new. */
+export async function queueStayEmails(client: PoolClient, division: StayDivision, event: StayEvent, reference: string, guestEmail: string) {
+  const type = `${division.event}_${event}`;
+  const status = env.email ? 'PENDING' : 'NOT_CONFIGURED';
+  for (const [name, to] of [[type, guestEmail], ...(event === 'RECEIVED' ? [[`STAFF_${type}`, null]] : [])]) {
+    await client.query(
+      `INSERT INTO notification_outbox (notification_type, event_reference, recipient_address, template_id, delivery_status) VALUES ($1, $2, $3, lower($1), $4)`,
+      [name, reference, to, status]
+    );
+  }
   sendSoon();
 }
 
@@ -70,16 +92,31 @@ async function loadEnquiry(reference: string): Promise<EmailEnquiry | undefined>
   return rows[0];
 }
 
+async function loadStay({ owner }: StayDivision, reference: string): Promise<EmailStay | undefined> {
+  const { rows } = await pool.query<EmailStay>(
+    `SELECT id, reference, ${owner}_name AS listing, ${owner === 'hotel' ? 'room_type_name' : 'NULL'} AS room_type, check_in::text, check_out::text, guests,
+            guest_name, guest_email, guest_phone, special_requests FROM ${owner}_reservations WHERE reference = $1`,
+    [reference]
+  );
+  return rows[0];
+}
+
 /** The email for one queued row, with the address of the customer it is about. */
-async function prepare(type: OrderEmailType | typeof ENQUIRY_EMAIL, reference: string, canReply: boolean) {
+async function prepare(type: string, reference: string, canReply: boolean) {
   if (type === ENQUIRY_EMAIL) {
     const enquiry = await loadEnquiry(reference);
     if (!enquiry) throw new EmailError('The enquiry no longer exists.', false);
     return { customer: enquiry.email, content: renderEnquiryEmail(enquiry) };
   }
+  const stayEmail = STAY_EMAILS.get(type);
+  if (stayEmail) {
+    const stay = await loadStay(stayEmail.division, reference);
+    if (!stay) throw new EmailError('The reservation request no longer exists.', false);
+    return { customer: stay.guest_email, content: renderStayEmail(stayEmail.division.owner, stayEmail.event, stayEmail.staff, stay, canReply) };
+  }
   const order = await loadOrder(reference);
   if (!order) throw new EmailError('The order no longer exists.', false);
-  return { customer: order.contact_email, content: renderOrderEmail(type, order, canReply) };
+  return { customer: order.contact_email, content: renderOrderEmail(type as OrderEmailType, order, canReply) };
 }
 
 let running: Promise<number> | null = null;
@@ -98,14 +135,14 @@ async function deliverDue(): Promise<number> {
   let sent = 0;
   for (let n = 0; n < 50; n += 1) {
     // Claiming counts the attempt first, so a crash while sending leads to a later retry, not to a loop.
-    const { rows } = await pool.query<{ id: string; notification_type: OrderEmailType | typeof ENQUIRY_EMAIL; event_reference: string; recipient_address: string | null; attempt_count: number }>(
+    const { rows } = await pool.query<{ id: string; notification_type: string; event_reference: string; recipient_address: string | null; attempt_count: number }>(
       `UPDATE notification_outbox SET attempt_count = attempt_count + 1, updated_at = now()
         WHERE id = (SELECT id FROM notification_outbox
                      WHERE delivery_status = 'PENDING' AND notification_type = ANY($1)
                        AND (attempt_count = 0 OR updated_at < now() - make_interval(mins => ($2::int[])[least(attempt_count, cardinality($2::int[]))]))
                      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
         RETURNING id::text, notification_type, event_reference, recipient_address, attempt_count`,
-      [[...ORDER_EMAILS, ENQUIRY_EMAIL], RETRY_MINUTES]
+      [EMAILS, RETRY_MINUTES]
     );
     const email = rows[0];
     if (!email) break;

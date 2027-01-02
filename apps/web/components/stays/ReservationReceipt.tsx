@@ -50,12 +50,15 @@ export function ReservationReceipt({
   division,
   stay,
   listing,
-  extraRows = []
+  extraRows = [],
+  emailsOn
 }: {
   division: StayDivision;
   stay: StayRequest;
   listing: { name: string; slug: string | null };
   extraRows?: [string, string][];
+  /** True while the guest is also emailed. */
+  emailsOn: boolean;
 }) {
   const { name, label, basePath, contactHref, held } = DIVISIONS[division];
   const status = STATUS[stay.status];
@@ -146,7 +149,7 @@ export function ReservationReceipt({
           </ButtonLink>
         </div>
         <p className="mt-4 text-center text-caption text-ink-subtle">
-          Please note your reference: no confirmation email is sent. This page opens only in this browser.
+          Please note your reference{emailsOn ? '. We also email it to the address you gave.' : ': no confirmation email is sent.'} This page opens only in this browser.
         </p>
       </div>
     </Container>

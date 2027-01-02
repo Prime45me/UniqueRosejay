@@ -618,5 +618,7 @@ export interface AdminReservationDetail extends AdminReservationListItem {
   updatedAt: string;
   allowedStatuses: ReservationStatus[];
   history: { id: string; status: ReservationStatus; note: string | null; changedBy: string; createdAt: string }[];
-  outbox: { id: string; notificationType: string; deliveryStatus: string; createdAt: string }[];
+  outbox: { id: string; notificationType: string; deliveryStatus: 'PENDING' | 'NOT_CONFIGURED' | 'SENT' | 'FAILED'; failure: string | null; createdAt: string }[];
+  /** True while the API can send emails. */
+  emailReady: boolean;
 }

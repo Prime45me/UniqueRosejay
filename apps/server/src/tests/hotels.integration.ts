@@ -45,7 +45,7 @@ async function main() {
   await db.connect();
   const clear = async () => {
     await db.query('TRUNCATE hotel_reservation_status_history, hotel_reservations, hotel_images, hotel_room_types, hotels RESTART IDENTITY');
-    await db.query("DELETE FROM notification_outbox WHERE notification_type LIKE 'HOTEL_%'");
+    await db.query("DELETE FROM notification_outbox WHERE notification_type LIKE '%HOTEL_%'");
   };
   await clear();
   await db.query('TRUNCATE admin_audit_logs, admin_sessions, admin_users RESTART IDENTITY CASCADE');
@@ -209,7 +209,7 @@ async function main() {
       assert.ok(![...guest.cookies.values()].includes(rows[0].access_token_hash), 'only a hash of the access token is stored');
       assert.equal(await count('hotel_reservation_status_history WHERE reservation_id = $1', [reservationId]), 1);
       const outbox = await db.query('SELECT delivery_status FROM notification_outbox WHERE event_reference = $1', [reference]);
-      assert.deepEqual(outbox.rows, [{ delivery_status: 'NOT_CONFIGURED' }]);
+      assert.deepEqual(outbox.rows, [{ delivery_status: 'NOT_CONFIGURED' }, { delivery_status: 'NOT_CONFIGURED' }]);
     });
 
     await check('only the browser that made the request can read it', async () => {
