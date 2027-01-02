@@ -82,6 +82,13 @@ async function main() {
       assert.equal((await guest.call('GET', '/hotels/test-hotel')).status, 404);
     });
 
+    await check('the overview says a hotel is in draft until it is published', async () => {
+      const { data } = await superAdmin.call('GET', '/admin/overview');
+      const division = data.divisions.find((d: any) => d.key === 'hotels');
+      assert.equal(division.operationalStatus, 'drafts_only');
+      assert.equal(division.label, 'Draft, not published');
+    });
+
     await check('publishing is refused until location, summary and description are recorded', async () => {
       const res = await send(superAdmin, 'PATCH', `/admin/hotels/${hotelId}`, { isPublished: true });
       assert.equal(res.status, 400);

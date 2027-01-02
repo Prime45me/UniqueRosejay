@@ -16,6 +16,13 @@ import type { AuditLogQuery, CreateAdminUserBody, UpdateAdminUserBody } from './
  * All metrics are derived strictly from live PostgreSQL records — never fabricated.
  */
 
+/** What the overview says about Hotels or Apartments: live once one is published, in preparation while there are only drafts. */
+function divisionStatus(listings: { published: number; drafts: number } | null) {
+  if (listings?.published) return { operationalStatus: 'listings_live', label: `${listings.published} live` };
+  if (listings?.drafts) return { operationalStatus: 'drafts_only', label: 'Draft, not published' };
+  return { operationalStatus: 'showcase_only', label: 'Showcase only' };
+}
+
 export async function getAdminOverview(actor: AuthenticatedAdmin) {
   const stage = orderStageSql(await hasFulfilmentTracking());
   const [productStats, stock, categoryStats, orders, recentOrders, stockAlerts, recentActivity, cartStats, fulfilmentStats, hotels, apartments] =
@@ -174,8 +181,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       {
         key: 'hotels',
         name: 'Hotels',
-        operationalStatus: hotels?.published ? 'listings_live' : 'showcase_only',
-        label: hotels?.published ? 'Hotel listings live' : 'Showcase only',
+        ...divisionStatus(hotels),
         summary: !hotels
           ? 'Public editorial showcase is live. Hotels management needs migration 0008 on this database.'
           : `${hotels.published} published, ${hotels.drafts} draft. ${hotels.newRequests} new and ${hotels.inReview} in review. Reservation requests are ${hotels.reservationsOpen ? 'open' : 'closed'}.`
@@ -183,8 +189,7 @@ export async function getAdminOverview(actor: AuthenticatedAdmin) {
       {
         key: 'apartments',
         name: 'Apartments',
-        operationalStatus: apartments?.published ? 'listings_live' : 'showcase_only',
-        label: apartments?.published ? 'Apartment listings live' : 'Showcase only',
+        ...divisionStatus(apartments),
         summary: !apartments
           ? 'Public editorial showcase is live. Apartments management needs migration 0009 on this database.'
           : `${apartments.published} published, ${apartments.drafts} draft. ${apartments.newRequests} new and ${apartments.inReview} in review. Reservation requests are ${apartments.reservationsOpen ? 'open' : 'closed'}.`

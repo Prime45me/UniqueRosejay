@@ -112,7 +112,7 @@ export interface AdminProductSnapshot {
 export interface AdminDivisionStatus {
   key: 'store' | 'hotels' | 'apartments';
   name: string;
-  operationalStatus: 'demo_catalogue' | 'showcase_only' | 'listings_live';
+  operationalStatus: 'demo_catalogue' | 'showcase_only' | 'drafts_only' | 'listings_live';
   label: string;
   summary: string;
 }

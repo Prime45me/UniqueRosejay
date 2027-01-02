@@ -333,8 +333,8 @@ export default function AdminOverviewPage() {
                   </div>
                   <div className="mt-3 pl-11">
                     <StatusPill
-                      label={div.operationalStatus === 'demo_catalogue' ? 'Live demo' : div.operationalStatus === 'listings_live' ? 'Listings live' : 'Showcase only'}
-                      tone={div.operationalStatus === 'demo_catalogue' ? 'pending' : div.operationalStatus === 'listings_live' ? 'positive' : 'neutral'}
+                      label={div.operationalStatus === 'demo_catalogue' ? 'Live demo' : div.label}
+                      tone={div.operationalStatus === 'demo_catalogue' || div.operationalStatus === 'drafts_only' ? 'pending' : div.operationalStatus === 'listings_live' ? 'positive' : 'neutral'}
                     />
                   </div>
                 </Link>

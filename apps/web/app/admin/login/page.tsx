@@ -7,6 +7,20 @@ import { useAdmin } from '@/components/admin/AdminProvider';
 import { Icon } from '@/components/ui/Icon';
 import type { AdminUser } from '@/lib/admin/types';
 
+/** How many hotels or apartments the public can see, or null when that is unknown. */
+async function countPublished(division: 'hotels' | 'apartments') {
+  try {
+    const res = await fetch(`/api/${division}`);
+    const body = (await res.json()) as { data?: unknown };
+    return res.ok && Array.isArray(body.data) ? body.data.length : null;
+  } catch {
+    return null;
+  }
+}
+
+const divisionLine = (count: number | null, noun: string) =>
+  count ? `${count} ${noun}${count === 1 ? '' : 's'} live` : 'Showcase only';
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const { setAdmin } = useAdmin();
@@ -21,6 +35,13 @@ export default function AdminLoginPage() {
   const [passwordChanged, setPasswordChanged] = useState(false);
   useEffect(() => {
     setPasswordChanged(new URLSearchParams(window.location.search).get('notice') === 'password-changed');
+  }, []);
+
+  const [hotels, setHotels] = useState<number | null>(null);
+  const [apartments, setApartments] = useState<number | null>(null);
+  useEffect(() => {
+    void countPublished('hotels').then(setHotels);
+    void countPublished('apartments').then(setApartments);
   }, []);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -109,11 +130,11 @@ export default function AdminLoginPage() {
             </div>
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-beige/45">Hotels</dt>
-              <dd className="mt-1 text-xs font-medium text-admin-beige/70">Showcase only</dd>
+              <dd className="mt-1 text-xs font-medium text-admin-beige/70">{divisionLine(hotels, 'hotel')}</dd>
             </div>
             <div>
               <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-admin-beige/45">Apartments</dt>
-              <dd className="mt-1 text-xs font-medium text-admin-beige/70">Showcase only</dd>
+              <dd className="mt-1 text-xs font-medium text-admin-beige/70">{divisionLine(apartments, 'apartment')}</dd>
             </div>
           </dl>
         </div>
