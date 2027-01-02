@@ -49,7 +49,7 @@ function greeting(name: string) {
   return /^[\p{L}\p{M}'’. -]{1,60}$/u.test(plain) && !/\.\S/.test(plain) ? `Hello ${plain.split(/\s+/)[0]},` : 'Hello,';
 }
 
-const closingFor = (record: 'order' | 'request', canReply: boolean) =>
+const closingFor = (record: 'order' | 'request' | 'enquiry', canReply: boolean) =>
   canReply ? `Questions? Reply to this email and include your ${record} reference.` : 'This address does not receive replies. Please use the contact page on our website.';
 
 const CUSTOMER: Record<string, (order: EmailOrder) => { subject: string; heading: string; lines: string[] }> = {
@@ -207,6 +207,17 @@ export const renderEnquiryEmail = (enquiry: EmailEnquiry) =>
     details: [['Name', enquiry.name], ['Email', enquiry.email], ['Phone', enquiry.phone ?? 'Not given']],
     quote: enquiry.message,
     link: adminLink(`enquiries/${enquiry.id}`, 'Open the enquiry')
+  });
+
+/** Confirms an enquiry to the visitor. It repeats none of their message, so the form cannot be used to send someone else a message. */
+export const renderEnquiryReceivedEmail = (enquiry: EmailEnquiry, canReply: boolean) =>
+  renderMessage({
+    subject: `We have received your enquiry ${enquiry.reference}`,
+    heading: 'We have received your enquiry',
+    lines: [greeting(enquiry.name), 'Thank you for contacting us. We have received your enquiry and will reply as soon as we can.', 'If you did not send this enquiry, you can ignore this email.'],
+    title: `Enquiry ${enquiry.reference}`,
+    details: [['About', enquiry.category === 'General inquiry' ? 'General enquiry' : enquiry.category]],
+    closing: closingFor('enquiry', canReply)
   });
 
 export type StayEvent = 'RECEIVED' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';

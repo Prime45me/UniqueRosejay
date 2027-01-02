@@ -320,7 +320,7 @@ Sent through Resend from `EMAIL_FROM` when `RESEND_API_KEY` is set on the API. W
 | Cancelled by an administrator | Order cancelled, with what happens to any payment | - |
 | Not paid in time | Not paid, order cancelled | - |
 | Late, second or wrong payment | - | Payment needs checking |
-| Website enquiry | - | New enquiry, with the message |
+| Website enquiry | Enquiry received, without their message | New enquiry, with the message |
 | Hotel or apartment request | Request received, not yet a booking | New request |
 | Request confirmed, declined or cancelled by an administrator | The decision, without staff notes | - |
 

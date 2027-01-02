@@ -4,7 +4,7 @@ import { pool } from '../db/client.js';
 import { loadSettings } from '../settings/settings.js';
 import { APARTMENTS, HOTELS, type StayDivision } from '../stays/division.js';
 import { EmailError, sendEmail } from './resend.js';
-import { renderEnquiryEmail, renderOrderEmail, renderStayEmail, type EmailEnquiry, type EmailOrder, type EmailStay, type StayEvent } from './templates.js';
+import { renderEnquiryEmail, renderEnquiryReceivedEmail, renderOrderEmail, renderStayEmail, type EmailEnquiry, type EmailOrder, type EmailStay, type StayEvent } from './templates.js';
 
 /*
  * Emails about orders, enquiries and hotel or apartment reservation requests.
@@ -17,8 +17,9 @@ import { renderEnquiryEmail, renderOrderEmail, renderStayEmail, type EmailEnquir
 
 const ORDER_EMAILS = ['ORDER_RECEIVED', 'ORDER_PAID', 'ORDER_CANCELLED', 'ORDER_NOT_PAID', 'STAFF_ORDER_RECEIVED', 'STAFF_ORDER_PAID', 'STAFF_PAYMENT_CHECK'] as const;
 export type OrderEmailType = (typeof ORDER_EMAILS)[number];
-/** Without STAFF_ this is the name of the enquiry's own event, so the admin bell marks that event when the email fails. */
-const ENQUIRY_EMAIL = 'STAFF_CUSTOMER_ENQUIRY_RECEIVED';
+/** One email for the visitor and one for staff. The admin bell lists the visitor's event and marks it when either email fails. */
+const ENQUIRY_EMAIL = 'CUSTOMER_ENQUIRY_RECEIVED';
+const STAFF_ENQUIRY_EMAIL = `STAFF_${ENQUIRY_EMAIL}`;
 /** One email per event for the guest, and one for staff about each new request. */
 const STAY_EMAILS = new Map<string, { division: StayDivision; event: StayEvent; staff: boolean }>(
   [HOTELS, APARTMENTS].flatMap((division) => [
@@ -26,7 +27,7 @@ const STAY_EMAILS = new Map<string, { division: StayDivision; event: StayEvent; 
     [`STAFF_${division.event}_RECEIVED`, { division, event: 'RECEIVED', staff: true }] as const
   ])
 );
-const EMAILS = [...ORDER_EMAILS, ENQUIRY_EMAIL, ...STAY_EMAILS.keys()];
+const EMAILS = [...ORDER_EMAILS, ENQUIRY_EMAIL, STAFF_ENQUIRY_EMAIL, ...STAY_EMAILS.keys()];
 
 /** Minutes to wait after each failed attempt. The last one ends within a day, while Resend still recognises repeats. */
 const RETRY_MINUTES = [1, 5, 30, 120, 360, 720];
@@ -42,19 +43,19 @@ export async function queueOrderEmails(client: PoolClient, reference: string, ..
   sendSoon();
 }
 
-export async function queueEnquiryEmail(client: PoolClient, reference: string) {
-  await client.query(
-    `INSERT INTO notification_outbox (notification_type, event_reference, template_id, delivery_status) VALUES ($1, $2, lower($1), $3)`,
-    [ENQUIRY_EMAIL, reference, env.email ? 'PENDING' : 'NOT_CONFIGURED']
-  );
-  sendSoon();
+export async function queueEnquiryEmails(client: PoolClient, reference: string, visitorEmail: string) {
+  await queueBoth(client, ENQUIRY_EMAIL, reference, visitorEmail, true);
 }
 
 /** Queues the guest's email, and the staff one when the request is new. */
 export async function queueStayEmails(client: PoolClient, division: StayDivision, event: StayEvent, reference: string, guestEmail: string) {
-  const type = `${division.event}_${event}`;
+  await queueBoth(client, `${division.event}_${event}`, reference, guestEmail, event === 'RECEIVED');
+}
+
+/** The staff address is looked up when the email is sent, so a change in Settings applies at once. */
+async function queueBoth(client: PoolClient, type: string, reference: string, customerEmail: string, tellStaff: boolean) {
   const status = env.email ? 'PENDING' : 'NOT_CONFIGURED';
-  for (const [name, to] of [[type, guestEmail], ...(event === 'RECEIVED' ? [[`STAFF_${type}`, null]] : [])]) {
+  for (const [name, to] of [[type, customerEmail], ...(tellStaff ? [[`STAFF_${type}`, null]] : [])]) {
     await client.query(
       `INSERT INTO notification_outbox (notification_type, event_reference, recipient_address, template_id, delivery_status) VALUES ($1, $2, $3, lower($1), $4)`,
       [name, reference, to, status]
@@ -103,10 +104,10 @@ async function loadStay({ owner }: StayDivision, reference: string): Promise<Ema
 
 /** The email for one queued row, with the address of the customer it is about. */
 async function prepare(type: string, reference: string, canReply: boolean) {
-  if (type === ENQUIRY_EMAIL) {
+  if (type === ENQUIRY_EMAIL || type === STAFF_ENQUIRY_EMAIL) {
     const enquiry = await loadEnquiry(reference);
     if (!enquiry) throw new EmailError('The enquiry no longer exists.', false);
-    return { customer: enquiry.email, content: renderEnquiryEmail(enquiry) };
+    return { customer: enquiry.email, content: type === ENQUIRY_EMAIL ? renderEnquiryReceivedEmail(enquiry, canReply) : renderEnquiryEmail(enquiry) };
   }
   const stayEmail = STAY_EMAILS.get(type);
   if (stayEmail) {

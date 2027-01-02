@@ -171,16 +171,22 @@ async function main() {
     });
 
     console.log('Enquiries');
-    await check('an enquiry is emailed to staff only, escaped, and a reply goes to the visitor', async () => {
+    await check('an enquiry is confirmed to the visitor and emailed to staff, escaped, and a staff reply goes to the visitor', async () => {
       const res = await new Browser(API).call('POST', '/store/enquiries', {
         name: 'Kofi <b>Owusu</b>', email: `visitor@${DOMAIN}`, category: 'Hotels', message: 'Is breakfast <script>alert(1)</script> included?\nThank you.', website: ''
       });
       assert.equal(res.status, 201, JSON.stringify(res.json));
       const reference = res.data.reference as string;
       for (let n = 0; n < 60 && (await queue(reference)).some((row) => row.status === 'PENDING'); n += 1) await sleep(200);
-      assert.deepEqual(await states(reference), ['CUSTOMER_ENQUIRY_RECEIVED NOT_CONFIGURED', 'STAFF_CUSTOMER_ENQUIRY_RECEIVED SENT']);
-      const emails = mail(reference);
-      assert.equal(emails.length, 1);
+      assert.deepEqual(await states(reference), ['CUSTOMER_ENQUIRY_RECEIVED SENT', 'STAFF_CUSTOMER_ENQUIRY_RECEIVED SENT']);
+      assert.equal(mail(reference).length, 2);
+      const visitor = mail(reference).find((email) => email.to[0] === `visitor@${DOMAIN}`)!;
+      assert.deepEqual([visitor.reply_to, visitor.subject], [`hello@${DOMAIN}`, `We have received your enquiry ${reference}`]);
+      assert.match(visitor.text, /^Hello,$/m);
+      assert.match(visitor.text, /About: Hotels/);
+      assert.equal(/Owusu|breakfast|script/.test(visitor.html + visitor.text), false, 'the visitor email repeats no free text');
+      assert.equal(/undefined|null|NaN/.test(visitor.html + visitor.text), false);
+      const emails = mail(reference).filter((email) => email !== visitor);
       assert.deepEqual([emails[0].to, emails[0].reply_to, emails[0].subject], [[`staff@${DOMAIN}`], `visitor@${DOMAIN}`, `New Hotels enquiry ${reference}`]);
       assert.equal(/<script|<b>/.test(emails[0].html), false);
       assert.match(emails[0].text, /Is breakfast .* included\?\nThank you\./);
@@ -335,7 +341,7 @@ async function main() {
     });
     await check('events recorded earlier without email, and other kinds of event, are never sent', async () => {
       const { rows } = await db.query(`INSERT INTO notification_outbox (notification_type, event_reference, recipient_address, template_id, delivery_status)
-        SELECT t, 'URJ-OLDEVENT', $1, 'x', s FROM (VALUES ('ORDER_PAID', 'NOT_CONFIGURED'), ('CUSTOMER_ENQUIRY_RECEIVED', 'PENDING')) AS v(t, s) RETURNING id`, [`old@${DOMAIN}`]);
+        SELECT t, 'URJ-OLDEVENT', $1, 'x', s FROM (VALUES ('ORDER_PAID', 'NOT_CONFIGURED'), ('UNKNOWN_EVENT', 'PENDING')) AS v(t, s) RETURNING id`, [`old@${DOMAIN}`]);
       try {
         const before = resend.state.requests;
         await send();

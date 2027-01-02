@@ -6,7 +6,7 @@
 
 ## Order emails with Resend (2027-01-01)
 
-- Customers are emailed about order requests, payments and cancellations; staff are emailed about website enquiries, new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
+- Customers are emailed about order requests, payments and cancellations, and get a confirmation of a website enquiry; staff are emailed about website enquiries, new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
 - `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
 - Guests are emailed about hotel and apartment requests and decisions, and staff about new requests.
 - Administrators can reset a forgotten password with an emailed link (2027-01-02). Migration `0012_admin_password_resets.sql` was applied to both local databases and to Neon on 2027-01-02, after backups. See "Passwords" in `docs/ADMINISTRATION.md`.
