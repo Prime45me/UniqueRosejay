@@ -9,7 +9,7 @@
 - Customers are emailed about order requests, payments and cancellations; staff are emailed about website enquiries, new orders and payments that need checking. See "Order emails" in `docs/STORE_OPERATIONS.md`. No migration was needed.
 - `mail.uniquerosejay.com` is verified in Resend. Nothing is sent until `RESEND_API_KEY` is set on the API.
 - Guests are emailed about hotel and apartment requests and decisions, and staff about new requests.
-- Not built yet: password resets by email.
+- Administrators can reset a forgotten password with an emailed link (2027-01-02). Migration `0012_admin_password_resets.sql` is applied to `uniquerosejay_test` only. See "Passwords" in `docs/ADMINISTRATION.md`.
 
 ## Image storage with Cloudinary (2027-01-01)
 

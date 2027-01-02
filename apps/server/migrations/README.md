@@ -8,7 +8,7 @@ Forward-only SQL files, applied in order by `npm run db:migrate -w apps/server`.
 - Never edit a migration that has been applied anywhere. Add a new one.
 - Do not drop or recreate tables without explicit approval.
 
-Business migrations (all are applied to `uniquerosejay` and `uniquerosejay_test`; see `docs/DEPLOYMENT.md` before applying them elsewhere):
+Business migrations (all are applied to `uniquerosejay` and `uniquerosejay_test`, except `0012`, which is only on the test database; see `docs/DEPLOYMENT.md` before applying them elsewhere):
 
 - `0001_store.sql` - Store catalogue, cart and order schema.
 - `0002_admin.sql` - Administration and RBAC foundation.
@@ -21,3 +21,4 @@ Business migrations (all are applied to `uniquerosejay` and `uniquerosejay_test`
 - `0009_apartments.sql` - Additive apartments, photographs and reservation requests.
 - `0010_site_settings.sql` - Additive one-row table for the business settings edited in the admin workspace.
 - `0011_payments.sql` - Additive payment attempts, delivery charge and tax.
+- `0012_admin_password_resets.sql` - Additive single-use links for resetting an administrator password by email.

@@ -222,6 +222,9 @@ export default function AdminLoginPage() {
                 {fieldErrors.password ? (
                   <p className="mt-1.5 text-xs text-admin-wine">{fieldErrors.password}</p>
                 ) : null}
+                <Link href="/admin/forgot-password" className="mt-2.5 inline-block text-xs text-admin-wine underline underline-offset-2 hover:text-admin-obsidian">
+                  Forgot your password?
+                </Link>
               </div>
 
               <button

@@ -1,10 +1,10 @@
 /*
- * Removes expired baskets and administrator sessions.
+ * Removes expired baskets, administrator sessions and password reset links.
  *
  *   npm run db:cleanup --workspace apps/server             # dry run: report only
  *   npm run db:cleanup --workspace apps/server -- --apply  # delete
  *
- * Both stop working the moment they expire; the grace period only keeps recent ones for troubleshooting.
+ * They stop working the moment they expire; the grace period only keeps recent ones for troubleshooting.
  * Orders, stock and the audit log do not refer to them. Basket lines are removed with their basket.
  */
 import { pool } from './client.js';
@@ -12,7 +12,8 @@ import { pool } from './client.js';
 const GRACE_DAYS = 7;
 const TARGETS = [
   ['expired baskets', 'carts'],
-  ['expired administrator sessions', 'admin_sessions']
+  ['expired administrator sessions', 'admin_sessions'],
+  ['expired password reset links', 'admin_password_resets']
 ] as const;
 
 async function main() {

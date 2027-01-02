@@ -54,6 +54,12 @@ const mismatch = { message: 'The new passwords do not match.', path: ['confirmPa
 export const changeOwnPasswordBody = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
 export const resetAdminPasswordBody = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
 
+export const forgotPasswordBody = z.object({ email: emailSchema });
+/** A malformed token gets the same answer as an expired one, from the lookup. */
+export const resetPasswordByEmailBody = z
+  .object({ token: z.string().max(200), newPassword: newPasswordFields.newPassword, confirmPassword: newPasswordFields.confirmPassword })
+  .refine(passwordsMatch, mismatch);
+
 export const adminIdParams = z.object({
   id: z.string().uuid('Invalid administrator identifier.')
 });
@@ -83,4 +89,6 @@ export type CreateAdminUserBody = z.infer<typeof createAdminUserBody>;
 export type UpdateAdminUserBody = z.infer<typeof updateAdminUserBody>;
 export type ChangeOwnPasswordBody = z.infer<typeof changeOwnPasswordBody>;
 export type ResetAdminPasswordBody = z.infer<typeof resetAdminPasswordBody>;
+export type ForgotPasswordBody = z.infer<typeof forgotPasswordBody>;
+export type ResetPasswordByEmailBody = z.infer<typeof resetPasswordByEmailBody>;
 export type AuditLogQuery = z.infer<typeof auditLogQuery>;

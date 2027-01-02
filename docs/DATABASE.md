@@ -165,6 +165,11 @@ No product in `uniquerosejay` has an invalid currency, and there are no orders (
 - `payments` has one row per attempt: our reference, amount, currency, status, channel and whether it was a test. At most one attempt per order is `PENDING`. No card or mobile money details are stored.
 - Applied to both local databases.
 
+## Password reset links (migration `0012_admin_password_resets.sql`)
+
+- `admin_password_resets` has one row per emailed link: the account, a SHA-256 hash of the link's token, and when it was made and expires. A link counts only while it has not expired and is newer than `admin_users.password_changed_at`.
+- It only creates one table and needs `0002`. Until it is applied, everything else works but no reset link is sent, so apply it before starting a build that has "Forgot your password?". Applied to `uniquerosejay_test` only.
+
 ## Hotels (migration `0008_hotels.sql`)
 
 - `hotels` has `hotel_room_types` and `hotel_images`; `hotel_reservations` has `hotel_reservation_status_history`. All foreign keys restrict deletion.

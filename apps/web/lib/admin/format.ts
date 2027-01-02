@@ -65,6 +65,8 @@ export function formatAuditAction(action: string): string {
     'admin.password.change_failed': 'Failed password change',
     'admin.password.reset': 'Password reset by a super admin',
     'admin.password.reset_failed': 'Failed password reset',
+    'admin.password.reset_requested': 'Password reset link requested',
+    'admin.password.reset_by_email': 'Password reset with an emailed link',
     'admin.password.recovered': 'Password recovered from the server',
     'settings.updated': 'Settings updated',
     'product.created': 'Product created',

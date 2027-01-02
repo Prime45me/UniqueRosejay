@@ -278,3 +278,26 @@ export function renderStayEmail(owner: 'hotel' | 'apartment', event: StayEvent, 
   const { lines, ...rest } = GUEST[event](stay.reference, owner === 'hotel' ? 'room' : 'apartment');
   return renderMessage({ ...rest, lines: [greeting(stay.guest_name), ...lines], title, details, closing: closingFor('request', canReply) });
 }
+
+/** The link signs nobody in: it only opens the form for choosing a new password. */
+export const renderPasswordResetEmail = (email: string, url: string, minutes: number) =>
+  renderMessage({
+    subject: 'Reset your URJ admin password',
+    heading: 'Reset your password',
+    lines: ['Someone asked to reset the password for this administrator account. If it was you, choose a new password with the button below.', `The link works once and expires in ${minutes} minutes.`],
+    title: 'Administrator account',
+    details: [['Email', email]],
+    link: { url, label: 'Choose a new password' },
+    closing: 'If you did not ask for this, ignore this email. Your password has not changed. Never share this link.'
+  });
+
+export const renderPasswordChangedEmail = (email: string) =>
+  renderMessage({
+    subject: 'Your URJ admin password was changed',
+    heading: 'Your password was changed',
+    lines: ['The password for this administrator account was changed with an emailed link. You have been signed out on every device.'],
+    title: 'Administrator account',
+    details: [['Email', email]],
+    link: adminLink('login', 'Sign in'),
+    closing: 'If this was not you, tell a super administrator at once and secure your email account.'
+  });

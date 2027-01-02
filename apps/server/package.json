@@ -25,6 +25,7 @@
     "test:basket": "tsx src/tests/basket.integration.ts",
     "test:admin": "tsx src/tests/admin.integration.ts",
     "test:password": "tsx src/tests/adminPassword.integration.ts",
+    "test:password-reset": "tsx src/tests/passwordReset.integration.ts",
     "test:reports": "tsx src/tests/reports.integration.ts",
     "test:currency": "tsx src/tests/currency.integration.ts",
     "test:store-ops": "tsx src/tests/storeOps.integration.ts",

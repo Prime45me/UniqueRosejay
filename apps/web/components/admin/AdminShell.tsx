@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useAdmin } from '@/components/admin/AdminProvider';
+import { PUBLIC_ADMIN_ROUTES, useAdmin } from '@/components/admin/AdminProvider';
 import { NotificationBell } from '@/components/admin/NotificationBell';
 import { PageSlot } from '@/components/layout/PageSlot';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -133,8 +133,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return targets.filter((t) => t.label.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q));
   }, [commandQuery]);
 
-  // Keep /admin/login outside the authenticated shell.
-  if (pathname === '/admin/login') {
+  // Keep the sign-in and password reset pages outside the authenticated shell.
+  if (PUBLIC_ADMIN_ROUTES.includes(pathname)) {
     return <>{children}</>;
   }
 

@@ -92,7 +92,7 @@ npm run db:cleanup --workspace apps/server             # dry run: report only
 npm run db:cleanup --workspace apps/server -- --apply  # delete
 ```
 
-Removes baskets and administrator sessions that expired more than 7 days ago. They already stop working when they expire, so this only saves space. Orders, stock and the audit log are not affected. On a server, use `db:cleanup:prod`, for example once a month; nothing runs it automatically.
+Removes baskets, administrator sessions and password reset links that expired more than 7 days ago. They already stop working when they expire, so this only saves space. Orders, stock and the audit log are not affected. On a server, use `db:cleanup:prod`, for example once a month; nothing runs it automatically.
 
 ### Publishing
 

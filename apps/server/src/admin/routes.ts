@@ -5,19 +5,24 @@ import { refreshOrderPayments } from '../payments/payments.js';
 import { requireAllowedOrigin } from '../lib/security.js';
 import { clearAdminSessionCookie, getAdminContext, loginAdmin, logoutAdmin, requireAdminAuth, requirePermission } from './auth.js';
 import { changeOwnPassword, resetAdminPassword } from './credentials.js';
+import { requestPasswordReset, resetPasswordByEmail } from './passwordResets.js';
 import {
   adminIdParams,
   adminLoginBody,
   auditLogQuery,
   changeOwnPasswordBody,
   createAdminUserBody,
+  forgotPasswordBody,
   resetAdminPasswordBody,
+  resetPasswordByEmailBody,
   updateAdminUserBody,
   type AdminLoginBody,
   type AuditLogQuery,
   type ChangeOwnPasswordBody,
   type CreateAdminUserBody,
+  type ForgotPasswordBody,
   type ResetAdminPasswordBody,
+  type ResetPasswordByEmailBody,
   type UpdateAdminUserBody
 } from './schemas.js';
 import {
@@ -155,6 +160,23 @@ const passwordLimit = rateLimit({
   message: { error: { code: 'RATE_LIMITED', message: 'Too many password attempts. Please wait and try again.' } }
 });
 
+/** Per visitor. Each account also has its own hourly limit on links (passwordResets.ts). */
+const forgotPasswordLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many requests. Please wait 15 minutes and try again.' } }
+});
+
+const resetByEmailLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'RATE_LIMITED', message: 'Too many password attempts. Please wait and try again.' } }
+});
+
 /** Exports read whole tables and are audited one by one, so each administrator has a separate, small budget. */
 const exportLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -235,6 +257,29 @@ adminRouter.post(
     const { sessionsRevoked } = await changeOwnPassword(admin, req.body as ChangeOwnPasswordBody, req.ip ?? null);
     clearAdminSessionCookie(res);
     sendData(res, { changed: true, sessionsRevoked });
+  })
+);
+
+adminRouter.post(
+  '/auth/forgot-password',
+  requireAllowedOrigin,
+  forgotPasswordLimit,
+  validate('body', forgotPasswordBody),
+  asyncHandler(async (req, res) => {
+    requestPasswordReset((req.body as ForgotPasswordBody).email, req.ip ?? null);
+    sendData(res, { accepted: true }, { status: 202 });
+  })
+);
+
+adminRouter.post(
+  '/auth/reset-password',
+  requireAllowedOrigin,
+  resetByEmailLimit,
+  validate('body', resetPasswordByEmailBody),
+  asyncHandler(async (req, res) => {
+    await resetPasswordByEmail(req.body as ResetPasswordByEmailBody, req.ip ?? null);
+    clearAdminSessionCookie(res);
+    sendData(res, { changed: true });
   })
 );
 

@@ -13,12 +13,17 @@ interface AdminContextValue {
   setAdmin: (user: AdminUser | null) => void;
 }
 
+/** Pages that work without signing in. They are shown outside the admin workspace. */
+export const PUBLIC_ADMIN_ROUTES = ['/admin/login', '/admin/forgot-password', '/admin/reset-password'];
+
 const AdminContext = createContext<AdminContextValue | null>(null);
 
 export function AdminProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isLoginRoute = pathname === '/admin/login';
+  const isPublicRoute = PUBLIC_ADMIN_ROUTES.includes(pathname);
+  // A reset link must open even in a browser that is still signed in.
+  const isSignInRoute = isPublicRoute && pathname !== '/admin/reset-password';
 
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,12 +56,12 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!admin && !isLoginRoute) {
+    if (!admin && !isPublicRoute) {
       router.replace('/admin/login');
-    } else if (admin && isLoginRoute) {
+    } else if (admin && isSignInRoute) {
       router.replace('/admin');
     }
-  }, [admin, isLoginRoute, loading, router]);
+  }, [admin, isPublicRoute, isSignInRoute, loading, router]);
 
   const logout = useCallback(async () => {
     try {

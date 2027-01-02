@@ -25,9 +25,13 @@ interface CredentialRow {
   password_hash: string;
 }
 
-/** Stores the new hash and revokes all of the account's sessions. Call inside a transaction. */
+/**
+ * Stores the new hash and revokes all of the account's sessions, which also ends every reset link emailed before.
+ * Call inside a transaction that has locked the account. The time is the clock's, not the transaction's start, so
+ * that it is later than any link made while this transaction waited for the lock.
+ */
 export async function replacePasswordHash(client: Pick<PoolClient, 'query'>, adminId: string, passwordHash: string): Promise<number> {
-  await client.query('UPDATE admin_users SET password_hash = $2, password_changed_at = now() WHERE id = $1', [adminId, passwordHash]);
+  await client.query('UPDATE admin_users SET password_hash = $2, password_changed_at = clock_timestamp() WHERE id = $1', [adminId, passwordHash]);
   const revoked = await client.query('UPDATE admin_sessions SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL', [adminId]);
   return revoked.rowCount ?? 0;
 }

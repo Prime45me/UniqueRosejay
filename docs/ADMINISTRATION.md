@@ -62,16 +62,21 @@ Changes are audited as `settings.updated`. Contact values are not copied into th
 
 ## Passwords (Phase 3E)
 
-Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. No email is sent, and there is no public "forgot password" endpoint, because password emails are not built yet.
+Every password change, reset or recovery uses the existing scrypt hashing and strength policy, updates `password_changed_at`, and revokes **all** of that account's sessions. It also ends every reset link emailed before it.
 
 - **Change your own password** (`/admin/settings`, any role): needs the current password and the new one twice. You are signed out everywhere and sign in again.
 - **Reset another administrator's password** (`/admin/users`, `admins:manage`): the `super_admin` re-enters **their own** password, so an unattended or stolen session cannot take over accounts. Share the new password privately. Resetting does not reactivate an inactive account.
+- **Forgot your password** ("Forgot your password?" on the sign-in page, any active account; migration `0012`): sends a link to the account's email address. It works once and expires after 30 minutes. Afterwards the owner is emailed that the password was changed.
+  - The page gives the same answer whether or not the address belongs to an account. Each account gets at most 3 links an hour, and each visitor 5 requests and 12 attempts to use a link per 15 minutes.
+  - Only a hash of the link is stored, in `admin_password_resets`. These emails are sent directly, not through `notification_outbox`, so the link is never saved there. The link uses the first address in `CORS_ORIGINS`.
+  - It needs `RESEND_API_KEY`; without it the page says to ask a super administrator. Whoever can read an administrator's mailbox can reset that account, so give every account a real, private address that its owner secures.
+  - Audited as `admin.password.reset_requested` (with the outcome) and `admin.password.reset_by_email`.
 - **Limits:** 12 attempts per 15 minutes per signed-in administrator, shared by both actions and independent of IP address. A wrong current password returns `400 CURRENT_PASSWORD_INCORRECT` and leaves the session signed in.
 - **Races:** changes hold a row lock, and sign-in re-checks the stored hash under the same lock, so a sign-in made with the old password cannot leave a session behind.
 
 ### Recovering a locked-out super administrator
 
-First ask another `super_admin` to reset the password. If there is none, someone with server access and the database credentials runs this in an interactive terminal:
+First use "Forgot your password?", or ask another `super_admin` to reset the password. If neither works, someone with server access and the database credentials runs this in an interactive terminal:
 
 ```powershell
 npm run admin:recover --workspace apps/server -- --email you@your-domain.com
@@ -107,6 +112,8 @@ All endpoints return the standard URJ JSON envelope (`{ data, meta? }` / `{ erro
 | `POST /api/admin/auth/sign-out-everywhere` | Origin check + authenticated | Ends all your own sessions |
 | `GET /api/admin/settings` | `settings:read` | Business settings |
 | `PATCH /api/admin/settings` | Origin check + `settings:manage` | Change one or more business settings |
+| `POST /api/admin/auth/forgot-password` | Public + Origin check + visitor limit | Email a reset link (`email`); always `202`, or `503 EMAIL_NOT_CONFIGURED` |
+| `POST /api/admin/auth/reset-password` | Public + Origin check + visitor limit | Use a link (`token`, `newPassword`, `confirmPassword`); revokes all of the account's sessions |
 | `POST /api/admin/auth/password` | Origin check + authenticated + password limit | Change your own password (`currentPassword`, `newPassword`, `confirmPassword`); revokes all your sessions and clears the cookie |
 | `GET /api/admin/overview` | `dashboard:read` | Order stages and payment queues, stock levels and warnings, recent orders, recent Store activity, division status, and audit feed (if `audit:read`) |
 | `GET /api/admin/store/summary` | `store:read` | Read-only Store products, orders, and fulfilment methods |

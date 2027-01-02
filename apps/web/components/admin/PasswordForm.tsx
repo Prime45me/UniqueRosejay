@@ -19,11 +19,12 @@ function passwordProblem(password: string): string | null {
 type FieldErrors = { current?: string; next?: string; confirm?: string };
 
 /**
- * Password form shared by the self-service change and the super_admin reset. Both endpoints take the
- * signed-in administrator's own current password plus the new password twice.
+ * Password form shared by the self-service change, the super_admin reset and the emailed link. The first two take
+ * the signed-in administrator's own current password; with an emailed link, `resetToken` takes its place.
  */
 export function PasswordForm({
   endpoint,
+  resetToken,
   idPrefix,
   newPasswordLabel,
   submitLabel,
@@ -32,6 +33,7 @@ export function PasswordForm({
   onBusyChange
 }: {
   endpoint: string;
+  resetToken?: string;
   idPrefix: string;
   newPasswordLabel: string;
   submitLabel: string;
@@ -55,7 +57,7 @@ export function PasswordForm({
     event.preventDefault();
     setFormError(null);
     const found: FieldErrors = {
-      current: current ? undefined : 'Enter your current password.',
+      current: resetToken || current ? undefined : 'Enter your current password.',
       next: passwordProblem(next) ?? undefined,
       confirm: next === confirm ? undefined : 'The new passwords do not match.'
     };
@@ -68,7 +70,7 @@ export function PasswordForm({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ currentPassword: current, newPassword: next, confirmPassword: confirm })
+        body: JSON.stringify({ ...(resetToken ? { token: resetToken } : { currentPassword: current }), newPassword: next, confirmPassword: confirm })
       });
       const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null;
       if (!res.ok) {
@@ -129,7 +131,7 @@ export function PasswordForm({
           {formError}
         </div>
       ) : null}
-      {field('current', 'Your current password', current, setCurrent, 'current-password')}
+      {resetToken ? null : field('current', 'Your current password', current, setCurrent, 'current-password')}
       {field('next', newPasswordLabel, next, setNext, 'new-password', 'At least 12 characters, with uppercase, lowercase and a number.')}
       {field('confirm', 'Confirm new password', confirm, setConfirm, 'new-password')}
       <div className="flex items-center justify-end gap-3 pt-2">
