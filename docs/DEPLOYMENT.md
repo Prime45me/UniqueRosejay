@@ -174,6 +174,7 @@ It currently holds only demonstration products and has migrations `0001`–`0009
 
 ## Verification checklist
 
+- [ ] The host's repeating health checks use `/api/health` on the API and `/robots.txt` on the website. `/api/health/ready` and the home page read the database, so checking them all day stops a database such as Neon from sleeping and adds cost
 - [ ] `GET /api/health` returns 200 and `GET /api/health/ready` returns `{"status":"ready"}`
 - [ ] `db:status:prod` shows 0 pending
 - [ ] `http://` redirects to `https://`; ports 3000 and 4000 are closed from outside
